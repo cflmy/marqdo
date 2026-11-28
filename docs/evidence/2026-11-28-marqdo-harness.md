@@ -8,7 +8,7 @@
 | 对象 | 身份 |
 | --- | --- |
 | 主仓库候选 | 本提交（`git rev-parse HEAD`） |
-| 应用 gitlink | `apps/harness` → `9b6acf056987c833189d36a126720dd1448d0419`（MQDH 命名） |
+| 应用 gitlink | `apps/harness` → `980e07dfae03370fb08d3da101b2c2bafd1156dc`（M7 egress/bootstrap/diagnostics/distribution） |
 | 应用 origin | `https://git.cflmy.cn/cflmy/marqdo-app-harness.git` |
 | DSH 上游 | `4b399c39a6d1479cd84ca591b4d7c88e24d38a96`（`dsh-v0.2.3-alpha.2`） |
 | CLI gitlink | `63776735e924ade279cdf59d5c733dc24bfdabbb`（`v3.0.0-rc.6`） |
@@ -19,7 +19,7 @@
 
 | 命令 | 结果 |
 | --- | --- |
-| `python3 scripts/check-layout.py` | 通过；`app-harness apps/harness d28c5e4051... active` |
+| `python3 scripts/check-layout.py` | 通过；`app-harness apps/harness 980e07df... active` |
 | `python3 -m unittest tests.integration.test_layout` | 60 tests PASS；含 app 路径/远端/前缀/release/嵌套/依赖方向负例 |
 | `python3 scripts/check-repo-conventions.py` | PASS（38 components）；应用 README/AGENTS/entry 真实存在 |
 
@@ -40,19 +40,31 @@
 证据全文见 `apps/harness/docs/mqdh/evidence/`。
 
 - 上游基线 `pnpm install --frozen-lockfile` 与 `pnpm run build`：10/10 gates PASS。
-- 下游 29 项测试：28 PASS；网络安装测试在 `MQDH_TEST_INSTALL=1` 下 PASS（rc.5→rc.6→回退）。
+- 下游 58 项测试：56 PASS、2 项真实网络测试在 `MQDH_TEST_INSTALL=1` 下单独 PASS（rc.5→rc.6→回退、真实 Bootstrap）。
+- 首次启动：真实 rc.6 + knowledge beta.3 + view 0.3.0；check/call 值 120；知识 compile/query hits=3；二次启动只复用（约 0.2 s）。
+- 网络出口：单一 `EgressClient`；代理/镜像/离线/重定向/私网/metadata/摘要负例由 `tests/network.test.ts` 覆盖；产品源码无散落 `fetch`（CI gate）。
+- 诊断：本地脱敏报告 + 显式确认；本地 Gitea 替身真实创建 Issue/评论、附件 multipart、去重与限额；未向公网提交。
 - 真实 CLI 执行 factorial `n=5` → `{"type":"int","decimal":"120"}`；除零 → `failed`；摘要不符 → `incomplete`。
 - 真实 `marqdo-knowledge` 编译/查询：`mode=compiled`，命中带精确源路径、摘要、span 与通道。
 - `/mqdh` 页面与 API：200；cross-site / 错误 Host / 不匹配 Origin → 403。
-- `scripts/package.sh`：预构建归档冷组合 PASS（748,901,507 bytes，sha256 `21a532d2949a25bae76a41b2a4e0f08d06f39a084db2f02a1cd1506ad5a24617`）。
+- `scripts/package.sh`：预构建归档 + 内置 Node + `install.sh` 冷安装 PASS（782,584,384 bytes，sha256 `9422b6d9fea83b0dec2f1b4cc8c8b2cf8681d498a61d22261d8f1c514d07a08e`；`mqdh --version`、`doctor --json`、`--dump-config` 通过）；未发布、未签名。
 
 ## CI 实跑
 
 - 父仓 PR#48 的 Woodpecker pipeline 已真实运行：首次 candidate 失败于 app-candidate manifest 把摘要字符串误转为 `Path`，修复后 pipeline #183 的 candidate 与 app lane 均成功（https://ci.cflmy.cn/repos/6/pipeline/183/1）。
 - 应用独立 CI：pipeline #2（`ee482a2`）install/build/test PASS；重命名提交 `9b6acf0` 的 pipeline #3 同样 install/build/test PASS（https://ci.cflmy.cn/repos/21/pipeline/3/1）。
 
+## 上游 reconcile（app-harness#6）
+
+`cflmy/marqdo-app-harness#6` 的消费基线为 `9b6acf05`，候选为 CLI `v3.0.0-rc.6`。本应用的 Bootstrap 已真实发现、校验并安装该候选（资产 sha256 `8dc0b006...`、source `63776735...`、Bundle `db905508...`），因此该工单不需要新的应用侧代码；它保持 `waiting-for-dependencies`，由 reconcile 流程在依赖满足后更新基线。
+
+## 后续事项（app-harness#1）
+
+真实模型 A/B、浏览器自动化、会话级环境固定（E07）、通知/对账（E09）、View 结果绑定导出（P09）、Ext 锁负例（E04）、第二台干净主机/签名（S08/S09）仍未完成；首次启动、网络出口、诊断与应用发行/更新已在本轮交付，未验证部分继续按 STATUS 的 PARTIAL/UNVERIFIED 跟踪。
+
 ## UNVERIFIED
 
+- M7 应用提交 `980e07df` 未推送到应用远端，也未运行新的父仓 candidate pipeline；应用 `scripts/ci.sh` 已在本地真实通过，归档由实现提交 `5f56c234` 构建，后续提交只改 CI/文档。
 - 真实模型两轮任务（任务 A/B）未运行：本机没有模型凭据，没有用 fixture 冒充。
 - 浏览器自动化未运行；页面与 API 通过真实 HTTP 请求验证。
 - 上游同步演练未运行：镜像 HEAD 等于基线，没有更新的提交。
