@@ -46,10 +46,21 @@ $ python3 -m unittest discover -s tests/integration
 PASS（全部集成测试通过）
 ```
 
-未运行/未冒充：`scripts/integration.sh` 全量生态组合（需要同候选 CLI/Bundle 重建
-与受影响组合验收；stdlib/data 变更未在本提交晋升，Bundle 链保持旧候选）；
-`scripts/acceptance-stdlib.py` 与受影响 Tool 冷安装组合留待包含 Bundle 的候选。
-Woodpecker 根 PR/eco lane 结果以 PR 记录为准；本环境未以本地脚本代替平台 CI。
+全量生态组合（本候选实测 PASS）：
+
+```text
+$ PATH=<cargo> CARGO_HOME=<writable> bash scripts/integration.sh
+...
+PASS: ecosystem candidate (single CLI/Worker/Bundle artifact, consumers green)
+```
+
+修复项：`scripts/integration.sh` 现在在构建 CLI/Worker 前
+`export MARQDO_BUILD_SOURCE_SHA="$source_sha"`，满足 CLI #20/#26 的发行身份绑定
+（否则 `package.py` 正确拒绝未内嵌源码的二进制）。
+
+仍未冒充：`scripts/acceptance-stdlib.py` 中 stdlib/data 严格入口的 Bundle 组合
+（本提交未晋升 stdlib/data；Bundle 链仍为旧候选）；Woodpecker 根 eco lane 以
+PR 平台结果为准，本地 PASS 不替代平台 CI。
 
 ## 4. 边界
 
