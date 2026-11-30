@@ -32,9 +32,24 @@ python3 -m unittest discover -s tests/integration
 python3 scripts/check-repo-conventions.py
 ```
 
-结果记录在 PR 与本文后续更新中；未运行项写 `UNVERIFIED`，不以父级通过推导 Bleaf
-CI 通过。根 `scripts/integration.sh` 全量组合需要同候选 CLI/Bundle 重建（stdlib
-data 变更未晋升），本提交不冒充运行。
+本候选实测（Linux x86_64 / glibc 2.43，root commit `2ae5d5b` 树，子模块已按
+新 gitlink 检出）：
+
+```text
+$ python3 scripts/check-layout.py
+PASS（active/planned/entry/远端校验；新 gitlink 出现在输出版本）
+$ python3 scripts/check-layout.py --checkouts
+PASS（递归域、全局依赖图、web-design/web-preview 固定提交与入口）
+$ python3 scripts/check-repo-conventions.py
+PASS (38 components)
+$ python3 -m unittest discover -s tests/integration
+PASS（全部集成测试通过）
+```
+
+未运行/未冒充：`scripts/integration.sh` 全量生态组合（需要同候选 CLI/Bundle 重建
+与受影响组合验收；stdlib/data 变更未在本提交晋升，Bundle 链保持旧候选）；
+`scripts/acceptance-stdlib.py` 与受影响 Tool 冷安装组合留待包含 Bundle 的候选。
+Woodpecker 根 PR/eco lane 结果以 PR 记录为准；本环境未以本地脚本代替平台 CI。
 
 ## 4. 边界
 
