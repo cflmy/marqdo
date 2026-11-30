@@ -11,3 +11,4 @@
 # Local audit/experiment scratch (issue #25)
 /.issue-work/
 /.app-verify/
+/.secrets/
