@@ -12,12 +12,12 @@
 | knowledge | `tools/knowledge` | `3cc477de…` | `ff6dad4bc2336ff4fee8316d0557d41af4fcff2f` | PR #15；140 tests、core/release lane PASS（archive `aeb82882…`） |
 | prove | `tools/prove` | `5201d8b6…` | `931b421ba7f75f09590851df12e998b098d80614` | PR #10；96 tests、Tool install/`--build-info`/remove PASS |
 | lint | `tools/lint` | `c21e1a9d…` | `cd01607fea2d89752f58afc8a4cbaa77a02759ff` | PR #15；64 tests、25 条规则、real-Tool 安装验收 PASS |
+| std-text | `stdlib/text` | `161600102d…` | `a031fedb73028ef2581e2a9679c3638be6cc063b` | 默认分支 CI-03 `scripts/package.sh`；两次打包字节一致 `b5713054…`；归档模块与 pinned Bundle 逐字节 MATCH；`scripts/test.sh` PASS 2 cases（#12 已关闭） |
 
 ## 2. 本提交未晋升的组件（附原因）
 
 | 组件 | 原因 |
 |---|---|
-| `stdlib/text` | 确定性源码归档 PR `marqdo-std-text#15` 仍待 Gitea 合并（API 405 transient）；未合并前不固定。 |
 | `stdlib/data` | 严格 JSON 已合并（`250633fd…`），但它改变 Bundle 模块字节/摘要；必须与根 Bundle 生产者、CLI `bundle-pin.json` 在同一候选组合更新，不能只改 gitlink。 |
 | `marqdo-ext-http` / `marqdo-ext-ai` | catalog 仍 `planned` 且未登记 entry；HTTP #13/AI AI-U2 候选已合并但 ext-ai lock 依赖链（HTTP 合并提交重 pin）留待下一候选。 |
 | 其它 planned 扩展 | 本轮完成准入评估（保持 planned，逐仓 `docs/ADMISSION.md` + issue #1 结论），不激活、不登记 entry、不进入本组合。 |
