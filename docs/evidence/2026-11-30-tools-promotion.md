@@ -1,0 +1,43 @@
+# 工具组件 C2 → A2 晋升（2026-11-30）
+
+本轮把 CLI/TOOLS 的已合并组件候选固定到主仓库 gitlink；领域/标准库 Bundle 链
+与计划中扩展单独记录，不在本提交中冒充完成。
+
+## 1. 晋升表
+
+| 组件 | 路径 | 旧 gitlink | 新 gitlink（C2 合并提交） | C2 证据 |
+|---|---|---|---|---|
+| cli | `cli` | `63776735…` | `36666ab52b611c26003b15a9e1c7e23d6c99ebb2` | PR #27；Woodpecker push #159 / PR #160 全绿 |
+| view | `tools/view` | `13f89f75…` | `0b20905175ab915024ed4a15e28e92d9ead44009` | PR #18/#20；真实 Chromium/acceptance 记录于候选 PR；`--version` 源 SHA、install/`--embed` 本机 PASS |
+| knowledge | `tools/knowledge` | `3cc477de…` | `ff6dad4bc2336ff4fee8316d0557d41af4fcff2f` | PR #15；140 tests、core/release lane PASS（archive `aeb82882…`） |
+| prove | `tools/prove` | `5201d8b6…` | `931b421ba7f75f09590851df12e998b098d80614` | PR #10；96 tests、Tool install/`--build-info`/remove PASS |
+| lint | `tools/lint` | `c21e1a9d…` | `cd01607fea2d89752f58afc8a4cbaa77a02759ff` | PR #15；64 tests、25 条规则、real-Tool 安装验收 PASS |
+
+## 2. 本提交未晋升的组件（附原因）
+
+| 组件 | 原因 |
+|---|---|
+| `stdlib/text` | 确定性源码归档 PR `marqdo-std-text#15` 仍待 Gitea 合并（API 405 transient）；未合并前不固定。 |
+| `stdlib/data` | 严格 JSON 已合并（`250633fd…`），但它改变 Bundle 模块字节/摘要；必须与根 Bundle 生产者、CLI `bundle-pin.json` 在同一候选组合更新，不能只改 gitlink。 |
+| `marqdo-ext-http` / `marqdo-ext-ai` | catalog 仍 `planned` 且未登记 entry；HTTP #13/AI AI-U2 候选已合并但 ext-ai lock 依赖链（HTTP 合并提交重 pin）留待下一候选。 |
+| 其它 planned 扩展 | 本轮完成准入评估（保持 planned，逐仓 `docs/ADMISSION.md` + issue #1 结论），不激活、不登记 entry、不进入本组合。 |
+| `marqdo-ext-web` 领域 | 同候选 Design/Preview + 真实浏览器领域验收 `UNVERIFIED`；不修改领域 gitlink。 |
+
+## 3. 校验
+
+```text
+python3 scripts/check-layout.py
+python3 scripts/check-layout.py --checkouts
+python3 -m unittest discover -s tests/integration
+python3 scripts/check-repo-conventions.py
+```
+
+结果记录在 PR 与本文后续更新中；未运行项写 `UNVERIFIED`，不以父级通过推导 Bleaf
+CI 通过。根 `scripts/integration.sh` 全量组合需要同候选 CLI/Bundle 重建（stdlib
+data 变更未晋升），本提交不冒充运行。
+
+## 4. 边界
+
+- catalog/components、entry、状态与远端均未改动；只固定已合并的 active 工具提交。
+- 未创建 tag/release，未修改子仓源码，未新增跨仓依赖。
+- 逐层顺序保持：先子仓 C2 合并，再由本提交更新根 gitlink 形成 A2 候选。
