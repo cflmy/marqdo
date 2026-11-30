@@ -4,6 +4,15 @@
 
 生态治理采用“根 → 领域聚合 → 功能组件”最多两级 Gitlink：功能仓库实现与修复、领域聚合仓库维护合同与组合验收、主仓库固定 gitlink、治理与发行。`planned` 组件可以挂载真实开发提交，实际入口随验收登记。当前 Web 领域为 active（聚合仓 `marqdo-ext-web`，子组件 `marqdo-web-design`/`marqdo-web-preview` 在其 catalog 激活并登记真实入口；`web-components` 仍 planned）。先推进 CLI 外部 Bundle、九个标准库，以及 HTTP、Regex、Archive 的迁出；这些改动在同一候选组合中验证后切换基础发行。官网和 VS Code 可独立推进。[迁移台账](MIGRATION.md) · [开发流程](DEVELOPMENT.md)
 
+## 全生态架构工单（2026-11-30）
+
+两个 P0 架构工单在推进，跨仓子工单已按唯一责任仓库拆分（状态以 Gitea issue 为准，本节只做导航）：
+
+- [marqdo#55](https://git.cflmy.cn/cflmy/marqdo/issues/55) AI 可读文档架构：cli [#25](https://git.cflmy.cn/cflmy/marqdo-cli/issues/25)、lint [#13](https://git.cflmy.cn/cflmy/marqdo-lint/issues/13)、knowledge [#14](https://git.cflmy.cn/cflmy/marqdo-knowledge/issues/14)、ext-ai [#3](https://git.cflmy.cn/cflmy/marqdo-ext-ai/issues/3)、app-harness [#15](https://git.cflmy.cn/cflmy/marqdo-app-harness/issues/15)；View 阅读/审计展示沿用 [view#16](https://git.cflmy.cn/cflmy/marqdo-view/issues/16)/[#17](https://git.cflmy.cn/cflmy/marqdo-view/issues/17)/[#18](https://git.cflmy.cn/cflmy/marqdo-view/issues/18)。
+- [marqdo#56](https://git.cflmy.cn/cflmy/marqdo/issues/56) 多平台构建、发布、验收与用户反馈：cli [#26](https://git.cflmy.cn/cflmy/marqdo-cli/issues/26)、view [#19](https://git.cflmy.cn/cflmy/marqdo-view/issues/19)、lint [#14](https://git.cflmy.cn/cflmy/marqdo-lint/issues/14)、prove [#9](https://git.cflmy.cn/cflmy/marqdo-prove/issues/9)、knowledge [#13](https://git.cflmy.cn/cflmy/marqdo-knowledge/issues/13)、ext-ai [#4](https://git.cflmy.cn/cflmy/marqdo-ext-ai/issues/4)、app-harness [#16](https://git.cflmy.cn/cflmy/marqdo-app-harness/issues/16)、主仓库 [#57](https://git.cflmy.cn/cflmy/marqdo/issues/57)；MQDH 发行本体见 [app-harness#2](https://git.cflmy.cn/cflmy/marqdo-app-harness/issues/2)。
+
+标准库/扩展库的逐仓入口与平台兼容工单，在入口模板（cli#25）与 Lint 规则（lint#13）冻结后按仓建立；planned 仓不发空工单。本地开发凭据只在主仓库根目录的 git 忽略文件，子仓库不持有，见 [本地开发凭据](DEVELOPMENT-CREDENTIALS.md)。
+
 ## 集成和语言
 
 | 仓库 | 要完成的任务 |

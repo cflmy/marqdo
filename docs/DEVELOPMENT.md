@@ -106,6 +106,8 @@ bash scripts/integration.sh                # 生态候选：真实 CLI 制品 + 
 
 需要 Linux x86_64/glibc ≥ 2.39、Python 3.11+、Git、Rust、C 编译器和 curl；`integration.sh` 另需 jsonschema 与冻结 CLI 归档。详细命令与组件验收入口见各仓库 `README.md` 与 [各仓库任务](REPOSITORY-TASKS.md)。
 
+本地开发凭据（Git/CI/模型服务）只放在主仓库根目录的 git 忽略文件，子仓库不持有；加载方式、变量清单、真实模型 smoke 与防泄漏检查见 [本地开发凭据](DEVELOPMENT-CREDENTIALS.md)。提交或推送前运行 `python3 scripts/check-dev-secrets.py`。
+
 ## 迁移台账
 
 标准库与扩展的现状、历史归属和切换顺序以 [迁移台账](MIGRATION.md) 为准。当前 CLI 内置标准库仍是基础发行的现行权威；`marqdo-stdlib` 聚合与九个功能仓库的迁移完成前，不得声称 Stdlib 拆分完成，也不得先删旧实现造成产品回归。
