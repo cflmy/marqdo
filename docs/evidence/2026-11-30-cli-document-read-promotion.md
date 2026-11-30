@@ -33,9 +33,19 @@ python3 -m unittest discover -s tests/integration
 bash scripts/integration.sh
 ```
 
-结果：本候选树本地执行；平台 CI 结果以根 PR 记录为准。集成输出必须显示
-`PASS: ecosystem candidate (single CLI/Worker/Bundle artifact, consumers green)`
-且 Bundle 仍为 `marqdo-stdlib 0.3.0`（tree `sha256:4e47b0ff…`）。
+本候选树本地实测（Linux x86_64 / glibc 2.43）：
+
+```text
+python3 scripts/check-layout.py                PASS
+python3 scripts/check-layout.py --checkouts    PASS
+python3 scripts/check-repo-conventions.py      PASS
+python3 -m unittest discover -s tests/integration   PASS
+bash scripts/integration.sh                    PASS
+  smoke: verified stdlib 0.3.0 tree=sha256:4e47b0ff... files=18
+  PASS: ecosystem candidate (single CLI/Worker/Bundle artifact, consumers green)
+```
+
+平台 CI 结果以根 PR 记录为准；本地 PASS 不替代平台 eco lane。
 
 ## 3. 边界 / 未完成
 
