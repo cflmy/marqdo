@@ -3,7 +3,7 @@
 Date: 2026-11-30.
 Root candidate branch: `codex/stdlib-bundle-0.3.0`.
 Component inputs: root `stdlib/data` → merged `250633fdca18d8f7d5968561c8dfb51eaeb1ceac`
-(PR #14, `json.严格解析`); CLI candidate → `8e43a3d82c74402da53b7e5dfaeaadcdf4a18ed5`
+(PR #14, `json.严格解析`); CLI candidate → merged `8ad2f2cffabcea1072f772b4748606eb01dd0744`
 (PR #28, Bundle pin 0.3.0).
 
 ## 1. 候选身份
@@ -46,7 +46,7 @@ PASS: ecosystem candidate (single CLI/Worker/Bundle artifact, consumers green)
 
 1. 根候选 `ad88b1e9`：`stdlib/data` gitlink + Bundle 版本 bump（已推送，供 CLI pin 引用）。
 2. CLI C2 `8e43a3d`：bundle-pin 0.3.0 + 断言/文档同步；CLI 组件 CI 真实运行。
-3. 根 A2 候选 `15213ea2`（+ evidence）：CLI gitlink → CLI 合并提交；根平台 CI 在 PR 中运行完整 eco lane。
+3. 根 A2 候选：CLI gitlink → CLI 合并提交 `8ad2f2c`；根平台 CI 在 PR 中运行完整 eco lane。
 4. 合并后根 main 固定新组合；Bundle 正式发布/tag 仍为维护者动作（本证据不冒充 Release）。
 
 ## 4. UNVERIFIED / 边界
