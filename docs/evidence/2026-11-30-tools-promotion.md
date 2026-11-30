@@ -62,7 +62,21 @@ PASS: ecosystem candidate (single CLI/Worker/Bundle artifact, consumers green)
 （本提交未晋升 stdlib/data；Bundle 链仍为旧候选）；Woodpecker 根 eco lane 以
 PR 平台结果为准，本地 PASS 不替代平台 CI。
 
-## 4. 边界
+## 4. 平台 A2 结果与工单收口
+
+- 根 PR [#60](https://git.cflmy.cn/cflmy/marqdo/pulls/60) 合并：
+  `12e2a0bfdf2794a0527eddef43b5f9e1281e3ea4`。
+- 根 Woodpecker pipeline
+  [#313](https://ci.cflmy.cn/repos/6/pipeline/313)：`clone / layout / checkouts /
+  candidate / app` 全部 success（真实平台 CI，非本地替代）。
+- 本轮随证据收口的 satisfied 组件工单：stdlib collections/text/io/fs/system
+  #10、ext-archive #10、ext-regex #10、ext-web #13、lint #9、prove #5、
+  view #15/#16/#17（组件 C2 已合并并已随根晋升）。
+- 仍保持 open 的项：CLI #13/#24/#26（M4/运行期读取/原生 lane）、lint #13
+  剩余规则、knowledge #7/#11/#14、prove #7/#8/#9、view #14/#19、ext-ai
+  #1/#2/#3/#4、ext-http #3/#11/#13、ext-web #15。
+
+## 5. 边界
 
 - catalog/components、entry、状态与远端均未改动；只固定已合并的 active 工具提交。
 - 未创建 tag/release，未修改子仓源码，未新增跨仓依赖。
