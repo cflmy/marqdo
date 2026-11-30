@@ -30,8 +30,22 @@ python3 scripts/check-repo-conventions.py
 bash scripts/integration.sh
 ```
 
-本候选树执行；平台 CI 以根 PR 为准；Bundle 仍为 `marqdo-stdlib 0.3.0`
-（tree `sha256:4e47b0ff…`）。
+本候选树实测（Linux x86_64 / glibc 2.43）：
+
+```text
+python3 scripts/check-layout.py                         PASS
+python3 scripts/check-layout.py --checkouts             PASS
+python3 scripts/check-repo-conventions.py               PASS
+bash scripts/integration.sh → 第 1 次 FAIL（web-design 测试
+  detects_a_changed_source_digest_during_one_load 得到 web.engine.cli_missing，
+  与本次 knowledge gitlink 变更无关；日志 .build/integration-knowledgerole.log）
+bash scripts/integration.sh → 第 2 次 PASS
+  smoke: verified stdlib 0.3.0 tree=sha256:4e47b0ff… files=18
+  PASS: ecosystem candidate (single CLI/Worker/Bundle artifact, consumers green)
+```
+
+第 1 次失败按环境/测试瞬时故障如实记录，重跑 PASS；未在本提交中修改 web-design
+或 CLI 来“修复”该偶发。平台 CI 以根 PR 为准。
 
 ## 3. 边界
 
