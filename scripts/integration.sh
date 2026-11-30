@@ -77,6 +77,9 @@ test -f "$work/stdlib/stdlib.json"
 
 # 2. CLI and Worker from the exact pinned CLI gitlink.
 source_sha="$(git -C cli rev-parse HEAD)"
+# The release packager proves the staged binaries report this exact source
+# commit and the archived Bundle (CLI #20/#26); embed it at build time.
+export MARQDO_BUILD_SOURCE_SHA="$source_sha"
 # The CLI release packager resolves its binaries from the pinned CLI checkout's
 # own target directory; keep this build there so the package step consumes the
 # same artifacts without a second build. Do not export CARGO_TARGET_DIR: the
