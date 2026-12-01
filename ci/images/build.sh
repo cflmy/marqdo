@@ -24,7 +24,15 @@ push=0
 [[ "${1:-}" == "--push" ]] && push=1
 
 archive_url="https://git.cflmy.cn/cflmy/marqdo-cli/releases/download/v${version}/marqdo-${version}-x86_64-unknown-linux-gnu.tar.gz"
-archive_sha="fd7a313e0ddaf38a9b1901ff2a9aa7b9a0a153e65522a9c0c60f01e2549f583b"
+archive_sha="${MARQDO_CI_ARCHIVE_SHA:-}"
+if [[ -z "$archive_sha" ]]; then
+  if [[ "$version" == "3.0.0-rc.5" ]]; then
+    archive_sha="fd7a313e0ddaf38a9b1901ff2a9aa7b9a0a153e65522a9c0c60f01e2549f583b"
+  else
+    echo "set MARQDO_CI_ARCHIVE_SHA for CLI version $version" >&2
+    exit 2
+  fi
+fi
 
 rm -rf "$context"; mkdir -p "$context"
 echo "==> download published CLI/Bundle"
@@ -43,6 +51,10 @@ cp -a "$toolchain" "$context/rust-toolchain"
 cp -a "$cargo_cache" "$context/cargo-home"
 cp "$root/ci/images/LICENSE" "$context/marqdo-ci-shell-license" 2>/dev/null || echo "internal CI image" > "$context/marqdo-ci-shell-license"
 cp "$root/ci/images/Dockerfile.shell" "$root/ci/images/Dockerfile.rust" "$root/ci/images/Dockerfile.web" "$context/"
+# The Dockerfiles pin the published CLI version in base tags, paths and env;
+# rewrite it to the requested immutable version so new release images can be
+# built from the same reviewed files.
+sed -i "s|3\.0\.0-rc\.5|$version|g" "$context/Dockerfile.shell" "$context/Dockerfile.rust" "$context/Dockerfile.web"
 
 build() {
   local tag="$1" file="$2"
