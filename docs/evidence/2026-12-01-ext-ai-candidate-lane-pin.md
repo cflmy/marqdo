@@ -34,7 +34,18 @@ python3 scripts/check-repo-conventions.py
 bash scripts/integration.sh
 ```
 
-本候选树执行；平台 CI（candidate+app）以根 PR 为准；Bundle 仍为 0.3.0。
+本候选树实测（Linux x86_64 / glibc 2.43，一次运行即通过）：
+
+```text
+python3 scripts/check-layout.py                         PASS
+python3 scripts/check-layout.py --checkouts             PASS
+python3 scripts/check-repo-conventions.py               PASS
+bash scripts/integration.sh                             PASS
+  PASS: ecosystem candidate (single CLI/Worker/Bundle artifact, consumers green)
+```
+
+平台 CI（candidate+app）以根 PR 为准；本地 PASS 不替代平台 eco lane。Bundle 仍为
+0.3.0（tree `sha256:4e47b0ff…`）。
 
 ## 4. 边界
 
