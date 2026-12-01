@@ -51,8 +51,18 @@ python3 scripts/check-repo-conventions.py
 bash scripts/integration.sh
 ```
 
-本候选树执行；平台 CI（candidate+app）以根 PR 为准；Bundle 仍为
-`marqdo-stdlib 0.3.0`。仅 CI/测试/证据变更，不应改变产品门禁结果。
+本候选树实测（Linux x86_64 / glibc 2.43，一次运行即通过）：
+
+```text
+python3 scripts/check-layout.py                         PASS
+python3 scripts/check-layout.py --checkouts             PASS
+python3 scripts/check-repo-conventions.py               PASS
+bash scripts/integration.sh                             PASS
+  PASS: ecosystem candidate (single CLI/Worker/Bundle artifact, consumers green)
+```
+
+平台 CI（candidate+app）以根 PR 为准；本地 PASS 不替代平台 eco lane。Bundle 仍为
+`marqdo-stdlib 0.3.0`。仅 CI/测试/证据变更，产品门禁结果不变。
 
 ## 5. 边界
 
