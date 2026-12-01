@@ -5,13 +5,13 @@ when:
 
 steps:
   layout:
-    image: git.cflmy.cn/cflmy/marqdo-ci-shell:3.0.0-rc.5@sha256:8184439a201da451271f37596f4e38afeab16e044d7591853779887ef5ec28c1
+    image: git.cflmy.cn/cflmy/marqdo-ci-shell:3.0.0-rc.6@sha256:17d418369f9a952a78a63ebb423a14799ddca096758468e05331019bda2bc5e9
     commands:
       - python3 scripts/check-layout.py
       - python3 -m unittest discover -s tests/integration
 
   checkouts:
-    image: git.cflmy.cn/cflmy/marqdo-ci-shell:3.0.0-rc.5@sha256:8184439a201da451271f37596f4e38afeab16e044d7591853779887ef5ec28c1
+    image: git.cflmy.cn/cflmy/marqdo-ci-shell:3.0.0-rc.6@sha256:17d418369f9a952a78a63ebb423a14799ddca096758468e05331019bda2bc5e9
     depends_on: [layout]
     when: &needs_candidate
       - event: manual
@@ -32,7 +32,7 @@ steps:
       - python3 scripts/check-repo-conventions.py
 
   candidate:
-    image: git.cflmy.cn/cflmy/marqdo-ci-rust:3.0.0-rc.5@sha256:73481a35339157b1a3f3b23076517e96e302fbb5158e6ffcb1582acf22c6af94
+    image: git.cflmy.cn/cflmy/marqdo-ci-rust:3.0.0-rc.6@sha256:0211c15ceedb695dcbb7235b72fb9fede9ec0a10d67c2dc60da080417e6b667e
     depends_on: [checkouts]
     when: *needs_candidate
     commands:

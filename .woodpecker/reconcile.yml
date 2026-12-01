@@ -11,7 +11,7 @@ concurrency: 1
 
 steps:
   reconcile:
-    image: git.cflmy.cn/cflmy/marqdo-ci-shell:3.0.0-rc.5@sha256:8184439a201da451271f37596f4e38afeab16e044d7591853779887ef5ec28c1
+    image: git.cflmy.cn/cflmy/marqdo-ci-shell:3.0.0-rc.6@sha256:17d418369f9a952a78a63ebb423a14799ddca096758468e05331019bda2bc5e9
     environment:
       MARQDO_GIT_TOKEN:
         from_secret: gitea_reconcile_token
