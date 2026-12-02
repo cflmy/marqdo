@@ -1,0 +1,159 @@
+# Windows 复核与公共 Beta 发版判定（2026-12-02）
+
+Date: 2026-12-02.
+根提交: `857914a88d720fcb4a2bad8cee7ddec99e2ed420`（main），本记录所在提交包含
+主仓库的平台兼容修复；本记录不改变组件 gitlink。
+平台: Windows 11 家庭版 10.0.22631，Intel i7-1360P，x86_64。
+
+## 1. 本轮改动范围（仅主仓库）
+
+目的：让主仓库的治理检查与本机可执行的验收入口在 Windows 开发机上真实通过，
+消除此前“平台问题导致验证一直不通过”的环境性 FAIL；不改变产品语义、不新增
+catalog/lock/发布服务、不复制组件实现。
+
+| 文件 | 改动 |
+| --- | --- |
+| `scripts/check-repo-conventions.py` | 读取 `.gitmodules`/`AGENTS.md` 显式 `encoding="utf-8"`（原默认 GBK，在中文 Windows 上解码失败） |
+| `scripts/check-dev-secrets.py` | 凭据模式临时文件改为“写盘后关闭”，避免 Windows 上 `delete=True` 临时文件被独占导致 `git grep -f` 退出 128（原结果被降级为 UNVERIFIED）；补 UTF-8 子进程解码 |
+| `scripts/acceptance-stdlib.py`、`candidate-notify.py`、`impact.py`、`reconcile-releases.py`、`webhook-adapter.py`、`integration.sh` | 所有文本读写显式 UTF-8；`integration.sh` 内嵌 Python 同步修正 |
+| `tests/integration/support.py`（新增） | 测试辅助：Windows 只读 `.git` 对象的稳健 `rmtree`、symlink 能力探测 |
+| `tests/integration/test_layout.py`、`test_build_stdlib.py`、`test_repo_conventions.py`、`test_candidate_notify.py`、`test_webhook_adapter.py` | 夹具统一 UTF-8；只读对象删除走 `support.rmtree`；symlink 负例在无创建权限时显式 `skipTest`（Linux CI 仍覆盖），NFC 负例保留独立断言 |
+
+未改动：`components.toml`、`.gitmodules`、各组件 gitlink、任何发布脚本的判定语义。
+
+## 2. 本机真实复核结果
+
+环境：Git 2.46.0.windows.1、Python 3.12.7、Rust 1.100.1
+(`x86_64-pc-windows-msvc`)、cargo 1.100.1、VS 2022 17.11.3（MSVC 19.41）、
+Node 22.9.0、Git Bash 5.2.26。Rust 1.100.1 与组件 CI 的 `rust:1.100` 镜像同代。
+
+35 个子模块全部检出到根 gitlink 固定提交（`git submodule status` 无
+`+`/`-`/`U`）；根工作树在改动前干净。
+
+```text
+python3 scripts/check-layout.py                          PASS  (exit 0)
+python3 scripts/check-layout.py --checkouts              PASS  (exit 0, 35 个固定提交)
+python3 scripts/check-repo-conventions.py                PASS  (38 components, exit 0)
+python3 -m unittest discover -s tests/integration        OK    (116 tests, 2 skipped, 222.5s, exit 0)
+python3 scripts/check-dev-secrets.py                     PASS  (36 repos, 4 credential values, exit 0)
+bash -n scripts/integration.sh                           PASS  (exit 0)
+python3 scripts/check-layout.py --active-entries         输出 16 个 active 验收入口
+```
+
+两项 skip 均为“Windows 账户无 symlink 创建权限”，skip 原因显式写入日志：
+
+```text
+test_symlink_entry_is_rejected ... skipped 'creating symbolic links needs Windows Developer Mode'
+test_rejects_a_symbolic_entry ... skipped 'creating symbolic links needs Windows Developer Mode'
+```
+
+Bundle 由根唯一生产者按固定 gitlink 生成：
+
+```text
+python3 scripts/build-stdlib.py --out .build/stdlib
+name=marqdo-stdlib version=0.3.0
+tree_digest=sha256:4e47b0ff4b1e17d252cc74f20837014298fed4831050d65ca0c69f9cbdac55e9
+aliases_digest=sha256:5f513c0fdbb3c1e9829be3c9fa23a2d1e89cb8510073fb5eb1e8e2f5265a83bb
+root_commit=857914a88d720fcb4a2bad8cee7ddec99e2ed420
+```
+
+## 3. 原生 Windows CLI 构建与运行（cli gitlink `afea4f9`）
+
+```text
+MARQDO_BUILD_SOURCE_SHA=afea4f947473ae4cd5688e53a6545cce7f327b2f
+cargo build --release --locked -p marqdo-cli -p marqdo-provider-worker
+Finished `release` profile [optimized] target(s) in 3m 07s
+```
+
+| 制品 | 大小 | SHA256 |
+| --- | --- | --- |
+| `marqdo.exe` | 10,065,408 | `A73616CB23600341715BE1DC2B11BA3E83CFCB776B24EAFB2B1CDD9585B0C900` |
+| `marqdo-provider-worker.exe` | 309,248 | `0B9B8A74B1675A12AB769E62F24FF038A44E2E7807FDA95DA2F8772835E3CA2C` |
+
+以“相邻 `stdlib/` = 上节 Bundle”的安装布局冷运行：
+
+```text
+marqdo --version                       -> marqdo 3.0.0-rc.6
+marqdo inspect --environment --json    -> platform.family=windows, arch=x86_64,
+                                          strict.state=unavailable
+                                          ("no verified Windows job-object/appcontainer adapter"),
+                                          bundle 0.3.0 status=verified
+                                          tree_digest=sha256:4e47b0ff…,
+                                          producer.source.sha=afea4f94…,
+                                          worker.source_sha=afea4f94…, worker.status=present,
+                                          protocols.analysis=3
+marqdo check hello.mq.md               -> checked 1 module(s): ok
+marqdo run hello.mq.md                 -> 你好，Marqdo
+```
+
+这证明 Windows 原生构建、运行、Bundle 相邻校验与源码身份内嵌在固定提交上可工作；
+它不把 Windows 提升为受支持发行平台，也不产生 Release 资产。
+
+## 4. 公共 Beta 发版判定（marqdo#85）
+
+对当前根固定组合执行真实发布对账与发行身份核验（无写入）：
+
+```text
+python3 scripts/reconcile-releases.py --plan
+schema=marqdo.release-reconcile.v1 root_sha=857914a… scan_complete=true
+repositories=37 releases=13
+counts: blocked=11 historical-baseline=1 tracked=1
+dispatch_status=disabled
+```
+
+独立下载 `marqdo-cli v3.0.0-rc.6` 的 Release 资产复核：
+
+```text
+tag v3.0.0-rc.6 -> commit 63776735e924ade279cdf59d5c733dc24bfdabbb
+asset size=4888636
+asset sha256=8dc0b006302e03c23451b8ea9f8a0fcdae8bf67c80c546bee2434bf69755bfe3
+.sha256 文件与 release-evidence.json 记录一致（index sha256=66f0e327…）
+```
+
+发行身份与根固定组合不一致，这是发版阻塞的核心事实：
+
+- 根 gitlink `cli=afea4f9…`，而 rc.6 源为 `63776735…`；根组合中新提交无对应 Release。
+- rc.6 `release-evidence.json` 的六个 std 依赖
+  （`4907652/848af7a/63bcea5/e18b0b1/053ddb0/c2a7d32`）与根当前 std gitlink
+  （`3c93856/bcaa3b3/91a4f8e/eb6432f/a202a89/cf359b9`）均不同。
+- 其余组件发行无法被对账接受：view/lint/knowledge 缺 `release-evidence.json`
+  （`release evidence index missing`），prove 无/多余资产，std-text 缺同 SHA 组件 CI。
+- 主仓库没有任何公开 Release（Gitea releases 为空），也没有根级
+  `release-acceptance` 记录或公开发行数据投影。
+
+按 #85 分组统计（基于本次本机可核验事实与会话内审计）：
+✅ PASS 5 / 🟡 PARTIAL 16 / ❌ MISSING 10。关键阻塞：
+
+| 组 | 关键阻塞 |
+| --- | --- |
+| A 政策与范围 | 根尚无 Beta 范围政策与接受记录；无按影响分类的 blocker 清单 |
+| B 真实发行 | 受支持平台（Linux）的验收未在本机重跑；组件发行与根 gitlink 不同身份；Bundle 0.3.0 无已发布资产 |
+| C 主仓集成 | 无按产品/平台范围选择的集成入口与根接受记录；无公开发行数据投影 |
+| D 官网交付 | `https://marqdo.com` 可访问且下载/发行页存在，但公开数据入口 `/data/current.json` 返回 404；无已核验 Beta 可展示，撤回传播未验证 |
+| E 后续跟踪 | 无根级 BR-F1/F2/F3 平台/延期任务表与 Beta 反馈追踪入口 |
+
+## 5. 结论
+
+**不满足公共 Beta 发版条件，本轮不创建 tag、不创建 Gitea Release、不推送发布资产。**
+理由：按 #85 与 `docs/DEVELOPMENT.md`，发行必须绑定“真实目标平台验收 + 精确锁定组合 +
+根仓接受 + 公开数据投影”四个独立事实；当前只有 CLI rc.6 具备可核验资产，且其源提交与
+根固定组合不同，根接受记录与官网数据链路尚未实现。发布任意现有资产都会违反
+B02/B03/B04/B07/C01/C06/D02/D03/D06 的证据要求。
+
+未验证（UNVERIFIED，不得当作 PASS）：
+
+- `scripts/integration.sh` 全生态验收、各组件 `entry`（bash）与浏览器/Node 消费路径：需要 Linux；
+- Linux rc 门禁（strict VM、G4 性能、独立容器冷安装、扩展契约重放）：本机不能执行；
+- 官网 `/data/current.json` 公开发行投影、真实发布下载闭环、生产部署回归与撤回演练；
+- Windows Worker ABI、AppContainer/job-object strict 隔离（CLI 自身报告 unavailable）；
+- 真实模型服务验收（需受保护 Secret）。
+- symlink 拒绝负例在 Windows 上显式 skip，Linux CI 仍覆盖。
+
+## 6. 后续最小真实路径
+
+1. 在 Linux/Woodpecker 上以统一候选 SHA + Bundle 0.3.0 重新产出 CLI 预发布
+   （同 SHA CI、`release-evidence.json`、Linux 冷安装 smoke），并让各组件按同一候选
+   重发或重固定；
+2. 主仓库形成范围接受记录（产品 × 平台 × 版本 × 能力）并把公开发行数据投影给官网；
+3. 官网 `build:release` 消费该投影，完成匿名下载/摘要/安装 smoke 与撤回演练；
+4. 在此之前 Windows 仅记录为 build-verified + runtime-smoke，不作为公开支持平台。
