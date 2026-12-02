@@ -153,10 +153,11 @@ asset sha256=8dc0b006302e03c23451b8ea9f8a0fcdae8bf67c80c546bee2434bf69755bfe3
   （`3c93856/bcaa3b3/91a4f8e/eb6432f/a202a89/cf359b9`）均不同。
 - 其余组件发行无法被对账接受：view/lint/knowledge 缺 `release-evidence.json`
   （`release evidence index missing`），prove 无/多余资产，std-text 缺同 SHA 组件 CI。
-- 主仓库没有任何公开 Release（Gitea releases 为空），也没有根级
-  `release-acceptance` 记录或公开发行数据投影。
+- 主仓库在本次发布前没有任何公开 Release（Gitea releases 为空），也没有根级
+  `release-acceptance` 记录或公开发行数据投影。发布后的范围化记录见
+  [公共 Beta 1 发行记录](2026-12-02-public-beta-1.md)。
 
-按 #85 分组统计（基于本次本机可核验事实与会话内审计）：
+按 #85 分组统计（发布前、全量口径；发布后的范围化状态见 §5.2）：
 ✅ PASS 5 / 🟡 PARTIAL 16 / ❌ MISSING 10。关键阻塞：
 
 | 组 | 关键阻塞 |
@@ -169,26 +170,45 @@ asset sha256=8dc0b006302e03c23451b8ea9f8a0fcdae8bf67c80c546bee2434bf69755bfe3
 
 ## 5. 结论
 
-**不满足公共 Beta 发版条件，本轮不创建 tag、不创建 Gitea Release、不推送发布资产。**
-理由：按 #85 与 `docs/DEVELOPMENT.md`，发行必须绑定“真实目标平台验收 + 精确锁定组合 +
-根仓接受 + 公开数据投影”四个独立事实；当前只有 CLI rc.6 具备可核验资产，且其源提交与
-根固定组合不同，根接受记录与官网数据链路尚未实现。发布任意现有资产都会违反
-B02/B03/B04/B07/C01/C06/D02/D03/D06 的证据要求。
+### 5.1 全量门禁判定
+
+全量 Stable/无条件发部门禁**未满足**：按 #85 与 `docs/DEVELOPMENT.md`，完整发行
+仍需“真实目标平台验收 + 精确锁定组合 + 根仓接受 + 公开数据投影”四个独立事实，
+当前只有 CLI `3.0.0-rc.6` 具备可核验资产，且其源提交与根固定组合不同。因此
+**不能宣称全生态 Beta 已覆盖所有平台/组件**。
+
+### 5.2 已按范围化 Beta 政策发布（维护者指示）
+
+按 #85 的“产品 × 平台 × 版本 × 实际能力”范围政策，已发布可公开消费的
+**Linux x86_64 公共 Beta 1**，不等待未纳入范围的平台与组件：
+
+- 根 Release：`v3.0.0-beta.1`，tag 指向 `857914a88d…`（main），`prerelease=true`；
+  https://git.cflmy.cn/cflmy/marqdo/releases/tag/v3.0.0-beta.1
+- 推荐二进制：CLI `v3.0.0-rc.6` 的官方 Linux 归档，sha256 `8dc0b006…`，匿名下载
+  HEAD 200、Content-Length 4,888,636，与 `release-evidence.json` 一致。
+- 机器可读范围/资产/延期项：Release 资产 `public-beta.json`（镜像
+  [`docs/releases/public-beta-1.json`](../releases/public-beta-1.json)）。
+- 明确不承诺：Windows/macOS、MQDH 与真实模型、各 Tool 发行、AI 服务、strict L2、
+  签名与自动更新，以及“用根 `857914a` 源码重新构建的二进制”。延期项均有跟踪
+  工单，见发行记录。
+
+这也是 #85 要打破的循环：先发布有明确测试范围与公开限制的 Beta，让官网与用户
+有真实可消费内容；未完成范围继续开发，不被伪装成 PASS。
 
 未验证（UNVERIFIED，不得当作 PASS）：
 
-- `scripts/integration.sh` 全生态验收、各组件 `entry`（bash）与浏览器/Node 消费路径：需要 Linux；
-- Linux rc 门禁（strict VM、G4 性能、独立容器冷安装、扩展契约重放）：本机不能执行；
-- 官网 `/data/current.json` 公开发行投影、真实发布下载闭环、生产部署回归与撤回演练；
-- Windows Worker ABI、AppContainer/job-object strict 隔离（CLI 自身报告 unavailable）；
-- 真实模型服务验收（需受保护 Secret）。
+- 根 `857914a` 组合的官方 Linux 归档尚未构建/发布（本轮下载资产是 CLI rc.6）；
+- 各组件 `entry` 之外的本机不可执行路径（浏览器/Node 生产消费）；
+- Linux disposable-VM strict L1、G4 dedicated-node 性能、真实模型服务；
+- 官网 `/data/current.json` 投影与真实下载闭环、生产部署回归与撤回演练；
+- Windows Worker ABI、AppContainer/job-object strict 隔离（CLI 报告 unavailable）；
 - symlink 拒绝负例在 Windows 上显式 skip，Linux CI 仍覆盖。
 
 ## 6. 后续最小真实路径
 
-1. 在 Linux/Woodpecker 上以统一候选 SHA + Bundle 0.3.0 重新产出 CLI 预发布
-   （同 SHA CI、`release-evidence.json`、Linux 冷安装 smoke），并让各组件按同一候选
-   重发或重固定；
-2. 主仓库形成范围接受记录（产品 × 平台 × 版本 × 能力）并把公开发行数据投影给官网；
-3. 官网 `build:release` 消费该投影，完成匿名下载/摘要/安装 smoke 与撤回演练；
-4. 在此之前 Windows 仅记录为 build-verified + runtime-smoke，不作为公开支持平台。
+1. 从根接受组合 `857914a` 在 Woodpecker Linux lane 构建并发布官方归档（同 SHA
+   CI + 冷安装 smoke），让根 Release 的推荐资产与根翻译树一致；
+2. 官网按 #83/#84 消费 `public-beta.json` 与 Release，展示真实下载、平台状态与
+   已知限制；完成匿名下载/摘要/安装 smoke 与撤回演练；
+3. 按平台补 Windows/macOS 原生 lane 与各自验收，达成后再扩大公开范围；
+4. 未达标平台与能力继续在各自工单跟踪，不因 Beta 首发丢失。
