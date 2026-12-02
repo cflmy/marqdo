@@ -8,6 +8,8 @@
 6. 新接入组件先核对公开 API、直接依赖、独立入口和实际测试。空仓在 [迁移台账](docs/MIGRATION.md) 中保持 `planned`；Web 领域的 Design/Preview 子组件记录在 `marqdo-ext-web` 自己的 `components.toml`，根目录不登记其后代路径。
 7. 记录 FAIL 和 UNVERIFIED 的具体环境、命令和日志。只有实际通过且匹配候选 SHA 的证据才可用于集成与发行；模拟、mock 或原型测试不能冒充生产验收。
 8. Web 边界硬约束：不新增 CLI 核心语法或 Web 专属关键字；不复制 Markdown/语言解析器；默认不允许 HTML 注入、业务 JS 或真实网络/数据库/认证；预览是有限确定性解释，生产实现由成熟框架在目标应用仓库承担。
+9. 进度与一次性结论只写 Issue/PR 评论；仓库 docs 只保留唯一现行合同、接口说明与持久证据。被后续发行或决定取代的文档必须在文首按时间线标注 `superseded` 并指向唯一权威（Release、接受记录或现行规范），删除重复与过程性内容，不并存两份现行表述。
+10. 应用（`kind = "app"`）发行使用自身 `mqdh-release.json`/`release-evidence.json` 合同，由 `reconcile-releases.py` 核验同 SHA CI、资产回读与运行时依赖后再由根接受；公开投影由 `project-release.py` 合并多份接受记录生成，官网只读消费并随站点部署 `/data/`。禁止为应用发行另建第二套协议或版本表。
 
 ## 生态仓库开发规范（防膨胀，强制）
 
@@ -17,5 +19,5 @@
 - **每个 active 仓最低集**：README、AGENTS.md（含 `<!-- marqdo:repo-conventions v1 -->` 与根规范链接）、真实 `entry`、正反例、可复现证据、独立 CI；planned 仓库不登记 entry、不批量生成模板、不计完成率，激活时补齐。
 - **单一事实源**：源码组合=gitlink+.gitmodules；职责/依赖=catalog；依赖=各仓锁/manifest；发布=Gitea tag/资产；CI=真实 pipeline；推进=Issue/PR。不手工维护“最新版本表”。
 - **四种事实分开**：组件 CI 通过、release 发布、消费者接入、父级接受互不推导。晋升固定顺序 C2（组件）→ B2（领域）→ A2（根），先推子仓再更 gitlink，父级 PR 不夹带子仓源码。
-- **证据纪律**：记录 SHA、制品摘要、平台、命令、退出码、日志范围；未运行写 `UNVERIFIED`；不伪造 entry/版本/CI/PASS/发布资产；不提交密钥或构建产物。
+- **证据纪律**：记录 SHA、制品摘要、平台、命令、退出码、日志范围；未运行写 `UNVERIFIED`；不伪造 entry/版本/CI/PASS/发布资产；不提交密钥或构建产物。同一事实只保留一处权威，过程性记录进 Issue 评论；被取代的证据文档按时间线标注 `superseded`，不并列维护两套现行结论。
 - **检查入口**：`scripts/check-repo-conventions.py`、`scripts/check-layout.py --checkouts`、`tests/integration`；CI layout 阶段强制执行，规则变更必须同步测试与模板。

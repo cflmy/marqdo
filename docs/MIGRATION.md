@@ -6,7 +6,7 @@
 
 | 已有仓库 | 审计时默认分支 | 发行或证据 |
 | --- | --- | --- |
-| [marqdo-cli](https://git.cflmy.cn/cflmy/marqdo-cli) | `master` | v3.0.0-rc.5 |
+| [marqdo-cli](https://git.cflmy.cn/cflmy/marqdo-cli) | `master` | v3.0.0-rc.7（当前接受；rc.6/rc.5 历史） |
 | [marqdo-extension-conformance](https://git.cflmy.cn/cflmy/marqdo-extension-conformance) | `main` | 有独立固定 fixture |
 | [marqdo-knowledge](https://git.cflmy.cn/cflmy/marqdo-knowledge) | `master` | v0.1.0-beta.3 |
 | [marqdo-lint](https://git.cflmy.cn/cflmy/marqdo-lint) | `main` | v0.2.0 |
@@ -16,9 +16,10 @@
 | [marqdo-web-design](https://git.cflmy.cn/cflmy/marqdo-web-design) | `main` | Web Design 组件，planned；初始开发文档 |
 | [marqdo-web-preview](https://git.cflmy.cn/cflmy/marqdo-web-preview) | `main` | Web Preview 组件，planned；初始开发文档 |
 
-CLI gitlink 采用 RC.5 正式发布源码（`c44b0f9`，tag `v3.0.0-rc.5`），以匹配冻结归档和现有 View/Lint 契约。
-其文档后续提交曾用于 Knowledge 的独立 CI；生态候选以自身测试判定实际组合。
-Conformance 使用 CLI 已固定的真实 fixture 提交。
+CLI gitlink 的时间线为 rc.5（`c44b0f9`）→ rc.6（`6377673`）→ 当前接受的
+rc.7（`63562d8`，tag `v3.0.0-rc.7`）。rc.5 只作为早期冻结归档与迁移审计的输入；
+当前生态组合以根接受记录 `docs/release-acceptance/marqdo-linux-x86_64-3.0.0-rc.7.json`
+与根投影 `v3.0.0-beta.2` 为准。Conformance 使用 CLI 已固定的真实 fixture 提交。
 
 ## 标准库和扩展目录
 
@@ -46,14 +47,14 @@ Conformance 使用 CLI 已固定的真实 fixture 提交。
 
 | 原分支 | 独立仓库与迁移状态 |
 | --- | --- |
-| `gh-pages` | 官网架构、v2.9.1 源内容和部署快照均已迁入 marqdo-site。原分支保留现有公共入口，部署切换以独立托管和路由验收为准。[托管切换工单](https://git.cflmy.cn/cflmy/marqdo-site/issues/1) |
+| `gh-pages` | 官网架构、v2.9.1 源内容和部署快照均已迁入 marqdo-site；生产入口已于 2026-12-02 切换到 `marqdo.com`（EdgeOne Pages），历史内容仅保留在 `legacy-source-v2.9.1`/`legacy-pages-v2.9.1` 标签。[托管切换工单](https://git.cflmy.cn/cflmy/marqdo-site/issues/1) 已关闭。 |
 | `vscode-extension` | 扩展目录历史归档到 marqdo-vscode 的 `legacy-v2.8.0`。现行 CLI 适配和新版 VSIX 由扩展仓独立开发和验收。[首版实现工单](https://git.cflmy.cn/cflmy/marqdo-vscode/issues/1) |
 
 | 阶段 | 当前范围 | 后续验收 |
 | --- | --- | --- |
 | M0 盘点 | 自建 Git、历史标签、已有六组件和新仓位 | 通过真实远端候选持续维护台账 |
 | M1 集成骨架 | 六个 active gitlink，另固定 28 个直属和 2 个 Web 子级的 planned 开发提交 | 查看候选 Woodpecker 运行及各组件独立 CI |
-| M2 标准库切换 | **已切换基础发行**：CLI/Worker/Stdlib rc.5 归档 + 单一外部 Bundle；HTTP/Regex/Archive 已验证 | [CLI 外部 Bundle](https://git.cflmy.cn/cflmy/marqdo-cli/issues/11) 与 [九组件切换](https://git.cflmy.cn/cflmy/marqdo/issues/2) 完成；strict/perf 门禁限制见 rc.5 release notes |
+| M2 标准库切换 | **已切换基础发行**：当前为 CLI/Worker + Bundle 0.3.0（rc.7 归档）；rc.5 是历史输入；HTTP/Regex/Archive 已验证 | [CLI 外部 Bundle](https://git.cflmy.cn/cflmy/marqdo-cli/issues/11) 与 [九组件切换](https://git.cflmy.cn/cflmy/marqdo/issues/2) 完成；strict/perf 门禁限制见当前接受记录 |
 | M3 跨仓闭环 | 工单、人工候选、同 SHA 门禁 | [跨仓库 CI](https://git.cflmy.cn/cflmy/marqdo/issues/3) 跟踪真实缺陷闭环、候选通知鉴权、去重和影响分析 |
 | M4 领域接入 | Web 领域 active：WEB-00..04 完成，领域 catalog/gitlink 固定 Design/Preview；根 catalog 激活与 gitlink 一次切换 | 根 `check-layout --checkouts`、领域组件入口、`web` Tool 冷安装与既有消费者同候选证据；Stdlib 聚合按 STD-01..04 独立推进 |
 | 后续领域 | 空仓和预期职责 | 逐组件开展最小真实功能、独立 CI、制品与接入 |
@@ -63,7 +64,7 @@ Conformance 使用 CLI 已固定的真实 fixture 提交。
 1. CLI 打包器与产品测试接受单一显式外部 Bundle 输入。内核独立编译；制品仍附带一个校验过的标准库。
 2. 标准库在各组件维护唯一生产源码和自测。组装拒绝冲突、符号链接或测试污染，调用 CLI 权威打包器。std-io 维护 print/打印 的别名元数据。
 3. HTTP、Regex、Archive 的真实替代和授权回归先行。候选同时移除 CLI 中旧领域宿主服务和旧导入。
-4. 验证同输入两次组装结果、摘要及路径负例、C1/C2/C3、独立冷安装和真实工具集成后，再切换基础发行。**2026-11-27 已切换：rc.5 归档（sha256 `fd7a313e...`）发布，CLI gitlink 固定 `c44b0f9`；strict L1 与获批节点 G4 仍为 UNVERIFIED 限制，见根证据 `docs/evidence/2026-11-27-base-release-rc5-switch.md`。**
+4. 验证同输入两次组装结果、摘要及路径负例、C1/C2/C3、独立冷安装和真实工具集成后，再切换基础发行。**历史切换记录：2026-11-27 rc.5 归档（sha256 `fd7a313e...`）发布、CLI gitlink 固定 `c44b0f9`（见 `docs/evidence/2026-11-27-base-release-rc5-switch.md`，仅作历史证据）。当前基础发行以 rc.7 + Bundle 0.3.0 的根接受记录 `docs/release-acceptance/marqdo-linux-x86_64-3.0.0-rc.7.json` 与根投影 `v3.0.0-beta.2` 为准；strict L1 与获批节点 G4 仍为 UNVERIFIED 限制。**
 
 ## 标准库源码归位迁移（marqdo#9，2026-11-26 M0 冻结）
 

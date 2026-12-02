@@ -70,6 +70,9 @@
 - 工具链、镜像、锁文件、target、CI 脚本变化必须进入缓存 key；cache hit 不是 PASS；测试脚本与持有发布密钥的脚本分离。
 - 普通 push/PR 只做检查与回归；发布仅消费**准确同 SHA** 的受保护 tag/批准工作流；不得用历史 PASS、浮动分支或 tag 名代替。
 - 正式发布必须记录：tag→完整 source SHA、真实 CI 证据、资产 basename/size/sha256、实际依赖身份、平台。发布后通知失败只重试通知，不重复发布或覆盖已公开资产。
+- 应用（`kind = "app"`）发行使用应用自身的 `mqdh-release.json` + `release-evidence.json`（`app.source_sha`、平台、归档 size/sha256、已测试运行时依赖 SHA）。根 `reconcile-releases.py` 对 app 发行走同一核验路径（tag→SHA、同 SHA Woodpecker、资产匿名逐字节回读、依赖与根 gitlink 一致），不得另建第二套发行协议；应用可以固定一个与产品版本不同的运行时发行版本。
+- 大资产（如应用归档）必须从公开 Release 匿名回读并核对 size/sha256；存储/CDN 吞吐不足时可用并发范围请求，但完整性只能由摘要判定，不得用“上传成功”代替回读。
+- 每个 release 只对应一个有效的根追踪 Issue；被后续发行取代的追踪任务在 Issue 中记录 `superseded` 原因后关闭，同一消费者不得并存两套“当前”上游任务。
 
 ## 7. 四种事实与晋升
 
@@ -91,7 +94,8 @@
 | 组件真实依赖 | 各仓 Cargo.lock/Cargo.toml、`marqdo.yaml`/`marqdo.lock`、现行 Tool/Bundle manifest |
 | 发布身份与资产 | 权威 Gitea Release/tag、发布证据与 SHA-256 |
 | CI 结果 | Woodpecker 真实 pipeline/日志/同 SHA 证据 |
-| 推进/缺陷/搁置 | Gitea Issue/PR/评论 |
+| 推进/缺陷/搁置 | Gitea Issue/PR/评论（进度与一次性结论不进仓库文档） |
+| 证据唯一性 | 同一事实只保留一处权威（Release/接受记录/CI 日志）；`docs/evidence/` 只记当次执行细节，被取代时标注 `superseded` 并链接现行权威 |
 
 禁止手工维护"全生态最新版本表"、第二套 catalog、重复 contract、复制 lock/manifest、把组件 SHA 写进 catalog。报告、影响分析、候选计划、发布索引只做派生视图，且不成为新锁。
 

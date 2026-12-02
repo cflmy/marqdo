@@ -1,5 +1,13 @@
 # 接受记录：首个公共预发布 Marqdo 基础发行 `3.0.0-rc.7`（Linux x86_64）
 
+> **时间线说明（2026-12-02 晚更新）**：本文件记录 rc.7 接受当时的真实状态，其中
+> §5/§6 关于“MQDH 与官网生产托管不属于本次范围”的表述**只代表当时快照**。其后
+> MQDH `0.1.0-beta.1` 已发布并由根接受（`mqdh-linux-x86_64-0.1.0-beta.1.json`），
+> 官网 `/data/` 已随站点生产部署。当前唯一发行事实以根 Release
+> [`v3.0.0-beta.2`](https://git.cflmy.cn/cflmy/marqdo/releases/tag/v3.0.0-beta.2)
+> 的 revision 1 投影与 `docs/release-acceptance/` 为准；rc.7 本身的 tag/SHA/资产
+> 摘要/CI 身份不变。
+
 Date: 2026-12-02.
 责任仓库: `cflmy/marqdo-cli`（组件 `cli`），主仓库负责组合接受与公开发行投影。
 父工单: [marqdo#85](https://git.cflmy.cn/cflmy/marqdo/issues/85)。

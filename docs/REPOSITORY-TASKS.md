@@ -13,6 +13,17 @@
 
 标准库/扩展库的逐仓入口与平台兼容工单，在入口模板（cli#25）与 Lint 规则（lint#13）冻结后按仓建立；planned 仓不发空工单。本地开发凭据只在主仓库根目录的 git 忽略文件，子仓库不持有，见 [本地开发凭据](DEVELOPMENT-CREDENTIALS.md)。
 
+## 公共 Beta 发行与 CI/CD 重构（2026-12-02）
+
+- [marqdo#90](https://git.cflmy.cn/cflmy/marqdo/issues/90) MQDH 正式产品发行闭环（epic，进行中）：
+  MQDH `0.1.0-beta.1`（Linux x86_64 便携工作台归档）已发布并由根接受；原生桌面壳、
+  自动安装更新、发行签名、Windows/macOS 与真实模型门禁为后续里程碑。
+- [marqdo#91](https://git.cflmy.cn/cflmy/marqdo/issues/91) 生态 CI/CD 重构（epic，进行中）：
+  组件独立流水线、不可变制品复用与影响范围验收；本文件后续的构建/发布流程以其
+  M1–M6 为准。旧 #10/#37 与 2026-11 的发行跟踪任务已收口或转入该 epic。
+- 当前公共范围、接受记录与投影时间线以 [公开发行政策](RELEASE-POLICY.md) 和根 Release
+  `v3.0.0-beta.2` 为唯一权威；界面下载入口为 <https://marqdo.com/download/>。
+
 ## 集成和语言
 
 | 仓库 | 要完成的任务 |
@@ -39,9 +50,9 @@
 | `marqdo-prove` | 完善证明依赖、Lean 证书生成和独立重放，清楚展示各项证明的核验状态。 |
 | `marqdo-view` | 维护文档阅读、显式运行、Observation 和静态导出，验证与现行 CLI 及官网构建的组合。 |
 | `marqdo-lint` | 扩展静态规则和诊断定位，为可修复规则提供显式修复。 |
-| `marqdo-site` | **大改**。用现行 CLI 和 View 重建官网与入门内容，验证新站和旧链接后切换托管。 |
+| `marqdo-site` | 用现行 CLI 和 View 重建官网与入门内容，已切换 `marqdo.com`（EdgeOne Pages）并只读消费根公开投影；长期自动化触发、撤回演练与运维项由官网总工单跟踪。 |
 | `marqdo-vscode` | **大改**。按现行 CLI 重做诊断和运行适配，先完成高亮、静态诊断、显式运行和可安装的 VSIX。 |
-| `marqdo-app-harness` | **大改**。官方单用户应用（DSH 下游）：产品 profile、生态安装/回退、文稿 PTC、私人知识、`/mqdh` 工作台；首次启动自动安装运行时/Bundle/默认 Tool、唯一网络出口（代理/镜像/离线/审计）、本地脱敏诊断与显式 Issue 提交、Linux 用户级安装与更新/回退；独立 CI 与冷安装。父仓 `apps/harness`。 |
+| `marqdo-app-harness` | **大改**。官方单用户应用（DSH 下游）：产品 profile、生态安装/回退、文稿 PTC、私人知识、`/mqdh` 工作台；首次启动自动安装运行时/Bundle/默认 Tool、唯一网络出口（代理/镜像/离线/审计）、本地脱敏诊断与显式 Issue 提交、用户级安装与更新/回退；独立 CI 与冷安装。公共 Beta `0.1.0-beta.1`（Linux x86_64）已发布并由根接受；原生桌面壳、自动安装更新、签名、Windows/macOS 与真实模型门禁为后续独立任务。父仓 `apps/harness`。 |
 
 ## 标准库
 

@@ -59,7 +59,7 @@ bash scripts/integration.sh                # 生态候选：真实 CLI 制品 + 
 
 ## 影响范围与调度
 
-根 `scripts/impact.py` 比较已接受根提交与候选递归展开的 `(global_id, parent, remote, SHA, state)`：领域指针变化展开到子组件身份，不能只标记父节点；变更叶子加入集合后，取 `requires` 新旧图并集的反向传递依赖闭包，再加所在祖先领域及 `checks_with` 固定点（协同验收不是构建先决）。领域无法展开（缺对象/检出）时结果标 UNVERIFIED 并**全量**扩大范围，不静默跳过；`--fail-on-unverified` 可把该情形变成硬失败。`integration.sh` 将报告写入候选证据（changed/affected/checks_with/fallback），正式发行仍执行所有 active 组件与完整测试。
+根 `scripts/impact.py` 比较已接受根提交与候选递归展开的 `(global_id, parent, remote, SHA, state)`：领域指针变化展开到子组件身份，不能只标记父节点；变更叶子加入集合后，取 `requires` 新旧图并集的反向传递依赖闭包，再加所在祖先领域及 `checks_with` 固定点（协同验收不是构建先决）。领域无法展开（缺对象/检出）时结果标 UNVERIFIED 并**全量**扩大范围，不静默跳过；`--fail-on-unverified` 可把该情形变成硬失败。`integration.sh` 将报告写入候选证据（changed/affected/checks_with/fallback）；Stable/正式全生态发行仍执行所有 active 组件与完整测试，公共 Beta/RC 的范围化接受见 [公开发行政策](RELEASE-POLICY.md)。
 
 ## 工单路由与状态
 
@@ -82,11 +82,21 @@ bash scripts/integration.sh                # 生态候选：真实 CLI 制品 + 
 
 经过授权的 webhook 入口由根 `scripts/webhook-adapter.py` 实现：先以仓库 webhook secret 校验 `X-Gitea-Signature`（HMAC-SHA256）原始 body，再只接受 `push`（非删除）与 `pull_request`（opened/synchronized/reopened）事件；仓库必须来自 accepted 根图的远端允许列表，base 使用 accepted 图当前固定 SHA（payload base 只作 hint），CI 聚合要求至少一个状态且全部 success、URL 为允许 CI 主机上的 https。校验通过后交给同一 `candidate-notify.py` 做可达性/去重/重放/基线重验与影响分析，输出计划（不合并、不推送、不建 PR）。通知丢失的恢复由同一脚本 `--reconcile` 承担：扫描允许列表仓库的开放 PR 与 head statuses，对未入账的成功候选执行同一验证（幂等状态文件，重复运行只报 duplicate）；API transient 错误有限退避重试，401/403 立即失败，不把触发成功当作下游已处理。外部不可信 PR、未批准 gitlink 或脚本不得在拥有跨仓库写权限/发版密钥的 runner 中运行；区分只读 checkout/test token、受限 issue/PR token、受保护发布权限。日志不得输出凭证、完整 Analysis 或生产 API key。
 
-正式发布对账使用 `python3 scripts/reconcile-releases.py --plan --published-after <ISO-8601 时间>`。从固定根及领域 tree 解析受管仓库，核对 Gitea tag、`release-evidence.json`、同 SHA Woodpecker 组件 CI 和资产字节摘要。根 `reconcile` 工作流从当前受保护的 `main` 串行运行，只检出领域聚合仓，使用 `gitea_reconcile_token` 以专用非管理员账号写追踪工单。`historical-baseline` 表示已登记历史输入，`blocked` 表示发布验证未通过，`tracked` 表示已记录经验证的发布。扫描完整且追踪写入成功时，已报告的发布阻塞保留为 `blocked`，工作流仍成功结束。消费者验收和父级接受均需各自的 CI 与 PR 证据。
+正式发布对账使用 `python3 scripts/reconcile-releases.py --plan --published-after <ISO-8601 时间>`。从固定根及领域 tree 解析受管仓库，核对 Gitea tag、组件 `release-evidence.json`（应用额外核对 `mqdh-release.json` 与运行时依赖）、同 SHA Woodpecker 组件 CI 和资产字节摘要。根 `reconcile` 工作流从当前受保护的 `main` 串行运行，只检出领域聚合仓，使用 `gitea_reconcile_token` 以专用非管理员账号写追踪工单。`historical-baseline` 表示已登记历史输入，`blocked` 表示发布验证未通过，`tracked` 表示已记录经验证的发布。扫描完整且追踪写入成功时，已报告的发布阻塞保留为 `blocked`，工作流仍成功结束。消费者验收和父级接受均需各自的 CI 与 PR 证据。
 
 消费者通过已接受 Git 树里的 `.woodpecker/upstream.yml` 接入派发。根只在该消费者的受保护默认分支精确匹配 gitlink 时触发，发送本仓任务编号和幂等键。Woodpecker 原生触发要求项目级 push 权限，该角色同时可以管理该项目的 CI secret。仅把这一角色授予专用非管理员 `marqdo-reconcile` 在已接入的消费者仓，并通过 Woodpecker 登录为该账号生成 token。根仓 `woodpecker_reconcile_token` 限于受保护 `main` 的 manual/cron 配置，部署时核对账号和具体仓权限。触发凭据只在根协调步骤使用，消费者测试无需该凭据。根报告通过已存在的同任务 Woodpecker 流水线识别重复或失联的触发结果。派发身份未配置或权限未就绪时，报告记录 `dispatch_status=unavailable` 和 `dispatch_error`，扫描与发布追踪仍完成且不被该基础设施限制判失败；权限阻塞单独登记，不能据此伪造已派发。
 
 对已验证的发布，`--plan` 计算直接 active 消费者的输入摘要。受保护 `--apply` 按发布和消费者登记一条任务，基线变化时在原任务中记录新输入。输入附精确资产、依赖、消费者基线和根追踪编号。下游独立 CI 及批准后的晋升基于各自的真实结果。
+
+## 发行、投影与官网数据链路
+
+公共 Beta/RC 按 [公开发行政策](RELEASE-POLICY.md) 的“产品 × 平台 × 版本 × 能力范围”接受；Stable/正式全生态发行仍执行全部 active 组件与完整测试，范围化政策不放宽 Stable 门禁。以下链路把一次真实发行送到用户，四个事实分别记录、互不推导：
+
+1. **组件发行**：CLI/标准库/Tool 使用各自的 `release-evidence.json`；应用（app）使用 `mqdh-release.json` + 应用 `release-evidence.json`，记录 `app.source_sha`、平台、归档 size/sha256 与已测试运行时依赖 SHA。`reconcile-releases.py` 对两类发行走同一核验路径（tag→完整 SHA、同 SHA Woodpecker、资产匿名逐字节回读、依赖与根 gitlink 一致），不为应用另建协议。
+2. **根接受**：`docs/release-acceptance/<product>-<platform>-<version>.json` 记录产品、平台、版本、渠道、能力范围、组件发行身份、运行时/Bundle 依赖、门禁与 deferred；应用可以固定一个与产品版本不同的运行时发行版本。
+3. **公开投影**：`scripts/project-release.py` 可重复传入多份接受记录，合并为一个不可变快照并生成多个 product offer；只有 `decision=accepted` 且资产、依赖与目录 DAG 全部核验通过的发行才能进入推荐。
+4. **官网**：只读消费根 Release 携带的 `current.json` 与不可变快照。生产构建 `npm run build:release` 用 `MARQDO_DATA_ROOT_SHA` 固定根提交、从 `MARQDO_DATA_RELEASE`（根 Release 资产基址）读取投影，并把同一份 `current.json`/快照随站点部署到 `/data/`；manual 生产触发必须提供这两个流水线变量，缺失时 fail-closed。Preview 与普通构建不含 `/data/`、保持 `noindex`。
+5. **证据唯一**：发行身份以 Gitea Release、接受记录与根 Release 资产为准；`docs/evidence/` 只记录当次执行的可复现细节，被后续发行取代时在文首标注 `superseded` 并链接现行权威。进度与一次性结论写 Issue/PR 评论，不写入仓库文档。
 
 ## 发行与回滚
 

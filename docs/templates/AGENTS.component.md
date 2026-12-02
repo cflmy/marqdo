@@ -33,6 +33,7 @@
 - 输入：<MARQDO_BIN / MARQDO_STDLIB_DIR / lock/manifest；绝对路径并验证身份>。
 - 测试：真实正例 + 错误/授权/边界负例；本地可复现；默认禁网。
 - 证据：候选 SHA、依赖/制品 SHA-256、平台/工具链、命令与退出码、日志位置、测试范围；FAIL/UNVERIFIED 不得写成 PASS。
+- 进度与一次性结论写 Issue/PR 评论；本仓 docs 只保留现行合同与持久证据，被取代时标注 `superseded` 并链接唯一权威。
 - 交付：<source archive | tool bundle | domain evidence | none>；发布仅在受保护 tag/批准工作流后，不自动发布。
 
 ## 4. 变更与工单路由
