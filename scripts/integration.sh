@@ -1,5 +1,11 @@
 #!/usr/bin/env bash
-# Ecosystem integration for one exact candidate combination.
+# On-demand full ecosystem audit for one exact candidate combination.
+#
+# MANUAL/ON-DEMAND ONLY (marqdo#102): the root repository has no push/PR/merge
+# build pipeline and is not a build server. Ordinary changes are verified by
+# the responsible component repository; this script is only for explicit
+# protocol-change or maintainer-requested cold audits and must never be wired
+# into an automatic CI trigger.
 #
 # Inputs are the pinned root gitlinks: the root-owned Bundle producer assembles
 # the one stdlib Bundle, the CLI/Worker are built from the pinned `cli` commit,
