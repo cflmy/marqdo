@@ -9,10 +9,10 @@
 
 | 步骤 | 行为 |
 | --- | --- |
-| 打包 | 对精确 tag commit 的**受评审路径**执行 `git archive` + `gzip -n`，连续打包两次必须逐字节一致；不含 `.git`、测试、缓存、凭证或工作树改动 |
+| 打包 | 从精确 tag commit 的 Git 对象（`git ls-tree` + `git cat-file`）重建**受评审路径**，固定 tar 元数据（mtime 0、uid/gid 0、mode 0644、排序路径）与 gzip 头（mtime 0、无文件名）；连续打包两次必须逐字节一致，并在上传前把归档成员集合与字节回验到 commit blob。不使用 `git archive`，因此 `export-ignore`/`export-subst` 等 attributes 不能静默丢文件或改写内容；不含 `.git`、测试、缓存、凭证或工作树改动 |
 | 证据 | 生成现行 `release-evidence.json`（字段与 `scripts/reconcile-releases.py` 校验一致），不新增 stdlib/ext 专用清单 |
-| CI 证据 | 通过 Woodpecker 公开只读 API 找到**同 SHA** 成功的 `ci` workflow；没有同 SHA CI 时拒绝发布 |
-| 发布 | Gitea Release 草稿事务：先传 payload、最后传证据索引、逐字节回读 sha256、再公开；已公开的同 tag 不同字节拒绝覆盖，相同字节幂等成功 |
+| CI 证据 | 通过 Woodpecker 公开只读 API 找到**同 SHA** 成功的 `ci` workflow，并**确定性地选择编号最小的一次**（重跑会复现已发布的同一份证据）；没有同 SHA CI 时拒绝发布 |
+| 发布 | Gitea Release 草稿事务：发布前校验远端 tag 已存在时必须指向发布 commit；先传 payload、最后传证据索引、逐字节回读 sha256、再公开；已公开的同 tag 不同字节拒绝覆盖，相同字节且渠道一致时幂等成功；中断草稿可用 `--reset-draft` 显式重建；token 不随重定向转发 |
 
 它不枚举依赖图、不修改 gitlink、不自动晋升、不自动通知合并。发行是组件事实；
 根推荐/接受、消费者接入是另外的事实。
@@ -69,7 +69,8 @@ python3 release.py check --repository cflmy/marqdo-std-text --component-id std-t
 GITEA_PUBLISH_TOKEN=... python3 release.py publish \
     --repository cflmy/marqdo-std-text --component-id std-text \
     --kind stdlib --allow modules --allow README.md \
-    --tag v0.1.0 --dependency cli,<cli-source-sha>,<cli-archive-sha256>
+    --tag v0.1.0 \
+    --dependency "id=cli,source_sha=<cli-source-sha>,asset_sha256=<cli-archive-sha256>"
 ```
 
 `publish` 校验：HEAD 必须等于发布 commit；tag 若已在本地存在必须指向该 commit；

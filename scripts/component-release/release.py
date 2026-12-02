@@ -2,17 +2,23 @@
 """Publish one independent Marqdo stdlib/extension component release.
 
 This is the single implementation of the component release transaction used by
-every active library repository (marqdo#96 M1).  It is intentionally
-self-contained: a component repository only needs Python 3, git, gzip and curl
-(or the bootstrap in ``.woodpecker/publish.yml``) and never checks out the root
-repository or a sibling component.
+every active library repository (marqdo#96 M1).  A component repository only
+needs Python 3 and git (the bootstrap in ``.woodpecker/publish.yml`` downloads
+this file at a pinned root commit) and never checks out the root repository or a
+sibling component.
 
 Artifact
 --------
 The published asset is a deterministic archive of *only* the reviewed release
-paths of the exact tagged commit (``git archive`` of that commit + ``gzip -n``),
-never the working tree, tests, caches or ``.git``.  Packaging twice must produce
-the same sha256; that property is checked on every run.
+paths of the exact tagged commit.  The tree and bytes are read from the Git
+object database with ``git ls-tree`` / ``git cat-file`` (never ``git archive``,
+never the working tree), so attributes such as ``export-ignore`` /
+``export-subst`` cannot silently drop or rewrite released files.  The tar
+metadata is fixed (mtime 0, uid/gid 0, mode 0644, sorted paths) and the gzip
+stream is written with mtime 0 and no filename.  Packaging twice must produce
+identical bytes in the same Python/zlib environment; that property is checked on
+every run.  The archive member set and bytes are compared back to the exact
+commit blobs before anything is uploaded.
 
 Evidence
 --------
@@ -25,8 +31,11 @@ Evidence
     dependencies: [{id, source_sha[, asset_sha256]}]
 
 No parallel stdlib/ext release manifest is introduced.  The same-SHA Woodpecker
-pipeline of the ``ci`` workflow is discovered through the public read-only API;
-a tag is never published without a successful same-SHA component CI.
+pipeline of the ``ci`` workflow is discovered through the public read-only API.
+Selection is deterministic (the lowest successful same-SHA pipeline number), so
+re-running the transaction reproduces the same evidence instead of picking a
+newer pipeline that appeared later.  A release is never published without a
+successful same-SHA component CI.
 
 Publish transaction
 -------------------
@@ -34,7 +43,9 @@ Gitea Release is used as the immutable asset store: create/reuse a *draft*,
 upload the payload assets first and ``release-evidence.json`` last, re-read every
 byte and compare sha256, then make the release public.  Published releases are
 never deleted or overwritten.  Re-running with identical bytes is idempotent;
-different bytes for the same tag fail closed.
+different bytes for the same tag fail closed.  An interrupted draft can be
+discarded explicitly with ``--reset-draft``.  The remote tag is checked before
+publishing: an existing tag must already point at the released commit.
 
 Commands
 --------
@@ -42,7 +53,8 @@ Commands
                        --kind stdlib --allow modules --allow README.md
     release.py publish --repository cflmy/marqdo-std-text --component-id std-text \
                        --kind stdlib --allow modules --allow README.md \
-                       --tag v0.1.0 --dependency cli,<sha>,<archive-sha256>
+                       --tag v0.1.0 \
+                       --dependency "id=cli,source_sha=<sha>,asset_sha256=<digest>"
 
 Environment for ``publish``: ``GITEA_PUBLISH_TOKEN`` holds the protected
 publishing token; ordinary push/PR lanes never receive it.
@@ -51,6 +63,7 @@ publishing token; ordinary push/PR lanes never receive it.
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import io
 import json
@@ -61,6 +74,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -80,9 +94,13 @@ VERSION_RE = re.compile(
 BASENAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,254}")
 MAX_INDEX_BYTES = 1024 * 1024
 MAX_ASSET_BYTES = 1024 * 1024 * 1024
+MAX_TREE_BYTES = 256 * 1024 * 1024
 MAX_DEPENDENCIES = 256
 ALLOWED_EVENTS = {"push", "pull_request", "manual"}
 KIND_SUFFIX = {"stdlib": "-source.tar.gz", "extension": "-package.tar.gz"}
+FIXED_MTIME = 0
+FIXED_MODE = 0o644
+PATHSPEC_MAGIC = set("*?[")
 
 
 class ReleaseError(Exception):
@@ -123,11 +141,21 @@ def resolved_head(root: Path) -> str:
     return value
 
 
+def commit_exists(root: Path, revision: str) -> bool:
+    result = subprocess.run(
+        ["git", "-C", str(root), "cat-file", "-e", f"{revision}^{{commit}}"],
+        capture_output=True,
+    )
+    return result.returncode == 0
+
+
 def safe_relative(entry: str) -> bool:
-    if not entry or entry.startswith(("/", "\\")):
+    if not entry or entry.startswith(("/", "\\")) or entry == ".":
+        return False
+    if any(character in PATHSPEC_MAGIC for character in entry):
         return False
     parts = Path(entry).parts
-    return not any(part in (".", "..") for part in parts)
+    return bool(parts) and not any(part in ("", ".", "..") for part in parts)
 
 
 def validate_version(tag: str) -> str:
@@ -143,56 +171,98 @@ def artifact_name(repository: str, version: str, kind: str) -> str:
     return f"{name}-{version}{KIND_SUFFIX[kind]}"
 
 
-def archive_bytes(root: Path, source_sha: str, prefix: str, allow: list[str]) -> bytes:
-    """Return a deterministic tarball of the allowlisted paths at one commit."""
+# ---------------------------------------------------------------------------
+# Deterministic archive built from the exact Git objects
+# ---------------------------------------------------------------------------
+
+def released_files(root: Path, source_sha: str, allow: list[str]) -> list[tuple[str, bytes]]:
+    """Return ``(repository_path, bytes)`` for the allowlisted files of one commit."""
     for entry in allow:
         require(safe_relative(entry), f"unsafe release path: {entry!r}")
-    existing = git(root, "ls-tree", "-r", "--name-only", source_sha, "--", *allow)
-    require(existing != "", "release paths match no file at the tagged commit")
-    producer = subprocess.Popen(
-        ["git", "-C", str(root), "archive", "--format=tar",
-         f"--prefix={prefix}/", source_sha, "--", *allow],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-    )
-    compressor = subprocess.Popen(
-        ["gzip", "-n"], stdin=producer.stdout, stdout=subprocess.PIPE, stderr=subprocess.PIPE
-    )
-    assert producer.stdout is not None
-    producer.stdout.close()
-    payload, gzip_error = compressor.communicate()
-    producer_error = producer.stderr.read() if producer.stderr is not None else b""
-    producer_code = producer.wait()
-    if producer.stderr is not None:
-        producer.stderr.close()
-    require(producer_code == 0,
-            f"git archive failed: {producer_error.decode(errors='replace').strip()}")
-    require(compressor.returncode == 0,
-            f"gzip failed: {gzip_error.decode(errors='replace').strip()}")
+    listing = git(root, "ls-tree", "-r", "-z", source_sha, "--", *allow, binary=True)
+    records = [record for record in listing.split(b"\0") if record]
+    require(records, "release paths match no file at the tagged commit")
+    selected: dict[str, bytes] = {}
+    folded: dict[str, str] = {}
+    total = 0
+    for record in records:
+        header, _, raw_path = record.partition(b"\t")
+        fields = header.decode("ascii", "strict").split()
+        require(len(fields) == 3, "invalid git tree record")
+        mode, kind, blob = fields
+        path = raw_path.decode("utf-8")
+        require(kind == "blob", f"released path is not a regular file: {path} ({mode})")
+        require(mode in ("100644", "100755"), f"released path has unsupported mode: {path}")
+        require(safe_relative(path), f"unsafe released path: {path}")
+        require(
+            any(path == entry or path.startswith(entry.rstrip("/") + "/") for entry in allow),
+            f"released path outside the reviewed allow list: {path}",
+        )
+        normalised = unicodedata.normalize("NFC", path)
+        key = normalised.casefold()
+        require(key not in folded,
+                f"case/NFC collision between released paths: {folded.get(key)!r} and {path!r}")
+        require(path not in selected, f"duplicate released path: {path}")
+        folded[key] = path
+        data = git(root, "cat-file", "blob", blob, binary=True)
+        total += len(data)
+        require(total <= MAX_TREE_BYTES, "released tree exceeds the size limit")
+        selected[path] = data
+    return [(path, selected[path]) for path in sorted(selected)]
+
+
+def build_archive(prefix: str, files: list[tuple[str, bytes]]) -> bytes:
+    """Build the reproducible tar.gz stream from resolved file bytes."""
+    require(files, "archive would be empty")
+    tar_buffer = io.BytesIO()
+    with tarfile.open(fileobj=tar_buffer, mode="w", format=tarfile.PAX_FORMAT) as archive:
+        for relative, data in files:
+            info = tarfile.TarInfo(name=f"{prefix}/{relative}")
+            info.size = len(data)
+            info.mtime = FIXED_MTIME
+            info.uid = 0
+            info.gid = 0
+            info.uname = ""
+            info.gname = ""
+            info.mode = FIXED_MODE
+            archive.addfile(info, io.BytesIO(data))
+    output = io.BytesIO()
+    with gzip.GzipFile(fileobj=output, mode="wb", compresslevel=9,
+                       mtime=0, filename="") as compressed:
+        compressed.write(tar_buffer.getvalue())
+    payload = output.getvalue()
     require(payload.startswith(b"\x1f\x8b\x08\x00\x00\x00\x00\x00"),
             "archive is not a reproducible gzip stream")
     return payload
 
 
-def check_members(payload: bytes, prefix: str, allow: list[str]) -> None:
-    """Refuse an archive that escapes the reviewed paths or carries metadata."""
+def check_archive(payload: bytes, prefix: str, files: list[tuple[str, bytes]]) -> None:
+    """Verify the archive is exactly the released commit tree, byte for byte."""
+    expected = {f"{prefix}/{relative}": data for relative, data in files}
+    seen: dict[str, bytes] = {}
     with tarfile.open(fileobj=io.BytesIO(payload), mode="r:gz") as archive:
         members = archive.getmembers()
-    require(members, "archive is empty")
-    forbidden = {"", ".", ".."}
-    allowed_prefixes = tuple(f"{prefix}/{entry.rstrip('/')}" for entry in allow)
-    for member in members:
-        name = member.name
-        require(not name.startswith(("/", "\\")), f"absolute archive path: {name}")
-        parts = name.split("/")
-        require(not any(part in forbidden for part in parts[1:]),
-                f"traversal archive path: {name}")
-        require(name == prefix or name == f"{prefix}/"
-                or any(name == allowed or name.startswith(f"{allowed}/")
-                       for allowed in allowed_prefixes),
-                f"archive path escapes the released paths: {name}")
-        require(member.isfile() or member.isdir(), f"unexpected archive member: {name}")
-        require(not member.issym() and not member.islnk(), f"link in archive: {name}")
+        require(members, "archive is empty")
+        for member in members:
+            name = member.name
+            require(not name.startswith(("/", "\\")), f"absolute archive path: {name}")
+            require("\\" not in name, f"backslash in archive path: {name}")
+            require(all(ord(character) >= 32 for character in name),
+                    f"control character in archive path: {name!r}")
+            parts = name.split("/")
+            require(all(part not in ("", ".", "..") for part in parts),
+                    f"traversal archive path: {name}")
+            require(member.isfile(), f"unexpected archive member: {name} ({member.type!r})")
+            require(not member.issym() and not member.islnk(), f"link in archive: {name}")
+            require(name in expected, f"archive member outside the released tree: {name}")
+            require(name not in seen, f"duplicate archive member: {name}")
+            handle = archive.extractfile(member)
+            require(handle is not None, f"cannot read archive member: {name}")
+            seen[name] = handle.read()
+    require(set(seen) == set(expected),
+            "archive does not contain exactly the released commit files")
+    for name, data in expected.items():
+        require(seen[name] == data, f"archive bytes differ from the commit blob: {name}")
 
 
 def package_assets(
@@ -200,15 +270,17 @@ def package_assets(
     kind: str, allow: list[str], out_dir: Path,
 ) -> dict:
     require(SHA_RE.fullmatch(source_sha) is not None, "source SHA must be 40 lowercase hex")
+    require(commit_exists(root, source_sha), "source SHA is not a commit in this repository")
     require(component_id != "" and "/" not in component_id, "invalid component id")
     name = artifact_name(repository, version, kind)
     archive = out_dir / name
     checksum = out_dir / f"{name}.sha256"
     prefix = f"{repository.split('/', 1)[-1]}-{version}"
-    first = archive_bytes(root, source_sha, prefix, allow)
-    second = archive_bytes(root, source_sha, prefix, allow)
+    files = released_files(root, source_sha, allow)
+    first = build_archive(prefix, files)
+    second = build_archive(prefix, files)
     require(first == second, "packaging the same commit twice produced different bytes")
-    check_members(first, prefix, allow)
+    check_archive(first, prefix, files)
     require(len(first) > 0, "archive is empty")
     archive.write_bytes(first)
     digest = sha256_bytes(first)
@@ -221,15 +293,24 @@ def package_assets(
         "sha256": digest,
         "prefix": prefix,
         "source_sha": source_sha,
+        "files": len(files),
     }
 
+
+# ---------------------------------------------------------------------------
+# Evidence
+# ---------------------------------------------------------------------------
 
 def parse_dependency(raw: str) -> dict:
     fields: dict[str, str] = {}
     for part in raw.split(","):
         require("=" in part, f"invalid dependency field: {raw!r}")
         key, value = part.split("=", 1)
-        fields[key.strip()] = value.strip()
+        key = key.strip()
+        require(key in {"id", "source_sha", "asset_sha256"},
+                f"unknown dependency field: {key!r}")
+        require(key not in fields, f"duplicate dependency field: {key!r}")
+        fields[key] = value.strip()
     component = fields.get("id", "")
     source_sha = fields.get("source_sha", "")
     require(component != "" and "/" not in component, f"invalid dependency id: {raw!r}")
@@ -242,86 +323,6 @@ def parse_dependency(raw: str) -> dict:
                 f"dependency {component} has an invalid asset_sha256")
         record["asset_sha256"] = asset
     return record
-
-
-def api_request(url: str, token: str, *, method: str = "GET", payload: dict | None = None,
-                raw: bytes | None = None, content_type: str = "application/json",
-                headers: dict | None = None):
-    request_headers = {"Accept": "application/json"}
-    if token:
-        request_headers["Authorization"] = f"token {token}"
-    if headers:
-        request_headers.update(headers)
-    data = raw
-    if payload is not None:
-        data = json.dumps(payload).encode()
-        request_headers["Content-Type"] = content_type
-    elif raw is not None:
-        request_headers["Content-Type"] = content_type
-    request = urllib.request.Request(url, data=data, headers=request_headers, method=method)
-    try:
-        with urllib.request.urlopen(request, timeout=120) as response:
-            return response.status, response.read(), dict(response.headers)
-    except urllib.error.HTTPError as error:
-        return error.code, error.read(), dict(error.headers)
-
-
-def read_json(url: str, token: str = "") -> object:
-    status, body, _ = api_request(url, token)
-    require(status == 200, f"GET {url} returned HTTP {status}")
-    try:
-        return json.loads(body)
-    except ValueError as error:
-        raise ReleaseError(f"GET {url} did not return JSON: {error}") from error
-
-
-def ci_repository(repository: str, token: str) -> int:
-    forge = read_json(f"{FORGE}/api/v1/repos/{repository}", token)
-    ci = read_json(f"{CI}/api/repos/lookup/{repository}")
-    require(isinstance(forge, dict) and type(forge.get("id")) is int,
-            "Gitea does not identify the canonical repository")
-    require(isinstance(ci, dict) and ci.get("full_name") == repository
-            and type(ci.get("id")) is int and ci["id"] > 0
-            and ci.get("forge_remote_id") == str(forge["id"]),
-            "Woodpecker does not identify the canonical repository")
-    return ci["id"]
-
-
-def discover_ci(repository: str, source_sha: str, workflow: str, token: str) -> dict:
-    """Find the successful component CI pipeline for the exact release SHA."""
-    require(SHA_RE.fullmatch(source_sha) is not None, "release SHA must be a full commit")
-    repo_id = ci_repository(repository, token)
-    pipelines: list[dict] = []
-    for page in range(1, 5):
-        listing = read_json(f"{CI}/api/repos/{repo_id}/pipelines?per_page=50&page={page}")
-        require(isinstance(listing, list), "Woodpecker pipeline listing is malformed")
-        pipelines.extend(item for item in listing if isinstance(item, dict))
-        if len(listing) < 50:
-            break
-    candidates = [
-        item for item in pipelines
-        if item.get("commit") == source_sha and item.get("status") == "success"
-        and item.get("event") in ALLOWED_EVENTS
-    ]
-    require(candidates, f"no successful same-SHA Woodpecker pipeline for {source_sha}")
-    number = candidates[0].get("number")
-    require(type(number) is int and number > 0, "invalid pipeline number")
-    detail = read_json(f"{CI}/api/repos/{repo_id}/pipelines/{number}")
-    require(isinstance(detail, dict) and detail.get("number") == number
-            and detail.get("commit") == source_sha and detail.get("status") == "success",
-            "Woodpecker pipeline identity changed while verifying")
-    require(any(
-        isinstance(item, dict) and item.get("name") == workflow
-        and item.get("state") == "success"
-        and any(isinstance(step, dict) and step.get("type") == "commands"
-                and step.get("state") == "success" for step in item.get("children", []))
-        for item in detail.get("workflows", [])
-    ), f"same-SHA pipeline {number} has no successful {workflow!r} workflow")
-    return {
-        "pipeline_number": number,
-        "url": f"{CI}/repos/{repo_id}/pipeline/{number}",
-        "source_sha": source_sha,
-    }
 
 
 def build_evidence(*, repository: str, component_id: str, tag: str, source_sha: str,
@@ -372,16 +373,130 @@ def write_evidence(evidence: dict, out: Path) -> Path:
 
 
 # ---------------------------------------------------------------------------
+# HTTP clients
+# ---------------------------------------------------------------------------
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Never forward the publish token to another URL or host via a redirect."""
+
+    def redirect_request(self, request, fp, code, message, headers, newurl):
+        return None
+
+
+OPENER = urllib.request.build_opener(NoRedirect)
+
+
+def api_request(url: str, token: str, *, method: str = "GET", payload: dict | None = None,
+                raw: bytes | None = None, content_type: str = "application/json"):
+    headers = {"Accept": "application/json"}
+    if token:
+        headers["Authorization"] = f"token {token}"
+    data = raw
+    if payload is not None:
+        data = json.dumps(payload).encode()
+        headers["Content-Type"] = content_type
+    elif raw is not None:
+        headers["Content-Type"] = content_type
+    request = urllib.request.Request(url, data=data, headers=headers, method=method)
+    try:
+        with OPENER.open(request, timeout=120) as response:
+            return response.status, response.read(), dict(response.headers)
+    except urllib.error.HTTPError as error:
+        if 300 <= error.code < 400:
+            raise ReleaseError(f"unexpected redirect from {url}") from error
+        return error.code, error.read(), dict(error.headers)
+    except (urllib.error.URLError, TimeoutError) as error:
+        raise ReleaseError(f"request failed: {url}: {error}") from error
+
+
+def read_json(url: str, token: str = "") -> object:
+    status, body, _ = api_request(url, token)
+    require(status == 200, f"GET {url} returned HTTP {status}")
+    try:
+        return json.loads(body)
+    except ValueError as error:
+        raise ReleaseError(f"GET {url} did not return JSON: {error}") from error
+
+
+def ci_repository(repository: str, token: str) -> int:
+    forge = read_json(f"{FORGE}/api/v1/repos/{repository}", token)
+    ci = read_json(f"{CI}/api/repos/lookup/{repository}")
+    require(isinstance(forge, dict) and type(forge.get("id")) is int,
+            "Gitea does not identify the canonical repository")
+    require(isinstance(ci, dict) and ci.get("full_name") == repository
+            and type(ci.get("id")) is int and ci["id"] > 0
+            and ci.get("forge_remote_id") == str(forge["id"]),
+            "Woodpecker does not identify the canonical repository")
+    return ci["id"]
+
+
+def discover_ci(repository: str, source_sha: str, workflow: str, token: str) -> dict:
+    """Find the deterministic same-SHA component CI pipeline for the release."""
+    require(SHA_RE.fullmatch(source_sha) is not None, "release SHA must be a full commit")
+    repo_id = ci_repository(repository, token)
+    pipelines: list[dict] = []
+    for page in range(1, 5):
+        listing = read_json(f"{CI}/api/repos/{repo_id}/pipelines?per_page=50&page={page}")
+        require(isinstance(listing, list), "Woodpecker pipeline listing is malformed")
+        pipelines.extend(item for item in listing if isinstance(item, dict))
+        if len(listing) < 50:
+            break
+    candidates = sorted(
+        (item for item in pipelines
+         if item.get("commit") == source_sha and item.get("status") == "success"
+         and item.get("event") in ALLOWED_EVENTS
+         and type(item.get("number")) is int and item["number"] > 0),
+        key=lambda item: item["number"],
+    )
+    require(candidates, f"no successful same-SHA Woodpecker pipeline for {source_sha}")
+    # Deterministic: the oldest successful same-SHA run cannot change later, so
+    # re-running the transaction reproduces the same evidence.
+    number = candidates[0]["number"]
+    detail = read_json(f"{CI}/api/repos/{repo_id}/pipelines/{number}")
+    require(isinstance(detail, dict) and detail.get("number") == number
+            and detail.get("commit") == source_sha and detail.get("status") == "success",
+            f"Woodpecker pipeline {number} identity changed while verifying")
+    require(any(
+        isinstance(item, dict) and item.get("name") == workflow
+        and item.get("state") == "success"
+        and any(isinstance(step, dict) and step.get("type") == "commands"
+                and step.get("state") == "success" for step in item.get("children", []))
+        for item in detail.get("workflows", [])
+    ), f"same-SHA pipeline {number} has no successful {workflow!r} workflow")
+    return {
+        "pipeline_number": number,
+        "url": f"{CI}/repos/{repo_id}/pipeline/{number}",
+        "source_sha": source_sha,
+    }
+
+
+# ---------------------------------------------------------------------------
 # Gitea release transaction
 # ---------------------------------------------------------------------------
 
-def release_api(repository: str, tag: str) -> str:
-    return f"{FORGE}/api/v1/repos/{repository}/releases"
+def release_api(repository: str, tag: str = "") -> str:
+    base = f"{FORGE}/api/v1/repos/{repository}/releases"
+    return f"{base}/tags/{urllib.parse.quote(tag, safe='')}" if tag else base
+
+
+def remote_tag_commit(repository: str, tag: str, token: str) -> str | None:
+    status, body, _ = api_request(
+        f"{FORGE}/api/v1/repos/{repository}/tags/{urllib.parse.quote(tag, safe='')}", token)
+    if status == 404:
+        return None
+    require(status == 200, f"tag lookup for {tag} returned HTTP {status}")
+    try:
+        data = json.loads(body)
+    except ValueError as error:
+        raise ReleaseError(f"tag lookup for {tag} is not JSON: {error}") from error
+    commit = ((data.get("commit") if isinstance(data, dict) else None) or {}).get("sha")
+    require(isinstance(commit, str) and SHA_RE.fullmatch(commit) is not None,
+            f"remote tag {tag} has no verifiable commit identity")
+    return commit
 
 
 def find_release(repository: str, tag: str, token: str) -> dict | None:
-    encoded = urllib.parse.quote(tag, safe="")
-    status, body, _ = api_request(f"{release_api(repository, tag)}/tags/{encoded}", token)
+    status, body, _ = api_request(release_api(repository, tag), token)
     if status == 404:
         return None
     require(status == 200, f"release lookup for {tag} returned HTTP {status}")
@@ -403,7 +518,10 @@ def release_assets(repository: str, tag: str, token: str) -> dict:
         name = asset.get("name")
         require(isinstance(name, str) and BASENAME_RE.fullmatch(name) is not None,
                 "release carries an unsafe asset name")
-        expected = f"{FORGE}/{repository}/releases/download/{urllib.parse.quote(tag, safe='')}/{urllib.parse.quote(name, safe='')}"
+        expected = (
+            f"{FORGE}/{repository}/releases/download/"
+            f"{urllib.parse.quote(tag, safe='')}/{urllib.parse.quote(name, safe='')}"
+        )
         require(asset.get("browser_download_url") == expected,
                 f"asset {name} has a non-canonical download URL")
         require(name not in assets, f"duplicate release asset {name}")
@@ -412,14 +530,18 @@ def release_assets(repository: str, tag: str, token: str) -> dict:
 
 
 def download_verified(asset: dict, token: str) -> bytes:
-    request = urllib.request.Request(asset["browser_download_url"],
-                                     headers={"Authorization": f"token {token}"})
+    headers = {"Accept": "application/octet-stream"}
+    if token:
+        headers["Authorization"] = f"token {token}"
+    request = urllib.request.Request(asset["browser_download_url"], headers=headers)
     try:
-        with urllib.request.urlopen(request, timeout=120) as response:
+        with OPENER.open(request, timeout=120) as response:
             data = response.read(MAX_ASSET_BYTES + 1)
     except urllib.error.HTTPError as error:
         raise ReleaseError(
             f"asset download {asset['name']} returned HTTP {error.code}") from error
+    except (urllib.error.URLError, TimeoutError) as error:
+        raise ReleaseError(f"asset download {asset['name']} failed: {error}") from error
     require(len(data) <= MAX_ASSET_BYTES, f"asset {asset['name']} exceeds the size limit")
     require(len(data) == int(asset.get("size") or -1),
             f"asset {asset['name']} size differs from its release record")
@@ -429,15 +551,15 @@ def download_verified(asset: dict, token: str) -> bytes:
 def published_matches(repository: str, tag: str, expected: list[dict], token: str) -> bool:
     try:
         assets = release_assets(repository, tag, token)
+        if set(assets) != {item["name"] for item in expected}:
+            return False
+        for item in expected:
+            data = download_verified(assets[item["name"]], token)
+            if sha256_bytes(data) != item["sha256"]:
+                return False
+        return True
     except ReleaseError:
         return False
-    if set(assets) != {item["name"] for item in expected}:
-        return False
-    for item in expected:
-        data = download_verified(assets[item["name"]], token)
-        if sha256_bytes(data) != item["sha256"]:
-            return False
-    return True
 
 
 def create_draft(repository: str, tag: str, body: str, target: str,
@@ -445,10 +567,13 @@ def create_draft(repository: str, tag: str, body: str, target: str,
     payload = {"tag_name": tag, "name": tag, "body": body, "draft": True,
                "prerelease": prerelease, "target_commitish": target}
     status, response, _ = api_request(
-        release_api(repository, tag), token, method="POST", payload=payload)
+        release_api(repository), token, method="POST", payload=payload)
     require(status in (200, 201),
             f"creating draft release {tag} returned HTTP {status}: {response[:200]!r}")
-    release = json.loads(response)
+    try:
+        release = json.loads(response)
+    except ValueError as error:
+        raise ReleaseError("draft release response is not JSON") from error
     require(isinstance(release, dict) and type(release.get("id")) is int,
             "draft release response is malformed")
     return release
@@ -456,21 +581,32 @@ def create_draft(repository: str, tag: str, body: str, target: str,
 
 def patch_release(repository: str, release_id: int, payload: dict, token: str) -> dict:
     status, response, _ = api_request(
-        f"{release_api(repository, '')}/{release_id}", token, method="PATCH", payload=payload)
+        f"{release_api(repository)}/{release_id}", token, method="PATCH", payload=payload)
     require(status == 200, f"updating release {release_id} returned HTTP {status}")
-    release = json.loads(response)
+    try:
+        release = json.loads(response)
+    except ValueError as error:
+        raise ReleaseError("release update response is not JSON") from error
     require(isinstance(release, dict), "release update response is malformed")
     return release
 
 
+def delete_release(repository: str, release_id: int, token: str) -> None:
+    status, response, _ = api_request(
+        f"{release_api(repository)}/{release_id}", token, method="DELETE")
+    require(status in (200, 204),
+            f"deleting draft release {release_id} returned HTTP {status}: {response[:200]!r}")
+
+
 def upload_asset(repository: str, release_id: int, path: Path, token: str) -> dict:
     name = path.name
-    existing = read_json(f"{release_api(repository, '')}/{release_id}/assets", token)
+    require(path.stat().st_size <= MAX_ASSET_BYTES, f"asset {name} exceeds the size limit")
+    existing = read_json(f"{release_api(repository)}/{release_id}/assets", token)
     require(isinstance(existing, list), "release asset listing is malformed")
     for asset in existing:
         if asset.get("name") == name:
-            raise ReleaseError(f"asset {name} already exists on release {release_id}; "
-                               "refusing to overwrite")
+            raise ReleaseError(
+                f"asset {name} already exists on release {release_id}; refusing to overwrite")
     boundary = f"----marqdo{uuid.uuid4().hex}"
     content_type = mimetypes.guess_type(name)[0] or "application/octet-stream"
     body = bytearray()
@@ -480,20 +616,24 @@ def upload_asset(repository: str, release_id: int, path: Path, token: str) -> di
     body.extend(path.read_bytes())
     body.extend(f"\r\n--{boundary}--\r\n".encode())
     status, response, _ = api_request(
-        f"{release_api(repository, '')}/{release_id}/assets?"
+        f"{release_api(repository)}/{release_id}/assets?"
         f"name={urllib.parse.quote(name, safe='')}",
         token, method="POST", raw=bytes(body),
         content_type=f"multipart/form-data; boundary={boundary}")
     require(status in (200, 201),
             f"uploading {name} returned HTTP {status}: {response[:200]!r}")
-    asset = json.loads(response)
+    try:
+        asset = json.loads(response)
+    except ValueError as error:
+        raise ReleaseError(f"upload response for {name} is not JSON") from error
     require(isinstance(asset, dict) and asset.get("name") == name,
             f"upload response for {name} is malformed")
     return asset
 
 
 def publish_release(*, repository: str, tag: str, source_sha: str, body: str,
-                    prerelease: bool, assets: list[Path], token: str) -> dict:
+                    prerelease: bool, assets: list[Path], token: str,
+                    reset_draft: bool = False) -> dict:
     require(token, "GITEA_PUBLISH_TOKEN is required to publish")
     require(assets, "no assets to publish")
     index_assets = [path for path in assets if path.name == INDEX]
@@ -505,11 +645,25 @@ def publish_release(*, repository: str, tag: str, source_sha: str, body: str,
 
     existing = find_release(repository, tag, token)
     if existing is not None and not existing.get("draft"):
+        require(existing.get("tag_name") == tag, f"tag {tag} does not identify its own release")
+        require(existing.get("prerelease") == prerelease,
+                f"published release {tag} has a different channel than the version string")
         if published_matches(repository, tag, expected, token):
             return {"status": "idempotent", "release_id": existing["id"], "tag": tag,
                     "url": existing.get("html_url"), "assets": expected}
         raise ReleaseError(
             f"published release {tag} already exists with different bytes; refusing to overwrite")
+
+    if existing is not None and existing.get("draft"):
+        if reset_draft:
+            delete_release(repository, int(existing["id"]), token)
+            existing = None
+        else:
+            for asset in existing.get("assets") or []:
+                if asset.get("name") in {path.name for path in ordered}:
+                    raise ReleaseError(
+                        f"draft release {tag} already carries {asset.get('name')}; "
+                        "use --reset-draft to recreate the draft")
 
     if existing is not None:
         release = patch_release(repository, int(existing["id"]), {
@@ -520,7 +674,7 @@ def publish_release(*, repository: str, tag: str, source_sha: str, body: str,
 
     release_id = int(release["id"])
     remote = {asset.get("name") for asset in read_json(
-        f"{release_api(repository, '')}/{release_id}/assets", token)}
+        f"{release_api(repository)}/{release_id}/assets", token)}
     for path in ordered:
         if path.name in remote:
             continue
@@ -548,10 +702,10 @@ def default_body(*, repository: str, component_id: str, kind: str, tag: str,
         f"- Component: `{component_id}` ({kind})",
         f"- Source commit: `{source_sha}`",
         f"- Same-SHA component CI: {ci['url']}",
-        f"- Assets: " + ", ".join(
+        "- Assets: " + ", ".join(
             f"`{item['name']}` ({item['size']} bytes, sha256 `{item['sha256']}`)"
             for item in assets),
-        f"- Tested dependencies: " + (
+        "- Tested dependencies: " + (
             ", ".join(f"`{item['id']}@{item['source_sha'][:12]}`" for item in dependencies)
             or "none"),
         "",
@@ -579,21 +733,33 @@ def common_parser(parser: argparse.ArgumentParser) -> None:
                         help="output directory for the packaged assets")
 
 
+def resolve_source(root: Path, args) -> str:
+    if args.source_sha:
+        require(SHA_RE.fullmatch(args.source_sha) is not None,
+                "source SHA must be 40 lowercase hex")
+        require(commit_exists(root, args.source_sha),
+                "source SHA is not a commit in this repository")
+        return args.source_sha
+    return resolved_head(root)
+
+
 def command_check(args) -> int:
     root = Path(args.root).resolve()
-    source_sha = resolved_head(root)
-    out_dir = Path(tempfile.mkdtemp(prefix="mq-release-check-"))
-    result = package_assets(root, source_sha, args.repository, args.component_id,
-                            "0.0.0", args.kind, list(args.allow), out_dir)
-    print(json.dumps({
-        "status": "PASS",
-        "component_id": args.component_id,
-        "repository": args.repository,
-        "kind": args.kind,
-        "source_sha": source_sha,
-        "artifact": {key: result[key] for key in ("name", "size", "sha256")},
-        "released_paths": sorted(args.allow),
-    }, ensure_ascii=False, indent=2))
+    source_sha = resolve_source(root, args)
+    with tempfile.TemporaryDirectory(prefix="mq-release-check-") as temporary:
+        result = package_assets(root, source_sha, args.repository, args.component_id,
+                                "0.0.0", args.kind, list(args.allow), Path(temporary))
+        payload = {
+            "status": "PASS",
+            "component_id": args.component_id,
+            "repository": args.repository,
+            "kind": args.kind,
+            "source_sha": source_sha,
+            "artifact": {key: result[key] for key in ("name", "size", "sha256")},
+            "files": result["files"],
+            "released_paths": sorted(args.allow),
+        }
+    print(json.dumps(payload, ensure_ascii=False, indent=2))
     return 0
 
 
@@ -604,19 +770,33 @@ def command_publish(args) -> int:
     version = validate_version(args.tag)
     prerelease = "-" in version
     root = Path(args.root).resolve()
-    source_sha = args.source_sha or resolved_head(root)
+    source_sha = resolve_source(root, args)
     require(resolved_head(root) == source_sha,
             "publish must run on the exact checked-out release commit")
-    status = subprocess.run(
-        ["git", "-C", str(root), "rev-parse", "-q", "--verify", f"refs/tags/{args.tag}"],
-        capture_output=True)
-    if status.returncode == 0:
-        require(status.stdout.decode().strip() == source_sha,
-                f"tag {args.tag} does not point at the released commit")
+    local_tag = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "-q", "--verify",
+         f"refs/tags/{args.tag}^{{commit}}"], capture_output=True)
+    if local_tag.returncode == 0:
+        require(local_tag.stdout.decode().strip() == source_sha,
+                f"local tag {args.tag} does not point at the released commit")
+    remote_sha = remote_tag_commit(args.repository, args.tag, token)
+    if remote_sha is not None:
+        require(remote_sha == source_sha,
+                f"remote tag {args.tag} points at {remote_sha}, not the released commit "
+                f"{source_sha}; refusing to publish a mismatched release")
     dependencies = [parse_dependency(item) for item in args.dependency]
 
-    out_dir = Path(args.out_dir) if args.out_dir else Path(tempfile.mkdtemp(prefix="mq-release-"))
-    out_dir.mkdir(parents=True, exist_ok=True)
+    if args.out_dir:
+        out_dir = Path(args.out_dir)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        return _publish(args, root, source_sha, version, prerelease, dependencies,
+                        out_dir, token)
+    with tempfile.TemporaryDirectory(prefix="mq-release-") as temporary:
+        return _publish(args, root, source_sha, version, prerelease, dependencies,
+                        Path(temporary), token)
+
+
+def _publish(args, root, source_sha, version, prerelease, dependencies, out_dir, token) -> int:
     payload = package_assets(root, source_sha, args.repository, args.component_id,
                              version, args.kind, list(args.allow), out_dir)
     ci = discover_ci(args.repository, source_sha, WORKFLOW, token)
@@ -639,7 +819,8 @@ def command_publish(args) -> int:
     result = publish_release(
         repository=args.repository, tag=args.tag, source_sha=source_sha, body=body,
         prerelease=prerelease,
-        assets=[payload["archive"], payload["checksum"], evidence_path], token=token)
+        assets=[payload["archive"], payload["checksum"], evidence_path], token=token,
+        reset_draft=args.reset_draft)
     print(json.dumps({
         "status": result["status"],
         "repository": args.repository,
@@ -674,6 +855,8 @@ def main(argv: list[str]) -> int:
     publish.add_argument("--body", default="", help="release body (default: generated)")
     publish.add_argument("--note", action="append", default=[],
                         help="extra fact appended to the generated release body (repeatable)")
+    publish.add_argument("--reset-draft", action="store_true",
+                        help="delete an interrupted draft release before recreating it")
 
     args = parser.parse_args(argv)
     try:

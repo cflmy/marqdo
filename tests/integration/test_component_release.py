@@ -90,15 +90,46 @@ class PackageTests(unittest.TestCase):
         with tarfile.open(result["archive"], "r:gz") as archive:
             names = sorted(member.name for member in archive.getmembers())
         self.assertEqual(names, [
-            "marqdo-std-text-0.1.0",
             "marqdo-std-text-0.1.0/README.md",
-            "marqdo-std-text-0.1.0/modules",
-            "marqdo-std-text-0.1.0/modules/text",
             "marqdo-std-text-0.1.0/modules/text.mq.md",
             "marqdo-std-text-0.1.0/modules/text/utf8.mq.md",
         ])
+        self.assertEqual(result["files"], 3)
         self.assertNotIn("tests/text.mq.md", " ".join(names))
         self.assertNotIn(".git", " ".join(names))
+
+    def test_archive_ignores_git_export_attributes(self):
+        write(self.repo / ".gitattributes", "modules export-ignore\n")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", "attributes")
+        sha = git(self.repo, "rev-parse", "HEAD")
+        out = self.tmp / "attrout"
+        out.mkdir()
+        result = kit.package_assets(self.repo, sha, "cflmy/marqdo-std-text",
+                                    "std-text", "0.1.0", "stdlib",
+                                    ["modules", "README.md"], out)
+        with tarfile.open(result["archive"], "r:gz") as archive:
+            names = sorted(member.name for member in archive.getmembers())
+        self.assertIn("marqdo-std-text-0.1.0/modules/text/utf8.mq.md", names)
+
+    def test_refuses_case_and_nfc_collisions(self):
+        write(self.repo / "modules" / "Case.mq.md", "a")
+        write(self.repo / "modules" / "case.mq.md", "b")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", "collision")
+        sha = git(self.repo, "rev-parse", "HEAD")
+        with self.assertRaises(kit.ReleaseError):
+            kit.released_files(self.repo, sha, ["modules"])
+
+    def test_refuses_backslash_member(self):
+        payload = io.BytesIO()
+        with tarfile.open(fileobj=payload, mode="w:gz") as archive:
+            info = tarfile.TarInfo("prefix/modules/..\\..\\escape.mq.md")
+            body = b"x"
+            info.size = len(body)
+            archive.addfile(info, io.BytesIO(body))
+        with self.assertRaises(kit.ReleaseError):
+            kit.check_archive(payload.getvalue(), "prefix", [("modules/a.mq.md", b"x")])
 
     def test_refuses_unsafe_or_empty_paths(self):
         with self.assertRaises(kit.ReleaseError):
@@ -106,7 +137,7 @@ class PackageTests(unittest.TestCase):
         with self.assertRaises(kit.ReleaseError):
             self.package("bad2", allow=("missing",))
 
-    def test_refuses_archive_member_outside_released_paths(self):
+    def test_refuses_archive_member_outside_released_tree(self):
         payload = io.BytesIO()
         with tarfile.open(fileobj=payload, mode="w:gz") as archive:
             info = tarfile.TarInfo("prefix/tests/secret.mq.md")
@@ -114,7 +145,7 @@ class PackageTests(unittest.TestCase):
             info.size = len(body)
             archive.addfile(info, io.BytesIO(body))
         with self.assertRaises(kit.ReleaseError):
-            kit.check_members(payload.getvalue(), "prefix", ["modules"])
+            kit.check_archive(payload.getvalue(), "prefix", [("modules/a.mq.md", b"x")])
 
 
 class IdentityTests(unittest.TestCase):
@@ -135,7 +166,9 @@ class IdentityTests(unittest.TestCase):
             {"id": "cli", "source_sha": "a" * 40, "asset_sha256": "b" * 64},
         )
         for raw in ("cli", "id=cli", "id=cli,source_sha=" + "A" * 40,
-                    "id=cli,source_sha=" + "a" * 40 + ",asset_sha256=short"):
+                    "id=cli,source_sha=" + "a" * 40 + ",asset_sha256=short",
+                    "id=cli,id=cli,source_sha=" + "a" * 40,
+                    "id=cli,source_sha=" + "a" * 40 + ",unknown=1"):
             with self.assertRaises(kit.ReleaseError):
                 kit.parse_dependency(raw)
 
@@ -186,7 +219,7 @@ class PublishTransactionTests(unittest.TestCase):
         self.index = self.tmp / "release-evidence.json"
         self.index.write_text("{}\n")
         self.assets = [self.archive, self.checksum, self.index]
-        self.release = {"id": 7, "tag_name": "v0.1.0", "draft": False,
+        self.release = {"id": 7, "tag_name": "v0.1.0", "draft": False, "prerelease": False,
                         "html_url": "https://git.cflmy.cn/cflmy/marqdo-std-text/releases/tag/v0.1.0"}
 
     def tearDown(self):
@@ -239,6 +272,18 @@ class CiDiscoveryTests(unittest.TestCase):
         pipeline.update(overrides)
         return [pipeline]
 
+    def test_selects_lowest_successful_pipeline_deterministically(self):
+        lane = [{"number": 41, "commit": self.SHA, "status": "success", "event": "manual"},
+                {"number": 39, "commit": self.SHA, "status": "success", "event": "push"},
+                {"number": 40, "commit": self.SHA, "status": "success", "event": "push"}]
+        detail = {"number": 39, "commit": self.SHA, "status": "success", "workflows": [
+            {"name": "ci", "state": "success",
+             "children": [{"type": "commands", "state": "success"}]}]}
+        with patch.object(kit, "ci_repository", return_value=8), \
+                patch.object(kit, "read_json", side_effect=[lane, detail]):
+            evidence = kit.discover_ci("cflmy/marqdo-std-text", self.SHA, "ci", "")
+        self.assertEqual(evidence["pipeline_number"], 39)
+
     def test_requires_successful_same_sha_ci(self):
         with patch.object(kit, "ci_repository", return_value=8), \
                 patch.object(kit, "read_json", return_value=self.listing()):
@@ -270,6 +315,16 @@ class CiDiscoveryTests(unittest.TestCase):
                 patch.object(kit, "read_json", side_effect=[self.listing(), detail]):
             with self.assertRaises(kit.ReleaseError):
                 kit.discover_ci("cflmy/marqdo-std-text", self.SHA, "ci", "")
+
+
+class RemoteTagTests(unittest.TestCase):
+    def test_remote_tag_identity(self):
+        body = json.dumps({"name": "v0.1.0", "commit": {"sha": "b" * 40}}).encode()
+        with patch.object(kit, "api_request", return_value=(200, body, {})):
+            self.assertEqual(kit.remote_tag_commit("cflmy/marqdo-std-text", "v0.1.0", "t"),
+                             "b" * 40)
+        with patch.object(kit, "api_request", return_value=(404, b"{}", {})):
+            self.assertIsNone(kit.remote_tag_commit("cflmy/marqdo-std-text", "v0.1.0", "t"))
 
 
 if __name__ == "__main__":

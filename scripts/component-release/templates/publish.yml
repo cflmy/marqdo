@@ -5,6 +5,10 @@
 # root copy (`scripts/component-release/`). Ordinary push/PR never receives the
 # publish token; only this protected tag workflow does.
 #
+# Extension releases additionally need one --dependency per actual runtime
+# dependency (the root catalog design inputs are not test dependencies; see
+# marqdo#99 for that boundary). stdlib releases use the cli dependency below.
+#
 # The root reconcile flow verifies the published release independently
 # (tag -> full SHA, same-SHA Woodpecker CI, byte-for-byte asset readback and
 # dependency identity); this lane is the producer, not the authority.
@@ -30,7 +34,9 @@ steps:
           --repository "$CI_REPO" \
           --component-id <component-id> \
           --kind <stdlib|extension> \
-          --allow <released-path> \
+          --allow modules \
+          --allow README.md \
           --tag "$CI_COMMIT_TAG" \
           --source-sha "$CI_COMMIT_SHA" \
-          --dependency cli,<cli-source-sha>,<cli-archive-sha256>
+          --dependency "id=cli,source_sha=<cli-source-sha>,asset_sha256=<cli-archive-sha256>" \
+          --note "Tested by the same-SHA Woodpecker component lane with the shared marqdo-ci-shell:3.0.0-rc.6 image."
