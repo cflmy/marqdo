@@ -57,6 +57,34 @@ aliases_digest=sha256:5f513c0fdbb3c1e9829be3c9fa23a2d1e89cb8510073fb5eb1e8e2f526
 root_commit=857914a88d720fcb4a2bad8cee7ddec99e2ed420
 ```
 
+## 2.1 平台 CI（Linux，真实流水线）
+
+**CI/CD 只在 Woodpecker（`ci.cflmy.cn`）执行；Gitea 仅作为代码、Issue/PR 与
+Release/资产索引的来源，不承担任何 CI/CD 职责。** 本记录与本仓库工作流均遵守
+该边界（`.gitea/` 下只有 Issue/PR 模板，没有 Actions 或其它 Gitea 流水线）。
+
+本分支 PR [#86](https://git.cflmy.cn/cflmy/marqdo/pulls/86) 的 eco 流水线
+[#479](https://ci.cflmy.cn/repos/6/pipeline/479) 在 Linux 上成功（commit
+`6a728d2`，与本节本地结果同树）：
+
+```text
+pipelines/479 eco: clone=success layout=success checkouts=success
+                   candidate=success app=success  -> success
+layout   = check-layout.py + tests/integration（本记录所列 116 项）
+checkouts= 递归固定提交 + check-repo-conventions.py
+candidate= scripts/integration.sh（单一 CLI/Worker/Bundle 制品 + 全部 active 消费方）
+app      = MQDH Node lane（同一候选 CLI/Bundle）
+```
+
+main 上一次 push 流水线 [#449](https://ci.cflmy.cn/repos/6/pipeline/449) 在
+`857914a` 上同样是 success，说明本分支没有引入根生态回归。
+
+同一时段 `release-reconcile` cron 流水线持续失败：最近 50 条流水线中有 46 条
+cron 为 failure（约覆盖 23 小时），失败步骤是 `reconcile`（exit 1），`clone`
+成功。即 #85 要求的“根仓通过现有 Gitea/Woodpecker 协调机制自动发现 Beta 及
+发行证据”（C05/C07）当前自动化不可用；失败原因（对账账号身份、受保护分支上下文
+或 Secret）在 CI 日志不可读的情况下记为 **UNVERIFIED**，不能据此伪造通过。
+
 ## 3. 原生 Windows CLI 构建与运行（cli gitlink `afea4f9`）
 
 ```text
@@ -128,7 +156,7 @@ asset sha256=8dc0b006302e03c23451b8ea9f8a0fcdae8bf67c80c546bee2434bf69755bfe3
 | --- | --- |
 | A 政策与范围 | 根尚无 Beta 范围政策与接受记录；无按影响分类的 blocker 清单 |
 | B 真实发行 | 受支持平台（Linux）的验收未在本机重跑；组件发行与根 gitlink 不同身份；Bundle 0.3.0 无已发布资产 |
-| C 主仓集成 | 无按产品/平台范围选择的集成入口与根接受记录；无公开发行数据投影 |
+| C 主仓集成 | Linux 候选集成（pipeline #479）已通过，但无按产品/平台范围选择的入口与根接受记录；`release-reconcile` cron 连续失败；无公开发行数据投影 |
 | D 官网交付 | `https://marqdo.com` 可访问且下载/发行页存在，但公开数据入口 `/data/current.json` 返回 404；无已核验 Beta 可展示，撤回传播未验证 |
 | E 后续跟踪 | 无根级 BR-F1/F2/F3 平台/延期任务表与 Beta 反馈追踪入口 |
 
