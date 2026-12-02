@@ -266,9 +266,11 @@ def verify_app_release(client, repository, component, tag, source_sha, assets, g
     require(isinstance(app, dict) and app.get("source_sha") == source_sha,
             "app release source SHA mismatch")
     platform = evidence.get("platform")
-    require(isinstance(platform, dict) and isinstance(platform.get("target"), str)
-            and match(BASENAME, platform["target"]), "invalid app platform")
-    target = platform["target"]
+    if isinstance(platform, dict):
+        target = platform.get("target")
+    else:
+        target = evidence.get("target")
+    require(isinstance(target, str) and match(BASENAME, target), "invalid app platform")
     archive = evidence.get("archive")
     require(isinstance(archive, dict) and isinstance(archive.get("name"), str)
             and archive["name"] in assets and archive["name"].endswith(".tar.gz"),
