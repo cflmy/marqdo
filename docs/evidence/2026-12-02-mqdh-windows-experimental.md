@@ -1,27 +1,29 @@
-# MQDH Windows x86_64 实验性分发记录（2026-12-02）
+> **Superseded（2026-12-03）**：Windows 可用性结论已由 [2026-12-03 MQDH Windows 可用实验版](2026-12-03-mqdh-windows-usable.md) 取代；本记录仅保留当日的历史发行事实。
+
+# MQDH Windows x86_64 瀹為獙鎬у垎鍙戣褰曪紙2026-12-02锛?
 
 Date: 2026-12-02.
-性质：**组件独立 experimental 分发**；不是根仓已接受范围，也不改变 MQDH 的
-Linux supported 状态。
+鎬ц川锛?*缁勪欢鐙珛 experimental 鍒嗗彂**锛涗笉鏄牴浠撳凡鎺ュ彈鑼冨洿锛屼篃涓嶆敼鍙?MQDH 鐨?
+Linux supported 鐘舵€併€?
 
-## 1. 组件发行事实
+## 1. 缁勪欢鍙戣浜嬪疄
 
-- 组件：`cflmy/marqdo-app-harness`（MQDH）
-- 版本：`0.1.0-beta.1`（组件版本）
-- 实验 tag：`mqdh-win-experimental-2026-12-02`（**不匹配** `mqdh-v<version>`，
-  因此不进入应用内更新候选）
-- Release：<https://git.cflmy.cn/cflmy/marqdo-app-harness/releases/tag/mqdh-win-experimental-2026-12-02>
-- 构建源提交：`6b970439f52eb1a956fb70a4207f33048ef064c5`（分支
-  `codex/windows-distribution`；PR
-  [marqdo-app-harness#24](https://git.cflmy.cn/cflmy/marqdo-app-harness/pulls/24)）
-- 归档：`marqdo-harness-0.1.0-beta.1-x86_64-pc-windows-msvc.tar.gz`，
-  684,093,946 bytes，sha256
+- 缁勪欢锛歚cflmy/marqdo-app-harness`锛圡QDH锛?
+- 鐗堟湰锛歚0.1.0-beta.1`锛堢粍浠剁増鏈級
+- 瀹為獙 tag锛歚mqdh-win-experimental-2026-12-02`锛?*涓嶅尮閰?* `mqdh-v<version>`锛?
+  鍥犳涓嶈繘鍏ュ簲鐢ㄥ唴鏇存柊鍊欓€夛級
+- Release锛?https://git.cflmy.cn/cflmy/marqdo-app-harness/releases/tag/mqdh-win-experimental-2026-12-02>
+- 鏋勫缓婧愭彁浜わ細`6b970439f52eb1a956fb70a4207f33048ef064c5`锛堝垎鏀?
+  `codex/windows-distribution`锛汸R
+  [marqdo-app-harness#24](https://git.cflmy.cn/cflmy/marqdo-app-harness/pulls/24)锛?
+- 褰掓。锛歚marqdo-harness-0.1.0-beta.1-x86_64-pc-windows-msvc.tar.gz`锛?
+  684,093,946 bytes锛宻ha256
   `c647e13e5e4658facbc9c064c41b4b845fdf78121be38f786f8dfddb9da9bb9d`
-- 发行证据资产：`mqdh-release.json`、`release-evidence.json`、`package-evidence.json`
-- 组件证据记录：
+- 鍙戣璇佹嵁璧勪骇锛歚mqdh-release.json`銆乣release-evidence.json`銆乣package-evidence.json`
+- 缁勪欢璇佹嵁璁板綍锛?
   [docs/mqdh/evidence/2026-12-02-windows-experimental.md](https://git.cflmy.cn/cflmy/marqdo-app-harness/src/branch/codex/windows-distribution/docs/mqdh/evidence/2026-12-02-windows-experimental.md)
 
-## 2. 真实本机验证（Windows 11 x64，开发机）
+## 2. 鐪熷疄鏈満楠岃瘉锛圵indows 11 x64锛屽紑鍙戞満锛?
 
 ```text
 pnpm run build                                  -> 10/10 gates PASS
@@ -31,51 +33,51 @@ tar -xzf <archive> -> install.ps1               -> installed 0.1.0-beta.1 (6b970
 <prefix>\bin\mqdh.cmd doctor --json             -> schema=marqdo.mqdh.doctor,
                                                    target=x86_64-pc-windows-msvc,
                                                    supported=true, node=v24.22.3
-<prefix>\bin\mqdh.cmd --dump-config             -> PASS（1371 行 mqdh profile）
-便携 mqdh.cmd --version                          -> PASS
+<prefix>\bin\mqdh.cmd --dump-config             -> PASS锛?371 琛?mqdh profile锛?
+渚挎惡 mqdh.cmd --version                          -> PASS
 ```
 
-归档由组件仓的 `scripts/package-windows.ps1` 生成：生产依赖 hoisted、去除
-workspace 链接农场、内置 Node 24、安装脚本与版本指针；Windows profile 链接使用
-junction（普通账户无需 Developer Mode）。
+褰掓。鐢辩粍浠朵粨鐨?`scripts/package-windows.ps1` 鐢熸垚锛氱敓浜т緷璧?hoisted銆佸幓闄?
+workspace 閾炬帴鍐滃満銆佸唴缃?Node 24銆佸畨瑁呰剼鏈笌鐗堟湰鎸囬拡锛沇indows profile 閾炬帴浣跨敤
+junction锛堟櫘閫氳处鎴锋棤闇€ Developer Mode锛夈€?
 
-## 3. 与根仓接受范围的关系
+## 3. 涓庢牴浠撴帴鍙楄寖鍥寸殑鍏崇郴
 
-- 根仓 [`docs/RELEASE-POLICY.md`](../RELEASE-POLICY.md) 与
-  `docs/release-acceptance/mqdh-linux-x86_64-0.1.0-beta.1.json` 接受的 MQDH
-  范围仍是 **Linux x86_64**；Windows 在该记录中保持 `UNVERIFIED`/不推荐。
-- 本实验分发**不进入** `/data/current.json` 推荐/快照，不作为官网普通下载推荐；
-  官网如需展示实验区，必须明确 experimental 且不混入 supported 平台选择。
-- 根仓接受 Windows 需要：原生 Windows CI lane、安装/启动/核心路径真实验收、
-  签名策略与撤回演练；到期前继续由
+- 鏍逛粨 [`docs/RELEASE-POLICY.md`](../RELEASE-POLICY.md) 涓?
+  `docs/release-acceptance/mqdh-linux-x86_64-0.1.0-beta.1.json` 鎺ュ彈鐨?MQDH
+  鑼冨洿浠嶆槸 **Linux x86_64**锛沇indows 鍦ㄨ璁板綍涓繚鎸?`UNVERIFIED`/涓嶆帹鑽愩€?
+- 鏈疄楠屽垎鍙?*涓嶈繘鍏?* `/data/current.json` 鎺ㄨ崘/蹇収锛屼笉浣滀负瀹樼綉鏅€氫笅杞芥帹鑽愶紱
+  瀹樼綉濡傞渶灞曠ず瀹為獙鍖猴紝蹇呴』鏄庣‘ experimental 涓斾笉娣峰叆 supported 骞冲彴閫夋嫨銆?
+- 鏍逛粨鎺ュ彈 Windows 闇€瑕侊細鍘熺敓 Windows CI lane銆佸畨瑁?鍚姩/鏍稿績璺緞鐪熷疄楠屾敹銆?
+  绛惧悕绛栫暐涓庢挙鍥炴紨缁冿紱鍒版湡鍓嶇户缁敱
   [marqdo-app-harness#2](https://git.cflmy.cn/cflmy/marqdo-app-harness/issues/2)
-  与 [marqdo#90](https://git.cflmy.cn/cflmy/marqdo/issues/90)（M6）跟踪。
+  涓?[marqdo#90](https://git.cflmy.cn/cflmy/marqdo/issues/90)锛圡6锛夎窡韪€?
 
-## 4. 明确边界
+## 4. 鏄庣‘杈圭晫
 
-- 未签名；SHA256 只证明完整性。
-- 无原生 Windows CI lane；构建与冷安装证据来自维护者开发机。
-- 应用内 Windows 自动更新未验证；更新方式为手动下载并运行 `install.ps1`。
-- 真实模型 E2E、第二台干净 Windows 主机、浏览器工作台截图验收未执行。
-- 不覆盖/不改写已发布资产；后续版本使用新的不可变 tag。
+- 鏈鍚嶏紱SHA256 鍙瘉鏄庡畬鏁存€с€?
+- 鏃犲師鐢?Windows CI lane锛涙瀯寤轰笌鍐峰畨瑁呰瘉鎹潵鑷淮鎶よ€呭紑鍙戞満銆?
+- 搴旂敤鍐?Windows 鑷姩鏇存柊鏈獙璇侊紱鏇存柊鏂瑰紡涓烘墜鍔ㄤ笅杞藉苟杩愯 `install.ps1`銆?
+- 鐪熷疄妯″瀷 E2E銆佺浜屽彴骞插噣 Windows 涓绘満銆佹祻瑙堝櫒宸ヤ綔鍙版埅鍥鹃獙鏀舵湭鎵ц銆?
+- 涓嶈鐩?涓嶆敼鍐欏凡鍙戝竷璧勪骇锛涘悗缁増鏈娇鐢ㄦ柊鐨勪笉鍙彉 tag銆?
 
-## 5. 与平行工作的边界
+## 5. 涓庡钩琛屽伐浣滅殑杈圭晫
 
-同一日期的 MQDH Linux Beta（`mqdh-v0.1.0-beta.1`，根接受记录
-`docs/release-acceptance/mqdh-linux-x86_64-0.1.0-beta.1.json`）由独立的发行链路
-负责；本记录只补充 Windows 实验分发事实，不复制其数据、不改变其接受结果。
+鍚屼竴鏃ユ湡鐨?MQDH Linux Beta锛坄mqdh-v0.1.0-beta.1`锛屾牴鎺ュ彈璁板綍
+`docs/release-acceptance/mqdh-linux-x86_64-0.1.0-beta.1.json`锛夌敱鐙珛鐨勫彂琛岄摼璺?
+璐熻矗锛涙湰璁板綍鍙ˉ鍏?Windows 瀹為獙鍒嗗彂浜嬪疄锛屼笉澶嶅埗鍏舵暟鎹€佷笉鏀瑰彉鍏舵帴鍙楃粨鏋溿€?
 
-## 6. 发行分层（对齐 marqdo#96）
+## 6. 鍙戣鍒嗗眰锛堝榻?marqdo#96锛?
 
-按 [marqdo#96](https://git.cflmy.cn/cflmy/marqdo/issues/96) 的组件独立发行原则：
+鎸?[marqdo#96](https://git.cflmy.cn/cflmy/marqdo/issues/96) 鐨勭粍浠剁嫭绔嬪彂琛屽師鍒欙細
 
-- 本次只在 `marqdo-app-harness` 本仓构建 Product artifact（Node 运行时 + 应用
-  资源 + 打包/安装器）；**未重新编译** CLI/Worker/Stdlib/Ext，也未触发或等待
-  其它组件/根生态全量发布。
-- MQDH 运行时（CLI `v3.0.0-rc.7` + Bundle 0.3.0）仍是独立制品，由用户确认后经
-  `mqdh bootstrap` 从官方 Release 安装；MQDH 组件版本不推导运行时版本。
-- 本实验包是**组件发行事实**，不是根推荐组合，也不是“基础安装组合
-  （Distribution Artifact）”。基础安装组合的独立身份与装配入口由 #96 M3
-  确认；Windows 如需进入该组合，需单独接受，不能沿用本实验包。
-- 后续 Windows 修复/新构建只产生新的不可变 MQDH 组件版本与 tag，不要求 CLI、
-  Stdlib Bundle 或其它组件同步改版。
+- 鏈鍙湪 `marqdo-app-harness` 鏈粨鏋勫缓 Product artifact锛圢ode 杩愯鏃?+ 搴旂敤
+  璧勬簮 + 鎵撳寘/瀹夎鍣級锛?*鏈噸鏂扮紪璇?* CLI/Worker/Stdlib/Ext锛屼篃鏈Е鍙戞垨绛夊緟
+  鍏跺畠缁勪欢/鏍圭敓鎬佸叏閲忓彂甯冦€?
+- MQDH 杩愯鏃讹紙CLI `v3.0.0-rc.7` + Bundle 0.3.0锛変粛鏄嫭绔嬪埗鍝侊紝鐢辩敤鎴风‘璁ゅ悗缁?
+  `mqdh bootstrap` 浠庡畼鏂?Release 瀹夎锛汳QDH 缁勪欢鐗堟湰涓嶆帹瀵艰繍琛屾椂鐗堟湰銆?
+- 鏈疄楠屽寘鏄?*缁勪欢鍙戣浜嬪疄**锛屼笉鏄牴鎺ㄨ崘缁勫悎锛屼篃涓嶆槸鈥滃熀纭€瀹夎缁勫悎
+  锛圖istribution Artifact锛夆€濄€傚熀纭€瀹夎缁勫悎鐨勭嫭绔嬭韩浠戒笌瑁呴厤鍏ュ彛鐢?#96 M3
+  纭锛沇indows 濡傞渶杩涘叆璇ョ粍鍚堬紝闇€鍗曠嫭鎺ュ彈锛屼笉鑳芥部鐢ㄦ湰瀹為獙鍖呫€?
+- 鍚庣画 Windows 淇/鏂版瀯寤哄彧浜х敓鏂扮殑涓嶅彲鍙?MQDH 缁勪欢鐗堟湰涓?tag锛屼笉瑕佹眰 CLI銆?
+  Stdlib Bundle 鎴栧叾瀹冪粍浠跺悓姝ユ敼鐗堛€?
