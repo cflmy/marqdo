@@ -1,0 +1,36 @@
+# Protected component publish lane: tag events only.
+#
+# TEMPLATE - copy into a component repository, replace every <...> placeholder
+# and keep the pinned root commit / release.py sha256 in sync with the reviewed
+# root copy (`scripts/component-release/`). Ordinary push/PR never receives the
+# publish token; only this protected tag workflow does.
+#
+# The root reconcile flow verifies the published release independently
+# (tag -> full SHA, same-SHA Woodpecker CI, byte-for-byte asset readback and
+# dependency identity); this lane is the producer, not the authority.
+when:
+  event: [tag]
+
+steps:
+  publish:
+    image: git.cflmy.cn/cflmy/marqdo-ci-shell:3.0.0-rc.7@sha256:<shell-image-digest>
+    environment:
+      GITEA_PUBLISH_TOKEN:
+        from_secret: gitea_publish_token
+    commands:
+      - |
+        set -eu
+        test -n "${CI_COMMIT_TAG:?publish requires a tag event}"
+        kit=$(mktemp -d)
+        trap 'rm -rf "$kit"' EXIT
+        base="https://git.cflmy.cn/cflmy/marqdo/raw/commit/<ROOT_COMMIT>"
+        curl -fsSL --retry 3 "$base/scripts/component-release/release.py" -o "$kit/release.py"
+        echo "<RELEASE_PY_SHA256>  $kit/release.py" | sha256sum -c -
+        exec python3 "$kit/release.py" publish \
+          --repository "$CI_REPO" \
+          --component-id <component-id> \
+          --kind <stdlib|extension> \
+          --allow <released-path> \
+          --tag "$CI_COMMIT_TAG" \
+          --source-sha "$CI_COMMIT_SHA" \
+          --dependency cli,<cli-source-sha>,<cli-archive-sha256>
