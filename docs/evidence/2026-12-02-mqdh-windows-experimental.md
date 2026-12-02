@@ -64,3 +64,18 @@ junction（普通账户无需 Developer Mode）。
 同一日期的 MQDH Linux Beta（`mqdh-v0.1.0-beta.1`，根接受记录
 `docs/release-acceptance/mqdh-linux-x86_64-0.1.0-beta.1.json`）由独立的发行链路
 负责；本记录只补充 Windows 实验分发事实，不复制其数据、不改变其接受结果。
+
+## 6. 发行分层（对齐 marqdo#96）
+
+按 [marqdo#96](https://git.cflmy.cn/cflmy/marqdo/issues/96) 的组件独立发行原则：
+
+- 本次只在 `marqdo-app-harness` 本仓构建 Product artifact（Node 运行时 + 应用
+  资源 + 打包/安装器）；**未重新编译** CLI/Worker/Stdlib/Ext，也未触发或等待
+  其它组件/根生态全量发布。
+- MQDH 运行时（CLI `v3.0.0-rc.7` + Bundle 0.3.0）仍是独立制品，由用户确认后经
+  `mqdh bootstrap` 从官方 Release 安装；MQDH 组件版本不推导运行时版本。
+- 本实验包是**组件发行事实**，不是根推荐组合，也不是“基础安装组合
+  （Distribution Artifact）”。基础安装组合的独立身份与装配入口由 #96 M3
+  确认；Windows 如需进入该组合，需单独接受，不能沿用本实验包。
+- 后续 Windows 修复/新构建只产生新的不可变 MQDH 组件版本与 tag，不要求 CLI、
+  Stdlib Bundle 或其它组件同步改版。
