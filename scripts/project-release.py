@@ -369,8 +369,99 @@ def asset_platform(kind: str, target: str) -> str:
     return "supported" if kind == "archive" else "not-applicable"
 
 
+def independent_rows(report: dict, components: list[dict], existing: dict[str, dict],
+                    repositories: set[str], refs: set[str]) -> list[dict]:
+    """Verified, independently released components that are not root-accepted.
+
+    The rows come from the same reconcile facts as accepted releases (tag ->
+    SHA, same-SHA CI, evidence digest, asset bytes). They are exposed for
+    discovery as ``integration_state: pending`` and never enter an offer,
+    recommendation or download list; root acceptance stays a separate fact.
+    """
+    by_component = {component["id"]: component for component in components}
+    rows: list[dict] = []
+    for entry in report["results"]:
+        if not isinstance(entry, dict):
+            continue
+        if entry.get("repository") not in repositories:
+            continue
+        if entry.get("status") not in {"pending", "tracked"}:
+            continue
+        component_id = entry.get("component")
+        require(component_id in by_component,
+                f"independent release names unknown component {component_id!r}")
+        kind = by_component[component_id]["kind"]
+        require(kind != "app", f"application release {component_id} must go through acceptance")
+        tag = entry.get("tag")
+        require(isinstance(tag, str) and tag.startswith("v"), f"invalid independent tag {tag!r}")
+        version = tag[1:]
+        require(basename_ok(version), f"invalid independent version {version!r}")
+        rid = release_id(component_id, version)
+        if rid in existing:
+            continue
+        source_sha = entry.get("source_sha")
+        index_sha256 = entry.get("index_sha256")
+        ci = entry.get("ci")
+        published_at = entry.get("published_at")
+        require(isinstance(source_sha, str) and SHA.fullmatch(source_sha),
+                f"{component_id}: invalid independent source SHA")
+        require(isinstance(index_sha256, str) and HEX.fullmatch(index_sha256),
+                f"{component_id}: invalid independent evidence digest")
+        require(isinstance(ci, dict) and isinstance(ci.get("url"), str),
+                f"{component_id}: missing independent CI evidence")
+        asset_rows = []
+        archive_ids = []
+        for asset in entry.get("assets") or []:
+            require(isinstance(asset, dict), f"{component_id}: invalid independent asset")
+            name = asset.get("name")
+            require(isinstance(name, str) and BASENAME.fullmatch(name),
+                    f"{component_id}: invalid independent asset name")
+            kind_name = asset_kind(name)
+            aid = f"{rid}-{name}"
+            require(ID.fullmatch(aid), f"{component_id}: invalid independent asset id {aid}")
+            row = {
+                "asset_id": aid,
+                "name": name,
+                "size": asset["size"],
+                "sha256": asset["sha256"],
+                "target": asset["target"],
+                "kind": kind_name,
+                "download_url": f"{FORGE}/{entry['repository']}/releases/download/{tag}/{name}",
+                "platform_status": asset_platform(kind_name, asset["target"]),
+                "runtime_requirements": [],
+                "signature_state": "unsigned",
+            }
+            asset_rows.append(row)
+            if kind_name == "archive":
+                archive_ids.append(aid)
+        require(archive_ids, f"{component_id}: independent release has no archive asset")
+        require(asset_rows, f"{component_id}: independent release has no assets")
+        rows.append({
+            "release_id": rid,
+            "component_id": component_id,
+            "version": version,
+            "tag": tag,
+            "channel": channel_of(version),
+            "source_sha": source_sha,
+            "published_at": utc_z(published_at, "published_at"),
+            "release_url": f"{FORGE}/{entry['repository']}/releases/tag/{tag}",
+            "evidence_url": f"{FORGE}/{entry['repository']}/releases/download/{tag}/release-evidence.json",
+            "evidence_sha256": index_sha256,
+            "distribution_state": "available",
+            "integration_state": "pending",
+            "assets": asset_rows,
+        })
+        refs.update({rows[-1]["release_url"], rows[-1]["evidence_url"], ci["url"]})
+    return rows
+
+
+def basename_ok(value: str) -> bool:
+    return BASENAME.fullmatch(value) is not None
+
+
 def build_snapshot(acceptances: list[dict], report: dict, components: list[dict],
-                   generated_at: str) -> dict:
+                   generated_at: str, *, include_independent: bool = False,
+                   independent_repositories: set[str] | None = None) -> dict:
     """Merge one or more accepted products into the single public snapshot."""
     by_component = {component["id"]: component for component in components}
     app_components = {component["id"] for component in components if component["kind"] == "app"}
@@ -478,6 +569,12 @@ def build_snapshot(acceptances: list[dict], report: dict, components: list[dict]
             "offer_id": offer_id,
         })
 
+    if include_independent:
+        independent = independent_rows(
+            report, components, rows, set(independent_repositories or set()), refs)
+        for row in independent:
+            rows[row["release_id"]] = row
+
     snapshot = {
         "schema_version": SNAPSHOT_SCHEMA_VERSION,
         "snapshot_revision": None,  # filled by write_outputs
@@ -535,6 +632,10 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--generated-at", required=True)
     parser.add_argument("--verified-at", default=None)
     parser.add_argument("--revision", type=int, required=True)
+    parser.add_argument("--include-independent-releases", action="store_true",
+                        help="also expose verified component releases that root did not accept")
+    parser.add_argument("--independent-repository", action="append", default=[],
+                        help="owner/name whose verified non-accepted releases become pending rows (repeatable)")
     parser.add_argument("--out-dir", type=Path, required=True)
     args = parser.parse_args(argv)
 
@@ -559,7 +660,10 @@ def main(argv: list[str]) -> int:
         graph = {row["id"]: {**row, "sha": pins.get(row["id"])} for row in components}
         validated = [(acceptance, validate(acceptance, report, graph, pins))
                      for acceptance in acceptances]
-        snapshot = build_snapshot(validated, report, components, args.generated_at)
+        snapshot = build_snapshot(
+            validated, report, components, args.generated_at,
+            include_independent=args.include_independent_releases,
+            independent_repositories=set(args.independent_repository or []))
         result = write_outputs(args.out_dir, snapshot, args.revision, verified_at)
     except ProjectionError as error:
         print(f"project-release: {error}", file=sys.stderr)

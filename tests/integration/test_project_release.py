@@ -327,7 +327,8 @@ class Fixture:
 
 
 def run_projection(tmp: Path, fixture: Fixture, record, report: dict,
-                   revision: int = 0, out_name: str = "out", generated_at: str = "2026-12-02T06:30:00Z"):
+                   revision: int = 0, out_name: str = "out",
+                   generated_at: str = "2026-12-02T06:30:00Z", extra_args: list[str] | None = None):
     records = record if isinstance(record, list) else [record]
     acceptance_args: list[str] = []
     for index, item in enumerate(records):
@@ -344,6 +345,7 @@ def run_projection(tmp: Path, fixture: Fixture, record, report: dict,
         "--generated-at", generated_at,
         "--revision", str(revision),
         "--out-dir", str(out),
+        *(extra_args or []),
     ], capture_output=True, text=True)
     return result, out
 
@@ -413,6 +415,38 @@ class ProjectReleaseTests(unittest.TestCase):
                          (out_a / f"snapshots/{digest}.json").read_bytes())
         self.assertEqual((out_b / "current.json").read_bytes(),
                          (out_a / "current.json").read_bytes())
+
+    def test_projects_verified_independent_release_as_pending(self) -> None:
+        independent_sha = "4" * 40
+        independent = release_entry(
+            component="std-data", path="stdlib/data", repository="cflmy/marqdo-std-data",
+            tag="v0.1.1", source_sha=independent_sha, accepted_sha=independent_sha,
+            index_sha256="e" * 64,
+            ci={"pipeline_number": 27, "url": "https://ci.cflmy.cn/repos/10/pipeline/27",
+                "source_sha": independent_sha},
+            assets=[{"name": "marqdo-std-data-0.1.1-source.tar.gz", "size": 6763,
+                     "target": "source", "sha256": "9" * 64}],
+            dependencies=[],
+            published_at="2026-12-03T00:20:00+00:00",
+        )
+        report = self.report()
+        report["results"].append(independent)
+        result, out = run_projection(
+            self.tmp, self.fixture, self.acceptance(), report,
+            extra_args=["--include-independent-releases",
+                        "--independent-repository", "cflmy/marqdo-std-data"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        pointer = json.loads((out / "current.json").read_text(encoding="utf-8"))
+        snapshot = json.loads((out / pointer["snapshot"].removeprefix("/data/")).read_text(encoding="utf-8"))
+        rows = {row["release_id"]: row for row in snapshot["releases"]}
+        self.assertIn("std-data-0.1.1", rows)
+        pending = rows["std-data-0.1.1"]
+        self.assertEqual(pending["integration_state"], "pending")
+        self.assertEqual(pending["distribution_state"], "available")
+        self.assertEqual(pending["channel"], "stable")
+        self.assertEqual([offer["product"] for offer in snapshot["offers"]], ["marqdo"])
+        self.assertEqual([item["offer_id"] for item in snapshot["recommendations"]],
+                         [snapshot["offers"][0]["offer_id"]])
 
     def test_rejects_source_sha_not_pinned_by_root(self) -> None:
         record = self.acceptance()
