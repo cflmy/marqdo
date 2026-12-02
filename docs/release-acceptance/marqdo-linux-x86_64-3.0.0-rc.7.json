@@ -1,0 +1,170 @@
+{
+  "acceptance_url": "https://git.cflmy.cn/cflmy/marqdo/releases/download/v3.0.0-rc.7/release-acceptance.json",
+  "accepted_at": "2026-12-02T06:35:00Z",
+  "channel": "rc",
+  "components": [
+    {
+      "assets": [
+        {
+          "name": "marqdo-3.0.0-rc.7-x86_64-unknown-linux-gnu.tar.gz",
+          "sha256": "10714820c9620b1b7b0da59e8d3930fc71b769a722aa80ede6fa889659de4613",
+          "size": 4927204,
+          "target": "x86_64-unknown-linux-gnu"
+        },
+        {
+          "name": "marqdo-3.0.0-rc.7-x86_64-unknown-linux-gnu.tar.gz.sha256",
+          "sha256": "204e08078d08b582b1ef5ba1aa145c02c8ac480cecf1b334fbdb752fc71c35ff",
+          "size": 116,
+          "target": "x86_64-unknown-linux-gnu"
+        }
+      ],
+      "dependencies": [
+        {
+          "id": "std-collections",
+          "source_sha": "3c93856bf5c5c2a051edc6ab786f484fd0291237"
+        },
+        {
+          "id": "std-data",
+          "source_sha": "bcaa3b38a2ea9c17409a20d54fd1ea3832444c04"
+        },
+        {
+          "id": "std-fs",
+          "source_sha": "91a4f8ea3a8e6b34c62383fc82a7dffc0b2fd691"
+        },
+        {
+          "id": "std-io",
+          "source_sha": "eb6432f563bf8cb71f885021bdd926b763b45bd9"
+        },
+        {
+          "id": "std-system",
+          "source_sha": "a202a89ef4a4505254d54a9275dd3eb3289a209b"
+        },
+        {
+          "id": "std-text",
+          "source_sha": "cf359b9aa0e8a07e13224cf0858d0bc32fbc45ce"
+        }
+      ],
+      "id": "cli",
+      "release": {
+        "index_sha256": "9d294608e55de814863b6b547c5b40f61a1cbffe1ccda853c80b0cbb06483580",
+        "repository": "cflmy/marqdo-cli",
+        "source_sha": "63562d8ff5b40334366761ff4d3644d0dd5b458d",
+        "tag": "v3.0.0-rc.7"
+      }
+    }
+  ],
+  "decision": "accepted",
+  "deferred": [
+    {
+      "item": "windows-native-runtime-and-abi",
+      "reason": "no native Windows runner in the release environment; only container-level Wine smoke exists",
+      "revisit": "next candidate after a native Windows build/run lane passes",
+      "risk": "not reachable from the accepted Linux archive; no Windows asset is published or recommended",
+      "scope": "windows-x86_64",
+      "state": "UNVERIFIED",
+      "tracker": "https://git.cflmy.cn/cflmy/marqdo-cli/issues/26"
+    },
+    {
+      "item": "macos-native-build-and-runtime",
+      "reason": "no macOS runner in this release cycle",
+      "revisit": "next candidate after a real macOS lane passes",
+      "risk": "outside the accepted scope; no macOS asset is published or recommended",
+      "scope": "macos-arm64-and-x86_64",
+      "state": "UNVERIFIED",
+      "tracker": "https://git.cflmy.cn/cflmy/marqdo-cli/issues/26"
+    },
+    {
+      "item": "strict-l1-disposable-vm-pass",
+      "reason": "the release environment cannot create the required namespaces; the packaged binary fails closed",
+      "revisit": "stable/LTS gate requires a same-SHA disposable-VM non-root PASS",
+      "risk": "strict is not claimed for this RC; no fallback to an unrestricted process was observed",
+      "scope": "linux-x86_64-strict",
+      "state": "UNSUPPORTED",
+      "tracker": "https://git.cflmy.cn/cflmy/marqdo-cli/issues/13"
+    },
+    {
+      "item": "dedicated-node-performance-pass",
+      "reason": "measurements ran on a shared powersave host with real load; one small-workload RSS delta stayed above the 20% review threshold",
+      "revisit": "stable/LTS requires a dedicated fixed node with the full paired-run protocol",
+      "risk": "no p50 regression above 15% and correctness VERIFIED; the shared-node WARN is not a dedicated-node PASS and does not carry over to stable/LTS",
+      "scope": "linux-x86_64-performance",
+      "state": "WARN",
+      "tracker": "https://git.cflmy.cn/cflmy/marqdo-cli/issues/26"
+    },
+    {
+      "item": "installer-and-release-metadata-signing",
+      "reason": "no signing key or platform notarization is available for this prerelease",
+      "revisit": "stable gate for signed installers/authenticity verification",
+      "risk": "only SHA256 integrity is claimed; automatic installation remains disabled and the documentation says so",
+      "scope": "distribution",
+      "state": "UNVERIFIED",
+      "tracker": "https://git.cflmy.cn/cflmy/marqdo/issues/85"
+    },
+    {
+      "item": "mqdh-and-ai-real-model-release",
+      "reason": "no real-model E2E acceptance in this release cycle",
+      "revisit": "protected real-model workflow PASS before any MQDH/AI release",
+      "risk": "outside the marqdo base scope; no MQDH/AI artifact is published or recommended",
+      "scope": "app-and-ai",
+      "state": "UNVERIFIED",
+      "tracker": "https://git.cflmy.cn/cflmy/marqdo/issues/57"
+    },
+    {
+      "item": "website-production-data-hosting",
+      "reason": "the projection is published as immutable root release assets; the production /data/ hosting wiring is owned by the website tickets",
+      "revisit": "anonymous production download/digest/install smoke and withdrawal drill",
+      "risk": "the website remains in its documented pending-data state; no fabricated download is displayed",
+      "scope": "website",
+      "state": "UNVERIFIED",
+      "tracker": "https://git.cflmy.cn/cflmy/marqdo/issues/83"
+    }
+  ],
+  "enabled_capabilities": [
+    "linux-x86_64-glibc2.39",
+    "check",
+    "run",
+    "call",
+    "inspect",
+    "inspect-environment-json",
+    "document-outline-read",
+    "analysis-v3",
+    "observation-v1",
+    "tool-protocol-v1",
+    "plugin-abi-v1-native-and-worker",
+    "foreign-kernel-v1",
+    "resource-provider-v2",
+    "stdlib-bundle-0.3.0"
+  ],
+  "excluded_capabilities": [
+    "Windows/macOS native support (build-verified container-level only / unsupported)",
+    "strict L1 OS isolation (UNSUPPORTED for this RC; fail-closed only)",
+    "dedicated-node performance PASS (shared-host RC WARN only)",
+    "OS installer or release-metadata signing",
+    "automatic install/update",
+    "MQDH, AI real-model and optional Tool/Ext releases"
+  ],
+  "install_guide_url": "https://git.cflmy.cn/cflmy/marqdo-cli/src/tag/v3.0.0-rc.7/docs/developers/quickstart.md",
+  "platform": {
+    "arch": "x86_64",
+    "minimum_runtime": "glibc 2.39",
+    "os": "linux",
+    "target": "x86_64-unknown-linux-gnu"
+  },
+  "product": "marqdo",
+  "required_gates": {
+    "clean_install": "PASS: archive-only Ubuntu 24.04 glibc 2.39, non-root, no network",
+    "extension": "PASS: frozen external conformance 7/7",
+    "linux": "PASS: woodpecker pipeline 176",
+    "macos": "UNSUPPORTED: excluded from this release scope",
+    "performance": "WARN: shared-host paired rc.5 comparison, 9/9 correctness verified; not a dedicated-node PASS",
+    "strict_vm": "UNSUPPORTED: same-archive fail-closed evidence; disposable-VM PASS is a stable/LTS gate",
+    "version_compat": "PASS: workspace tests in pipeline 176",
+    "windows": "UNSUPPORTED: container-level Wine smoke only, no public asset"
+  },
+  "reviewer": "cflmy (maintainer, scope decision in marqdo#85, 2026-12-02)",
+  "root_base_sha": "857914a88d720fcb4a2bad8cee7ddec99e2ed420",
+  "root_release_url": "https://git.cflmy.cn/cflmy/marqdo/releases/tag/v3.0.0-rc.7",
+  "schema": "marqdo.release-acceptance",
+  "schema_version": 1,
+  "version": "3.0.0-rc.7"
+}
