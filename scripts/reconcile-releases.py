@@ -28,7 +28,9 @@ INDEX = "release-evidence.json"
 PAGE_SIZE = 50
 MAX_PAGES = 100
 MAX_INDEX_BYTES = 1024 * 1024
-MAX_ASSET_BYTES = 256 * 1024 * 1024
+MAX_ASSET_BYTES = 2 * 1024 * 1024 * 1024
+APP_SCHEMA = "marqdo.mqdh.release-evidence"
+APP_MANIFEST = "mqdh-release.json"
 MAX_ASSETS = 128
 MAX_DEPENDENCIES = 256
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -218,6 +220,111 @@ def verify_pipeline(client, repository, source_sha, evidence):
                     for w in pipeline.get("workflows", [])), "component CI did not verify the exact SHA")
 
 
+def app_ci(client, repository, source_sha):
+    """Find the successful same-SHA component pipeline that produced the app."""
+    repo_id, _ = ci_repository(client, repository)
+    pipelines = client.ci(f"/repos/{repo_id}/pipelines?per_page=50")
+    require(isinstance(pipelines, list) and pipelines, "cannot list app CI pipelines")
+    workflow = "main" if repository == "cflmy/marqdo-cli" else "ci"
+    for pipeline in pipelines:
+        if not isinstance(pipeline, dict):
+            continue
+        number = pipeline.get("number")
+        if (pipeline.get("commit") != source_sha or pipeline.get("status") != "success"
+                or pipeline.get("event") not in {"push", "pull_request", "manual", "tag"}
+                or type(number) is not int or number <= 0):
+            continue
+        detail = client.ci(f"/repos/{repo_id}/pipelines/{number}")
+        require(isinstance(detail, dict) and detail.get("commit") == source_sha
+                and detail.get("status") == "success", "app CI identity mismatch")
+        if any(w.get("name") == workflow and w.get("state") == "success"
+               and any(step.get("type") == "commands" and step.get("state") == "success"
+                       for step in w.get("children", []))
+               for w in detail.get("workflows", [])):
+            return {"pipeline_number": number,
+                    "url": f"{CI}/repos/{repo_id}/pipeline/{number}",
+                    "source_sha": source_sha}
+    raise ReconcileError("app release has no successful same-SHA component CI")
+
+
+def verify_app_release(client, repository, component, tag, source_sha, assets, graph):
+    """Verify one application release against its own evidence/manifest contract."""
+    require(APP_MANIFEST in assets, "app release manifest missing")
+    require(INDEX in assets, "release evidence index missing")
+    index_digest, payload = client.asset(*assets.pop(INDEX), index=True)
+    try:
+        evidence = json.loads(payload, object_pairs_hook=unique_object)
+    except (UnicodeDecodeError, ValueError, RecursionError) as error:
+        raise ReconcileError("invalid app release evidence JSON") from error
+    require(isinstance(evidence, dict) and evidence.get("schema") == APP_SCHEMA
+            and evidence.get("schema_version") == 1, "invalid app release evidence schema")
+    require(evidence.get("status") == "PASS" and evidence.get("tag") == tag,
+            "app release evidence identity mismatch")
+    version = evidence.get("version")
+    require(isinstance(version, str) and match(BASENAME, version), "invalid app release version")
+    app = evidence.get("app")
+    require(isinstance(app, dict) and app.get("source_sha") == source_sha,
+            "app release source SHA mismatch")
+    platform = evidence.get("platform")
+    require(isinstance(platform, dict) and isinstance(platform.get("target"), str)
+            and match(BASENAME, platform["target"]), "invalid app platform")
+    target = platform["target"]
+    archive = evidence.get("archive")
+    require(isinstance(archive, dict) and isinstance(archive.get("name"), str)
+            and archive["name"] in assets and archive["name"].endswith(".tar.gz"),
+            "app release archive asset missing")
+    archive_name = archive["name"]
+    sidecar_name = archive_name + ".sha256"
+    require(sidecar_name in assets, "app release checksum asset missing")
+    archive_size = assets[archive_name][1]
+    require(archive_size == archive.get("size"), "app archive size mismatch")
+    archive_digest, _ = client.asset(*assets.pop(archive_name))
+    require(archive_digest == archive.get("sha256"), "app archive digest mismatch")
+    sidecar_size = assets[sidecar_name][1]
+    sidecar_digest, sidecar_bytes = client.asset(*assets.pop(sidecar_name), index=True)
+    require(sidecar_bytes.decode("ascii", "strict").split()[0] == archive_digest,
+            "app archive checksum asset mismatch")
+    manifest_size = assets[APP_MANIFEST][1]
+    manifest_digest, manifest_bytes = client.asset(*assets.pop(APP_MANIFEST), index=True)
+    try:
+        manifest = json.loads(manifest_bytes, object_pairs_hook=unique_object)
+    except (UnicodeDecodeError, ValueError, RecursionError) as error:
+        raise ReconcileError("invalid app release manifest JSON") from error
+    require(isinstance(manifest, dict), "invalid app release manifest")
+    manifest_app = manifest.get("app") if isinstance(manifest.get("app"), dict) else {}
+    manifest_asset = manifest.get("asset") if isinstance(manifest.get("asset"), dict) else {}
+    require(manifest_app.get("version") == version and manifest_app.get("source_sha") == source_sha
+            and manifest_asset.get("name") == archive_name
+            and manifest_asset.get("size") == archive_size
+            and manifest_asset.get("sha256") == archive_digest,
+            "app release manifest does not match the published bytes")
+    records = [
+        {"name": archive_name, "size": archive_size, "target": target, "sha256": archive_digest},
+        {"name": sidecar_name, "size": sidecar_size, "target": target, "sha256": sidecar_digest},
+        {"name": APP_MANIFEST, "size": manifest_size, "target": target, "sha256": manifest_digest},
+    ]
+    for name, (path, size) in sorted(assets.items()):
+        digest, _ = client.asset(path, size)
+        records.append({"name": name, "size": size, "target": target, "sha256": digest})
+    require(len({record["name"] for record in records}) == len(records),
+            "duplicate app release asset")
+    dependencies = evidence.get("dependencies", [])
+    require(isinstance(dependencies, list) and len(dependencies) <= MAX_DEPENDENCIES,
+            "invalid app release dependency list")
+    seen = set()
+    for dependency in dependencies:
+        require(exact_fields(dependency, {"id", "source_sha"})
+                and isinstance(dependency["id"], str) and dependency["id"] in graph
+                and dependency["id"] not in seen and dependency["id"] != component["id"]
+                and match(SHA, dependency["source_sha"]), "invalid app release dependency identity")
+        seen.add(dependency["id"])
+    require(set(component["requires"]) <= seen, "app release evidence is missing a declared dependency")
+    return {"source_sha": source_sha, "index_sha256": index_digest,
+            "ci": app_ci(client, repository, source_sha),
+            "assets": sorted(records, key=lambda record: record["name"]),
+            "dependencies": dependencies}
+
+
 def asset_path(repository, tag, asset):
     name = asset.get("name")
     require(match(BASENAME, name), "unsafe release asset name")
@@ -246,6 +353,8 @@ def verify_release(client, repository, component, tag, release, graph):
         assets[name] = (path, asset.get("size"))
     if INDEX not in assets and (repository, tag, source_sha) == HISTORICAL_CLI:
         return {"source_sha": source_sha, "historical": True}
+    if component.get("kind") == "app":
+        return verify_app_release(client, repository, component, tag, source_sha, assets, graph)
 
     require(INDEX in assets, "release evidence index missing")
     index_digest, payload = client.asset(*assets.pop(INDEX), index=True)

@@ -22,6 +22,13 @@ INDEX_DIGEST = "a" * 64
 ARCHIVE_DIGEST = "b" * 64
 CHECKSUM_DIGEST = "c" * 64
 EVIDENCE_DIGEST = "d" * 64
+APP_SHA = "3" * 40
+APP_VERSION = "0.1.0-beta.1"
+APP_TAG = f"mqdh-v{APP_VERSION}"
+APP_ARCHIVE = f"marqdo-harness-{APP_VERSION}-{TARGET}.tar.gz"
+APP_INDEX_DIGEST = "f" * 64
+APP_ARCHIVE_DIGEST = "1" * 64
+APP_MANIFEST_DIGEST = "2" * 64
 
 
 def git(repo: Path, *args: str) -> str:
@@ -94,6 +101,117 @@ def gitmodules() -> str:
 	path = stdlib/data
 	url = https://git.cflmy.cn/cflmy/marqdo-std-data.git
 """
+
+
+def app_catalog() -> str:
+    return catalog() + """
+[[component]]
+id = "app-harness"
+path = "apps/harness"
+kind = "app"
+state = "active"
+owner = "cflmy"
+scope = "single-user application"
+requires = ["cli"]
+checks_with = []
+release = "optional"
+entry = "scripts/ci.sh"
+"""
+
+
+def app_gitmodules() -> str:
+    return gitmodules() + """\
+[submodule "apps/harness"]
+	path = apps/harness
+	url = https://git.cflmy.cn/cflmy/marqdo-app-harness.git
+"""
+
+
+def app_release_entry(**overrides) -> dict:
+    entry = {
+        "component": "app-harness",
+        "path": "apps/harness",
+        "repository": "cflmy/marqdo-app-harness",
+        "tag": APP_TAG,
+        "published_at": "2026-12-02T08:00:00+00:00",
+        "accepted_sha": APP_SHA,
+        "component_state": "active",
+        "status": "pending",
+        "source_sha": APP_SHA,
+        "index_sha256": APP_INDEX_DIGEST,
+        "ci": {
+            "pipeline_number": 49,
+            "url": "https://ci.cflmy.cn/repos/21/pipeline/49",
+            "source_sha": APP_SHA,
+        },
+        "assets": [
+            {"name": APP_ARCHIVE, "size": 782584384, "target": TARGET, "sha256": APP_ARCHIVE_DIGEST},
+            {"name": APP_ARCHIVE + ".sha256", "size": 130, "target": TARGET, "sha256": CHECKSUM_DIGEST},
+            {"name": "mqdh-release.json", "size": 1000, "target": TARGET, "sha256": APP_MANIFEST_DIGEST},
+            {"name": "release-evidence.json", "size": 1400, "target": TARGET, "sha256": EVIDENCE_DIGEST},
+        ],
+        "dependencies": [{"id": "cli", "source_sha": CLI_SHA}],
+    }
+    entry.update(overrides)
+    return entry
+
+
+def app_acceptance(**overrides) -> dict:
+    record = {
+        "schema": "marqdo.release-acceptance",
+        "schema_version": 1,
+        "product": "mqdh",
+        "channel": "beta",
+        "version": APP_VERSION,
+        "platform": {
+            "target": TARGET,
+            "os": "linux",
+            "arch": "x86_64",
+            "minimum_runtime": "glibc 2.39",
+        },
+        "root_base_sha": "0" * 40,
+        "acceptance_url": f"https://git.cflmy.cn/cflmy/marqdo/releases/download/v3.0.0-beta.2/release-acceptance-mqdh.json",
+        "root_release_url": "https://git.cflmy.cn/cflmy/marqdo/releases/tag/v3.0.0-beta.2",
+        "install_guide_url": "https://git.cflmy.cn/cflmy/marqdo-app-harness/src/tag/mqdh-v0.1.0-beta.1/docs/mqdh/DISTRIBUTION.md",
+        "components": [
+            {
+                "id": "app-harness",
+                "release": {
+                    "repository": "cflmy/marqdo-app-harness",
+                    "tag": APP_TAG,
+                    "source_sha": APP_SHA,
+                    "index_sha256": APP_INDEX_DIGEST,
+                },
+            },
+            {
+                "id": "cli",
+                "release": {
+                    "repository": "cflmy/marqdo-cli",
+                    "tag": f"v{VERSION}",
+                    "version": VERSION,
+                    "source_sha": CLI_SHA,
+                    "index_sha256": INDEX_DIGEST,
+                },
+            },
+        ],
+        "enabled_capabilities": ["workbench", "bootstrap", "document-execution"],
+        "excluded_capabilities": ["native desktop shell", "automatic installation"],
+        "required_gates": {"linux": "PASS", "cold_install": "PASS"},
+        "deferred": [{
+            "item": "native-desktop-shell",
+            "state": "UNVERIFIED",
+            "scope": "linux-x86_64",
+            "tracker": "https://git.cflmy.cn/cflmy/marqdo-app-harness/issues/2",
+            "reason": "the beta package ships the portable workbench tree",
+            "risk": "no native window integration",
+            "revisit": "desktop shell milestone",
+        }],
+        "decision": "accepted",
+        "reviewer": "cflmy",
+        "accepted_at": "2026-12-02T08:10:00Z",
+    }
+    record.update(overrides)
+    return record
 
 
 def release_entry(**overrides) -> dict:
@@ -183,12 +301,16 @@ def acceptance(**overrides) -> dict:
 class Fixture:
     """A tiny committed governance tree with real gitlinks."""
 
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, catalog_text: str | None = None,
+                 modules_text: str | None = None, extra_gitlinks: dict[str, str] | None = None):
         self.root = root
         root.mkdir(parents=True, exist_ok=True)
         git(root, "init", "-q")
-        commit_file(root, "components.toml", catalog())
-        commit_file(root, ".gitmodules", gitmodules())
+        commit_file(root, "components.toml", catalog_text if catalog_text is not None else catalog())
+        commit_file(root, ".gitmodules", modules_text if modules_text is not None else gitmodules())
+        for path, sha in (extra_gitlinks or {}).items():
+            subprocess.run(["git", "-C", str(root), "update-index", "--add", "--cacheinfo",
+                            f"160000,{sha},{path}"], check=True)
         subprocess.run(["git", "-C", str(root), "update-index", "--add", "--cacheinfo",
                         f"160000,{CLI_SHA},cli"], check=True)
         subprocess.run(["git", "-C", str(root), "update-index", "--add", "--cacheinfo",
@@ -204,9 +326,13 @@ class Fixture:
         return path
 
 
-def run_projection(tmp: Path, fixture: Fixture, record: dict, report: dict,
+def run_projection(tmp: Path, fixture: Fixture, record, report: dict,
                    revision: int = 0, out_name: str = "out", generated_at: str = "2026-12-02T06:30:00Z"):
-    acceptance_path = fixture.write("acceptance.json", record)
+    records = record if isinstance(record, list) else [record]
+    acceptance_args: list[str] = []
+    for index, item in enumerate(records):
+        acceptance_path = fixture.write(f"acceptance-{index}.json", item)
+        acceptance_args.extend(["--acceptance", str(acceptance_path)])
     report_path = fixture.write("reconcile.json", report)
     out = tmp / out_name
     result = subprocess.run([
@@ -214,7 +340,7 @@ def run_projection(tmp: Path, fixture: Fixture, record: dict, report: dict,
         "--root", str(fixture.root),
         "--root-sha", fixture.head,
         "--reconcile-report", str(report_path),
-        "--acceptance", str(acceptance_path),
+        *acceptance_args,
         "--generated-at", generated_at,
         "--revision", str(revision),
         "--out-dir", str(out),
@@ -382,6 +508,54 @@ entry = ""
                                    acceptance(root_base_sha=fixture.base), report, out_name="domain")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("cannot be expanded", result.stderr)
+
+
+    def test_projects_an_application_offer_with_a_managed_runtime(self) -> None:
+        fixture = Fixture(self.tmp / "repo-app", catalog_text=app_catalog(),
+                          modules_text=app_gitmodules(), extra_gitlinks={"apps/harness": APP_SHA})
+        report = {
+            "schema": "marqdo.release-reconcile.v1", "schema_version": 1,
+            "root_sha": fixture.head, "scan_complete": True, "results": [
+                release_entry(), app_release_entry(),
+            ],
+        }
+        records = [acceptance(root_base_sha=fixture.base),
+                   app_acceptance(root_base_sha=fixture.base)]
+        result, out = run_projection(self.tmp, fixture, records, report, out_name="app")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        pointer = json.loads((out / "current.json").read_text(encoding="utf-8"))
+        snapshot = json.loads((out / pointer["snapshot"].removeprefix("/data/")).read_text(encoding="utf-8"))
+        offers = {offer["offer_id"]: offer for offer in snapshot["offers"]}
+        mqdh = offers[f"mqdh-{APP_VERSION}-{TARGET}"]
+        self.assertEqual(mqdh["channel"], "beta")
+        self.assertEqual(mqdh["primary_asset_ids"],
+                         [f"app-harness-{APP_VERSION}-{APP_ARCHIVE}"])
+        installations = {member["release_id"]: member["installation"] for member in mqdh["components"]}
+        self.assertEqual(installations, {
+            f"app-harness-{APP_VERSION}": "included",
+            f"cli-{VERSION}": "managed",
+        })
+        channels = {release["release_id"]: release["channel"] for release in snapshot["releases"]}
+        self.assertEqual(channels, {
+            f"app-harness-{APP_VERSION}": "beta",
+            f"cli-{VERSION}": "rc",
+        })
+        self.assertEqual(len(snapshot["recommendations"]), 2)
+
+    def test_rejects_application_tag_without_the_mqdh_prefix(self) -> None:
+        fixture = Fixture(self.tmp / "repo-app-bad", catalog_text=app_catalog(),
+                          modules_text=app_gitmodules(), extra_gitlinks={"apps/harness": APP_SHA})
+        report = {
+            "schema": "marqdo.release-reconcile.v1", "schema_version": 1,
+            "root_sha": fixture.head, "scan_complete": True, "results": [
+                release_entry(), app_release_entry(tag=f"v{APP_VERSION}"),
+            ],
+        }
+        record = app_acceptance(root_base_sha=fixture.base)
+        record["components"][0]["release"]["tag"] = f"v{APP_VERSION}"
+        result, _ = run_projection(self.tmp, fixture, record, report, out_name="app-bad")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("app release tag", result.stderr)
 
 
 if __name__ == "__main__":

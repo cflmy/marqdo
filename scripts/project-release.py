@@ -56,7 +56,7 @@ SHA = re.compile(r"[0-9a-f]{40}")
 HEX = re.compile(r"[a-f0-9]{64}")
 ID = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._:@/+~-]{0,199}")
 BASENAME = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._+~-]{0,199}")
-TAG = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?")
+TAG = re.compile(r"(?:mqdh-)?v[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?")
 CHANNELS = ("stable", "alpha", "beta", "rc")
 PRODUCTS = ("marqdo", "mqdh")
 KINDS = ("core", "tool", "stdlib", "extension", "domain", "app", "test")
@@ -172,8 +172,16 @@ def load_acceptance(path: Path) -> dict:
                 f"{path}: accepted release needs repository/tag/source_sha/index_sha256")
         require(isinstance(release["repository"], str) and re.fullmatch(r"cflmy/[A-Za-z0-9-]+", release["repository"]),
                 f"{path}: invalid release repository")
+        release_version = release.get("version", record["version"])
+        require(isinstance(release_version, str) and TAG.fullmatch(f"v{release_version}"),
+                f"{path}: invalid accepted release version")
+        require(set(release) <= {"repository", "tag", "source_sha", "index_sha256", "version"},
+                f"{path}: accepted release has unknown fields")
         require(isinstance(release["tag"], str) and TAG.fullmatch(release["tag"]), f"{path}: invalid release tag")
-        require(release["tag"] == f"v{record['version']}", f"{path}: release tag does not match version")
+        # The top-level record version is authoritative for the product; an
+        # application product may pin a differently versioned runtime release.
+        require(release["tag"] in {f"v{release_version}", f"mqdh-v{release_version}"},
+                f"{path}: release tag does not match version {release_version}")
         require(isinstance(release["source_sha"], str) and SHA.fullmatch(release["source_sha"]),
                 f"{path}: invalid release source SHA")
         require(isinstance(release["index_sha256"], str) and HEX.fullmatch(release["index_sha256"]),
@@ -233,6 +241,11 @@ def validate(acceptance: dict, report: dict, graph: dict[str, dict], pins: dict[
         identity = select_component(graph, component_id, pins)
         require(identity["state"] == "active", f"component {component_id!r} is not active")
         release = component["release"]
+        version = release.get("version", acceptance["version"])
+        kind = identity["kind"]
+        expected_tag = f"mqdh-v{version}" if kind == "app" else f"v{version}"
+        require(release["tag"] == expected_tag,
+                f"{component_id}: {kind} release tag {release['tag']} != {expected_tag}")
         pinned = pins[component_id]
         require(pinned == release["source_sha"],
                 f"{component_id}: released source {release['source_sha']} != root gitlink {pinned}")
@@ -258,7 +271,7 @@ def validate(acceptance: dict, report: dict, graph: dict[str, dict], pins: dict[
                     f"{component_id}: Bundle dependency {dependency['id']} {dependency['source_sha']} "
                     f"!= root gitlink {pins.get(dependency['id'])}")
         covered.add(component_id)
-        releases.append({**entry, "component": component_id})
+        releases.append({**entry, "component": component_id, "kind": kind, "version": version})
 
     # Every declared requirement of an accepted component must be covered by
     # another accepted release or by a verified Bundle dependency.
@@ -356,105 +369,126 @@ def asset_platform(kind: str, target: str) -> str:
     return "supported" if kind == "archive" else "not-applicable"
 
 
-def build_snapshot(acceptance: dict, report: dict, components: list[dict], pins: dict[str, str],
-                   releases: list[dict], generated_at: str) -> dict:
-    version = acceptance["version"]
-    channel = acceptance["channel"]
-    target = acceptance["platform"]["target"]
-    runtime = [f"Linux x86_64 ({target})", acceptance["platform"]["minimum_runtime"]]
-
-    release_rows = []
-    asset_ids: dict[str, list[str]] = {}
-    offer_primary: list[str] = []
-    for release in releases:
-        component_id = release["component"]
-        rid = release_id(component_id, version)
-        asset_rows = []
-        for asset in release["assets"]:
-            kind = asset_kind(asset["name"])
-            aid = f"{rid}-{asset['name']}"
-            require(ID.fullmatch(aid), f"invalid asset id {aid}")
-            row = {
-                "asset_id": aid,
-                "name": asset["name"],
-                "size": asset["size"],
-                "sha256": asset["sha256"],
-                "target": asset["target"],
-                "kind": kind,
-                "download_url": f"{FORGE}/{release['repository']}/releases/download/{release['tag']}/{asset['name']}",
-                "platform_status": asset_platform(kind, asset["target"]),
-                "runtime_requirements": runtime if kind == "archive" else [],
-                "signature_state": "unsigned",
-            }
-            asset_rows.append(row)
-            if kind == "archive":
-                offer_primary.append(aid)
-        require(offer_primary, f"{component_id}: accepted release has no archive asset")
-        asset_ids[rid] = [row["asset_id"] for row in asset_rows]
-        release_rows.append({
-            "release_id": rid,
-            "component_id": component_id,
-            "version": version,
-            "tag": release["tag"],
-            "channel": channel,
-            "source_sha": release["source_sha"],
-            "published_at": utc_z(release["published_at"], "published_at"),
-            "release_url": f"{FORGE}/{release['repository']}/releases/tag/{release['tag']}",
-            "evidence_url": f"{FORGE}/{release['repository']}/releases/download/{release['tag']}/release-evidence.json",
-            "evidence_sha256": release["index_sha256"],
-            "distribution_state": "available",
-            "integration_state": "accepted",
-            "assets": asset_rows,
-        })
-
+def build_snapshot(acceptances: list[dict], report: dict, components: list[dict],
+                   generated_at: str) -> dict:
+    """Merge one or more accepted products into the single public snapshot."""
     by_component = {component["id"]: component for component in components}
-    members = []
-    for release_row in release_rows:
-        component_id = release_row["component_id"]
-        members.append({
-            "release_id": release_row["release_id"],
-            "installation": "included",
-            "asset_ids": asset_ids[release_row["release_id"]],
-        })
-        require(component_id in by_component, f"accepted release {component_id} is not in the catalog")
+    app_components = {component["id"] for component in components if component["kind"] == "app"}
+    rows: dict[str, dict] = {}
+    block_assets: dict[str, list[str]] = {}
+    offers: list[dict] = []
+    recommendations: list[dict] = []
+    refs: set[str] = set()
 
-    offer_id = f"{acceptance['product']}-{version}-{target}"
-    offer = {
-        "offer_id": offer_id,
-        "product": acceptance["product"],
-        "version": version,
-        "channel": channel,
-        "target": target,
-        "acceptance_ref": acceptance["acceptance_url"],
-        "root_release_ref": acceptance["root_release_url"],
-        "primary_asset_ids": offer_primary,
-        "components": members,
-        "supported": True,
-        "distribution_state": "available",
-        "known_limitations": [str(item) for item in acceptance["excluded_capabilities"]],
-        "install_guide_url": acceptance["install_guide_url"],
-    }
+    for acceptance, releases in acceptances:
+        version = acceptance["version"]
+        channel = acceptance["channel"]
+        target = acceptance["platform"]["target"]
+        runtime = [f"Linux x86_64 ({target})", acceptance["platform"]["minimum_runtime"]]
+        accepted_rows: dict[str, list[str]] = {}
+        for release in releases:
+            component_id = release["component"]
+            release_version = release["version"]
+            rid = release_id(component_id, release_version)
+            asset_rows = []
+            archive_ids = []
+            for asset in release["assets"]:
+                kind = asset_kind(asset["name"])
+                aid = f"{rid}-{asset['name']}"
+                require(ID.fullmatch(aid), f"invalid asset id {aid}")
+                row = {
+                    "asset_id": aid,
+                    "name": asset["name"],
+                    "size": asset["size"],
+                    "sha256": asset["sha256"],
+                    "target": asset["target"],
+                    "kind": kind,
+                    "download_url": f"{FORGE}/{release['repository']}/releases/download/{release['tag']}/{asset['name']}",
+                    "platform_status": asset_platform(kind, asset["target"]),
+                    "runtime_requirements": runtime if kind == "archive" else [],
+                    "signature_state": "unsigned",
+                }
+                asset_rows.append(row)
+                if kind == "archive":
+                    archive_ids.append(aid)
+            require(archive_ids, f"{component_id}: accepted release has no archive asset")
+            row = {
+                "release_id": rid,
+                "component_id": component_id,
+                "version": release_version,
+                "tag": release["tag"],
+                "channel": channel_of(release_version),
+                "source_sha": release["source_sha"],
+                "published_at": utc_z(release["published_at"], "published_at"),
+                "release_url": f"{FORGE}/{release['repository']}/releases/tag/{release['tag']}",
+                "evidence_url": f"{FORGE}/{release['repository']}/releases/download/{release['tag']}/release-evidence.json",
+                "evidence_sha256": release["index_sha256"],
+                "distribution_state": "available",
+                "integration_state": "accepted",
+                "assets": asset_rows,
+            }
+            existing = rows.get(rid)
+            require(existing is None or existing == row,
+                    f"release {rid} has inconsistent facts across acceptance records")
+            rows[rid] = row
+            block_assets[rid] = [asset["asset_id"] for asset in asset_rows]
+            accepted_rows[rid] = archive_ids
+            refs.update({row["release_url"], row["evidence_url"], release["ci"]["url"],
+                         acceptance["acceptance_url"], acceptance["root_release_url"]})
+
+        members = []
+        primary: list[str] = []
+        for rid in sorted(accepted_rows):
+            component_id = rows[rid]["component_id"]
+            require(component_id in by_component, f"accepted release {component_id} is not in the catalog")
+            application = component_id in app_components
+            if application:
+                primary.extend(accepted_rows[rid])
+            installation = "included" if application or acceptance["product"] == "marqdo" else "managed"
+            members.append({
+                "release_id": rid,
+                "installation": installation,
+                "asset_ids": block_assets[rid],
+            })
+        if not primary:
+            for rid in sorted(accepted_rows):
+                primary.extend(accepted_rows[rid])
+        require(primary, f"{acceptance['product']}: accepted scope has no primary archive asset")
+
+        offer_id = f"{acceptance['product']}-{version}-{target}"
+        offers.append({
+            "offer_id": offer_id,
+            "product": acceptance["product"],
+            "version": version,
+            "channel": channel,
+            "target": target,
+            "acceptance_ref": acceptance["acceptance_url"],
+            "root_release_ref": acceptance["root_release_url"],
+            "primary_asset_ids": primary,
+            "components": members,
+            "supported": True,
+            "distribution_state": "available",
+            "known_limitations": [str(item) for item in acceptance["excluded_capabilities"]],
+            "install_guide_url": acceptance["install_guide_url"],
+        })
+        recommendations.append({
+            "product": acceptance["product"],
+            "channel": channel,
+            "target": target,
+            "offer_id": offer_id,
+        })
+
     snapshot = {
         "schema_version": SNAPSHOT_SCHEMA_VERSION,
         "snapshot_revision": None,  # filled by write_outputs
         "root_source_sha": report["root_sha"],
         "generated_at": utc_z(generated_at, "generated_at"),
-        "source_evidence_refs": sorted({
-            *(row["release_url"] for row in release_rows),
-            *(row["evidence_url"] for row in release_rows),
-            *(row["ci"]["url"] for row in releases),
-            acceptance["acceptance_url"],
-            acceptance["root_release_url"],
-        }),
+        "source_evidence_refs": sorted(refs),
         "components": sorted(components, key=lambda row: row["id"]),
-        "releases": sorted(release_rows, key=lambda row: row["release_id"]),
-        "offers": [offer],
-        "recommendations": [{
-            "product": acceptance["product"],
-            "channel": channel,
-            "target": target,
-            "offer_id": offer_id,
-        }],
+        "releases": sorted(rows.values(), key=lambda row: row["release_id"]),
+        "offers": sorted(offers, key=lambda row: row["offer_id"]),
+        "recommendations": sorted(recommendations,
+                                  key=lambda row: (row["product"], row["target"], row["channel"], row["offer_id"])),
         "withdrawals": [],
     }
     return snapshot
@@ -496,7 +530,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--root-sha", required=True)
     parser.add_argument("--reconcile-report", type=Path, required=True)
-    parser.add_argument("--acceptance", type=Path, required=True)
+    parser.add_argument("--acceptance", type=Path, action="append", required=True,
+                        help="accepted product record; repeat to project several products")
     parser.add_argument("--generated-at", required=True)
     parser.add_argument("--verified-at", default=None)
     parser.add_argument("--revision", type=int, required=True)
@@ -511,29 +546,31 @@ def main(argv: list[str]) -> int:
     stamp(verified_at, "--verified-at")
 
     try:
-        acceptance = load_acceptance(args.acceptance)
+        acceptances = [load_acceptance(path) for path in args.acceptance]
         report = load_report(args.reconcile_report)
         require(report["root_sha"] == root_sha,
                 f"reconcile report root {report['root_sha']} != projected root {root_sha}")
-        try:
-            impact.git(root, "merge-base", "--is-ancestor", acceptance["root_base_sha"], root_sha)
-        except impact.ImpactError:
-            fail(f"root_base_sha {acceptance['root_base_sha']} is not an ancestor of {root_sha}")
+        for acceptance in acceptances:
+            try:
+                impact.git(root, "merge-base", "--is-ancestor", acceptance["root_base_sha"], root_sha)
+            except impact.ImpactError:
+                fail(f"root_base_sha {acceptance['root_base_sha']} is not an ancestor of {root_sha}")
         components, pins = load_components(root, root_sha)
         graph = {row["id"]: {**row, "sha": pins.get(row["id"])} for row in components}
-        releases = validate(acceptance, report, graph, pins)
-        snapshot = build_snapshot(acceptance, report, components, pins, releases,
-                                  args.generated_at)
+        validated = [(acceptance, validate(acceptance, report, graph, pins))
+                     for acceptance in acceptances]
+        snapshot = build_snapshot(validated, report, components, args.generated_at)
         result = write_outputs(args.out_dir, snapshot, args.revision, verified_at)
     except ProjectionError as error:
         print(f"project-release: {error}", file=sys.stderr)
         return 1
     print(json.dumps({"schema": "marqdo.public-release-projection.v1",
                       "root_source_sha": root_sha,
-                      "product": acceptance["product"],
-                      "version": acceptance["version"],
-                      "channel": acceptance["channel"],
-                      "target": acceptance["platform"]["target"],
+                      "products": [{"product": acceptance["product"],
+                                    "version": acceptance["version"],
+                                    "channel": acceptance["channel"],
+                                    "target": acceptance["platform"]["target"]}
+                                   for acceptance, _ in validated],
                       **result}, ensure_ascii=False, indent=2))
     return 0
 

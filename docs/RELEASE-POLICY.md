@@ -9,9 +9,13 @@
 
 一次公开发行只承诺**产品 × 平台 × 版本 × 实际能力范围**这一个四元组：
 
-- 产品：本政策首期只覆盖 `marqdo` 基础发行（同源 CLI、必需的 Provider Worker
-  与单一官方 Stdlib Bundle）。MQDH、独立 Tool/Ext 与知识资产按各自仓库和工单
-  单独判断，不因本政策自动获得推荐资格。
+- 产品：本政策覆盖 `marqdo` 基础发行（同源 CLI、必需的 Provider Worker
+  与单一官方 Stdlib Bundle）与 `mqdh` 应用发行（Marqdo Harness 工作台，
+  以应用归档为主资产，按声明兼容范围管理 Marqdo 运行时）。独立 Tool/Ext 与
+  知识资产按各自仓库和工单单独判断，不因本政策自动获得推荐资格。
+- 组合：一份投影快照可以包含多个产品的接受记录；不同产品的版本序列互相
+  独立（例如 `mqdh` beta 固定一个已接受的 `marqdo-cli` RC 运行时），同一
+  发行事实在快照中只登记一次。
 - 平台：只承诺该次发行真实验收过的目标（当前为 `x86_64-unknown-linux-gnu`，
   最低 glibc 2.39）。未纳入本次范围的其他平台保留真实状态，不得标为 supported。
 - 版本：各自仓库现行版本序列中的真实预发布版本；不得把 Beta/RC tag 标成 Stable，
@@ -114,6 +118,7 @@ docs/release-acceptance/<product>-<platform>-<version>.json
 - 精确的已发布组件清单：仓库、tag、源 SHA、`release-evidence.json` 摘要、
   已验证资产（名称/大小/SHA256/目标）；
 - 该发行随附 Bundle 的组件身份（id + 源 SHA），必须与根 gitlink 一致；
+  应用产品可以按 `version` 额外固定一个与产品版本不同的运行时发行；
 - 本次启用与明确排除的能力、实测门禁结果与证据链接；
 - 延期项（状态、范围、责任工单、原因、风险、复核条件）；
 - 根投影使用的基线提交、公开接受记录 URL、根发行 URL、安装指南 URL；
@@ -125,8 +130,9 @@ Bundle 记录的每个组件源 SHA = 根 gitlink；资产与 `release-evidence.
 
 ## 7. 公开发行数据投影
 
-根仓是公开推荐数据的唯一生产者。`scripts/project-release.py` 从以下真实输入
-派生不可变快照与当前指针：
+根仓是公开推荐数据的唯一生产者。`scripts/project-release.py` 接受一个或多个
+接受记录（`--acceptance` 可重复），把各产品的 offer 合并进同一不可变快照与
+当前指针，避免官网为不同产品读取不同数据源。它从以下真实输入派生：
 
 1. `scripts/reconcile-releases.py --plan --report-out` 的已核验发布事实；
 2. `docs/release-acceptance/` 中通过上述校验的接受记录；
@@ -167,8 +173,9 @@ Bundle 记录的每个组件源 SHA = 根 gitlink；资产与 `release-evidence.
 | Linux strict L1 | 本 RC 记为 `UNSUPPORTED`（同 SHA fail-closed 证据）；Stable/LTS 需一次性 VM PASS |
 | G4 性能 | 共享节点 `WARN`（维护者 RC 例外）；Stable/LTS 需专用固定节点 |
 | View / Lint / Knowledge / Prove 正式发行 | 独立跟踪，不阻塞 `marqdo` 基础发行 |
-| MQDH / AI 真实模型 | 独立跟踪；真实模型未验收前不发布 MQDH |
-| 官网生产数据接入 | 基于本投影；托管 `/data/` 接入由官网工单跟踪 |
+| `mqdh` 应用发行 / Linux x86_64 (glibc ≥2.39) | 纳入公共 Beta（`0.1.0-beta.1`，Beta 渠道，便携工作台归档 + 用户级安装；原生桌面壳与自动安装为延期项），管理运行时固定 `marqdo-cli v3.0.0-rc.7` |
+| MQDH / AI 真实模型 | MQDH 发布范围不包含真实模型对话的门禁声明；该能力独立跟踪 |
+| 官网生产数据接入 | 基于本投影；`/data/` 由官网发布构建承载并与站点同次部署，下载入口只读消费已接受发行 |
 
 ## 10. 变更与回滚
 
