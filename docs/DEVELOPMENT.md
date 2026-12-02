@@ -106,10 +106,6 @@ bash scripts/integration.sh                # 生态候选：真实 CLI 制品 + 
 - 基础发行包含同源 CLI、必需 Worker 与单一标准库 Bundle；不使用浮动 branch/标签名作为发布依据。发布失败保留日志，使用新候选；已有标签和资产保持不可变。回滚用新集成提交恢复上一组通过的 gitlink。
 - 公共预发布按“产品 × 平台 × 版本 × 实际能力范围”接受；适用范围化门禁、平台状态、延期记录与公开发行数据投影以 [公开发行政策](RELEASE-POLICY.md) 为准。本节的分层晋升用于候选集成，不表示每次 Beta/RC 都必须同时发布全部组件或全部平台；Stable 与多平台义务不因 Beta 的范围化接受而取消。
 
-### 公共 Beta 的范围判定（marqdo#85）
-
-生态发行不是单一大包：每次公开发行以「产品 × 平台 × 版本 × 实际能力」为单位，只承诺已在该范围内完成真实验收的部分。适用门禁分为 B0 公共发行底线（不可延期）、B1 本次范围必需门禁、B2 明确延期项与 S Stable 补充门禁；B0 与所声明范围的 B1 必须全部 PASS，`UNVERIFIED`/`BLOCKED`/`FAIL` 均不满足 PASS。未声明平台或未开发的可选组件不阻塞已合格范围，但延期项必须记录影响范围、隔离情况、责任工单和重审条件；不得在测试失败后仅改标签把 B0/B1 降级为 B2。组件 CI、组件 Release、消费者/根集成、根接受与公开推荐是四个独立事实，前一项不自动推导后一项；根只对外发布已接受范围的派生数据。未纳入本次范围的平台保持 `UNVERIFIED`/`UNSUPPORTED` 并继续各自后续任务，不能因首发关闭而丢失。CI/CD 只在 Woodpecker 运行，Gitea 只作为代码、Issue 与 Release/资产索引。首个公共 Beta 的根接受记录与公开发行数据投影落地前，不得以任一已有组件 Release 代替根接受；当前真实判定与阻塞见 [2026-12-02 Windows 复核与 Beta 判定](evidence/2026-12-02-windows-governance-and-beta-readiness.md)。
-
 ## Web 领域开发约束
 
 - 唯一作者合同是 `marqdo-ext-web` 的 `docs/WEB-DESIGN.md`；Design 是唯一解释实现，Preview 不另加解析规则。合同变更在该领域走 ADR，并让 Design/Preview 以配对候选一次切换。

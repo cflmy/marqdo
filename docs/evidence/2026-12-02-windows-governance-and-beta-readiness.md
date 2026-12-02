@@ -154,8 +154,8 @@ asset sha256=8dc0b006302e03c23451b8ea9f8a0fcdae8bf67c80c546bee2434bf69755bfe3
 - 其余组件发行无法被对账接受：view/lint/knowledge 缺 `release-evidence.json`
   （`release evidence index missing`），prove 无/多余资产，std-text 缺同 SHA 组件 CI。
 - 主仓库在本次发布前没有任何公开 Release（Gitea releases 为空），也没有根级
-  `release-acceptance` 记录或公开发行数据投影。发布后的范围化记录见
-  [公共 Beta 1 发行记录](2026-12-02-public-beta-1.md)。
+  `release-acceptance` 记录或公开发行数据投影。发布后的权威记录见
+  [`docs/release-acceptance/`](../release-acceptance/) 与根 Release `v3.0.0-rc.7`（§5.2）。
 
 按 #85 分组统计（发布前、全量口径；发布后的范围化状态见 §5.2）：
 ✅ PASS 5 / 🟡 PARTIAL 16 / ❌ MISSING 10。关键阻塞：
@@ -172,43 +172,51 @@ asset sha256=8dc0b006302e03c23451b8ea9f8a0fcdae8bf67c80c546bee2434bf69755bfe3
 
 ### 5.1 全量门禁判定
 
-全量 Stable/无条件发部门禁**未满足**：按 #85 与 `docs/DEVELOPMENT.md`，完整发行
-仍需“真实目标平台验收 + 精确锁定组合 + 根仓接受 + 公开数据投影”四个独立事实，
-当前只有 CLI `3.0.0-rc.6` 具备可核验资产，且其源提交与根固定组合不同。因此
-**不能宣称全生态 Beta 已覆盖所有平台/组件**。
+全量 Stable/无条件发部门禁**未满足**：strict L1 disposable-VM PASS、dedicated-node
+性能 PASS、Windows/macOS 原生运行、安装包签名、MQDH/AI 真实验收仍然是
+`UNVERIFIED`/`UNSUPPORTED`。因此**不能宣称全生态 Stable 或全平台 Beta 已覆盖**。
 
-### 5.2 已按范围化 Beta 政策发布（维护者指示）
+### 5.2 首个公共预发布已由维护者完成（`v3.0.0-rc.7`）
 
-按 #85 的“产品 × 平台 × 版本 × 实际能力”范围政策，已发布可公开消费的
-**Linux x86_64 公共 Beta 1**，不等待未纳入范围的平台与组件：
+#85 的范围化政策已落到 main（提交 `7d29fa2`）：
 
-- 根 Release：`v3.0.0-beta.1`，tag 指向 `857914a88d…`（main），`prerelease=true`；
-  https://git.cflmy.cn/cflmy/marqdo/releases/tag/v3.0.0-beta.1
-- 推荐二进制：CLI `v3.0.0-rc.6` 的官方 Linux 归档，sha256 `8dc0b006…`，匿名下载
-  HEAD 200、Content-Length 4,888,636，与 `release-evidence.json` 一致。
-- 机器可读范围/资产/延期项：Release 资产 `public-beta.json`（镜像
-  [`docs/releases/public-beta-1.json`](../releases/public-beta-1.json)）。
-- 明确不承诺：Windows/macOS、MQDH 与真实模型、各 Tool 发行、AI 服务、strict L2、
-  签名与自动更新，以及“用根 `857914a` 源码重新构建的二进制”。延期项均有跟踪
-  工单，见发行记录。
+- 唯一现行政策：[`docs/RELEASE-POLICY.md`](../RELEASE-POLICY.md)；
+- 接受记录：[`docs/release-acceptance/marqdo-linux-x86_64-3.0.0-rc.7.json`](../release-acceptance/marqdo-linux-x86_64-3.0.0-rc.7.json)；
+- 公开投影生产者：[`scripts/project-release.py`](../../scripts/project-release.py)（派生
+  `/data/current.json` 指针与不可变快照，SHA/资产/Bundle 不匹配即 fail-closed）。
 
-这也是 #85 要打破的循环：先发布有明确测试范围与公开限制的 Beta，让官网与用户
-有真实可消费内容；未完成范围继续开发，不被伪装成 PASS。
+根 Release [`v3.0.0-rc.7`](https://git.cflmy.cn/cflmy/marqdo/releases/tag/v3.0.0-rc.7)
+（RC 渠道，tag → `7d29fa2`）发布 `release-acceptance.json`、`current.json`、
+快照 JSON、`reconcile-report.json`、`release-gates.json` 与 cold-install/extension/perf
+证据。组件 CLI `v3.0.0-rc.7`（源 `63562d8`，Linux 归档
+sha256 `10714820…`）由同 SHA Woodpecker pipeline 176 验收，根 gitlink 已 pin 到该源。
+
+本次接受范围：`marqdo` 基础发行 / Linux x86_64 glibc ≥ 2.39。排除项（各自有
+`UNVERIFIED`/`UNSUPPORTED` 状态与 tracker）：Windows/macOS 原生、strict L1 PASS、
+dedicated-node 性能、安装包/元数据签名、自动更新、MQDH/AI 与各 Tool/Ext 发行、
+官网生产 `/data/` 托管。
+
+### 5.3 本分支早期 `v3.0.0-beta.1` 快照（已不推荐）
+
+在 `rc.7` 接受记录出现前，本分支为打破“官网无内容可消费”的循环，曾发布
+`v3.0.0-beta.1`（tag → `857914a`，推荐 CLI `3.0.0-rc.6` 归档，附
+`public-beta.json`）。该快照已被 `rc.7` 接受记录取代：其 Gitea Release 说明已标注
+superseded，不再作为推荐入口；tag 与已上传资产保持不可变，仅作历史。主仓库不再
+维护第二份发行记录——权威数据是 `docs/release-acceptance/` 与根 Release 资产。
 
 未验证（UNVERIFIED，不得当作 PASS）：
 
-- 根 `857914a` 组合的官方 Linux 归档尚未构建/发布（本轮下载资产是 CLI rc.6）；
-- 各组件 `entry` 之外的本机不可执行路径（浏览器/Node 生产消费）；
-- Linux disposable-VM strict L1、G4 dedicated-node 性能、真实模型服务；
-- 官网 `/data/current.json` 投影与真实下载闭环、生产部署回归与撤回演练；
-- Windows Worker ABI、AppContainer/job-object strict 隔离（CLI 报告 unavailable）；
+- Windows/macOS 原生构建、运行、安装与 ABI；本机 Windows 构建/runtime smoke 仅是
+  开发机证据，不是发布平台验收；
+- Linux disposable-VM strict L1、dedicated-node 性能、真实模型服务；
+- 官网生产 `/data/current.json` 托管、匿名下载/摘要/安装 smoke 与撤回演练；
 - symlink 拒绝负例在 Windows 上显式 skip，Linux CI 仍覆盖。
 
 ## 6. 后续最小真实路径
 
-1. 从根接受组合 `857914a` 在 Woodpecker Linux lane 构建并发布官方归档（同 SHA
-   CI + 冷安装 smoke），让根 Release 的推荐资产与根翻译树一致；
-2. 官网按 #83/#84 消费 `public-beta.json` 与 Release，展示真实下载、平台状态与
-   已知限制；完成匿名下载/摘要/安装 smoke 与撤回演练；
-3. 按平台补 Windows/macOS 原生 lane 与各自验收，达成后再扩大公开范围；
-4. 未达标平台与能力继续在各自工单跟踪，不因 Beta 首发丢失。
+1. 官网（#83/#84）消费根投影 `/data/current.json` 与快照，完成生产部署、匿名
+   下载/摘要/安装 smoke 与撤回演练；
+2. 从 rc.7 之后的候选补 Windows/macOS 原生 lane、strict VM 与 dedicated-node
+   证据，逐平台扩大已接受范围；
+3. 各 Tool/Ext/MQDH 按自身工单独立发行，不阻塞 `marqdo` 基础发行；
+4. 未达标项保留真实状态与 tracker，不因首发关闭而丢失。
