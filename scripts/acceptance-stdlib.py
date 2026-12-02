@@ -96,7 +96,7 @@ def verify_bundle(bundle: Path) -> dict:
     manifest_path = bundle / "stdlib.json"
     if not manifest_path.is_file():
         raise AcceptanceError(f"missing Bundle manifest: {manifest_path}")
-    manifest = json.loads(manifest_path.read_text())
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     for field in ("name", "version", "digest", "aliases_digest"):
         if not isinstance(manifest.get(field), str) or not manifest[field]:
             raise AcceptanceError(f"manifest has no {field}")
@@ -172,7 +172,7 @@ def run_case(cli: str, bundle: Path, case: dict) -> dict:
 
 
 def load_components() -> list[dict]:
-    catalog = tomllib.loads((ROOT / "components.toml").read_text())
+    catalog = tomllib.loads((ROOT / "components.toml").read_text(encoding="utf-8"))
     return [
         component
         for component in catalog["component"]
@@ -187,7 +187,7 @@ def load_explicit_packages() -> list[dict]:
     carries the current package layout (``marqdo.yaml`` + ``index.mq.md`` +
     ``scripts/test.sh``); it is never silently loaded into the default Bundle.
     """
-    catalog = tomllib.loads((ROOT / "components.toml").read_text())
+    catalog = tomllib.loads((ROOT / "components.toml").read_text(encoding="utf-8"))
     packages = []
     for component in catalog["component"]:
         if component.get("kind") != "extension":
@@ -314,7 +314,7 @@ def packaging_gates(pack_tool: str, bundle: Path, work: Path) -> list[dict]:
     if archives[0].read_bytes() != archives[1].read_bytes():
         raise AcceptanceError("two packaging runs are not byte-identical")
     descriptor = json.loads(
-        sorted(archives[0].parent.glob("*.json"))[0].read_text()
+        sorted(archives[0].parent.glob("*.json"))[0].read_text(encoding="utf-8")
     )
     results.append(
         {
@@ -368,7 +368,7 @@ def main(argv: list[str]) -> int:
         version = run([cli, "--version"]).stdout.decode().strip()
         cases = []
         for path in sorted(CASES.glob("*.json")):
-            case = json.loads(path.read_text())
+            case = json.loads(path.read_text(encoding="utf-8"))
             if case.get("schema") != CASES_SCHEMA:
                 raise AcceptanceError(f"unsupported case schema: {path}")
             cases.append(run_case(cli, bundle, case))
@@ -404,7 +404,7 @@ def main(argv: list[str]) -> int:
         return 1
     text = json.dumps(evidence, ensure_ascii=False, indent=2) + "\n"
     if args.evidence:
-        Path(args.evidence).write_text(text)
+        Path(args.evidence).write_text(text, encoding="utf-8")
     print(text)
     return 0
 

@@ -50,7 +50,7 @@ def submodule_urls(root: Path) -> dict[str, str]:
         return {}
     result: dict[str, str] = {}
     current_path = None
-    for raw in path.read_text().splitlines():
+    for raw in path.read_text(encoding="utf-8").splitlines():
         line = raw.strip()
         if line.startswith("[submodule "):
             current_path = None
@@ -79,7 +79,7 @@ def check_active(root: Path, component: dict, errors: list[str]) -> None:
     if not agents.is_file():
         errors.append(f"{identifier}: AGENTS.md missing")
     else:
-        text = agents.read_text()
+        text = agents.read_text(encoding="utf-8")
         if MARKER not in text:
             errors.append(f"{identifier}: AGENTS.md lacks `{MARKER}`")
         if CONVENTIONS_URL not in text:
@@ -158,7 +158,7 @@ def check(root: Path) -> list[str]:
     if not root_agents.is_file():
         errors.append("root AGENTS.md missing")
     else:
-        text = root_agents.read_text()
+        text = root_agents.read_text(encoding="utf-8")
         if ROOT_AGENTS_LINK not in text:
             errors.append(f"root AGENTS.md does not link {ROOT_AGENTS_LINK}")
         if "防膨胀" not in text and "REPOSITORY-CONVENTIONS" not in text:

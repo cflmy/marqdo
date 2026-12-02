@@ -18,7 +18,7 @@ URL = conventions.CONVENTIONS_URL
 
 def write(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
 
 
 def agents(role: str) -> str:
@@ -97,7 +97,7 @@ entry = "scripts/ci.sh"
         self.assertTrue(any("entry file missing" in item for item in errors))
 
     def test_planned_component_must_not_declare_entry(self):
-        text = (self.root / "components.toml").read_text().replace(
+        text = (self.root / "components.toml").read_text(encoding="utf-8").replace(
             'state = "active"', 'state = "planned"'
         )
         text = text.replace('entry = "scripts/ci.sh"', 'entry = "scripts/ci.sh"')
@@ -116,7 +116,7 @@ entry = "scripts/ci.sh"
     def test_domain_child_must_not_be_registered_in_root_catalog(self):
         write(
             self.root / "components.toml",
-            (self.root / "components.toml").read_text()
+            (self.root / "components.toml").read_text(encoding="utf-8")
             + """
 [[component]]
 id = "web"
@@ -154,13 +154,13 @@ entry = "scripts/ci.sh"
         write(self.root / "extensions/web/design/scripts/ci.sh", "#!/bin/sh\n")
         write(
             self.root / ".gitmodules",
-            (self.root / ".gitmodules").read_text()
+            (self.root / ".gitmodules").read_text(encoding="utf-8")
             + '[submodule "web"]\n\tpath = extensions/web\n\turl = https://git.cflmy.cn/cflmy/marqdo-ext-web.git\n',
         )
         self.assertEqual(conventions.check(self.root), [])
         write(
             self.root / "components.toml",
-            (self.root / "components.toml").read_text()
+            (self.root / "components.toml").read_text(encoding="utf-8")
             + """
 [[component]]
 id = "web-design-dup"

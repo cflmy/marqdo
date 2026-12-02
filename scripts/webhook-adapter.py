@@ -351,7 +351,7 @@ def main(argv: list[str]) -> int:
             raw = Path(args.webhook).read_bytes()
             statuses = []
             if args.statuses:
-                statuses = json.loads(Path(args.statuses).read_text())
+                statuses = json.loads(Path(args.statuses).read_text(encoding="utf-8"))
             plan = verify_webhook(
                 raw,
                 args.event,
@@ -391,7 +391,7 @@ def main(argv: list[str]) -> int:
         return 1
     text = json.dumps(plan, ensure_ascii=False, indent=2) + "\n"
     if args.out:
-        Path(args.out).write_text(text)
+        Path(args.out).write_text(text, encoding="utf-8")
     if args.json:
         print(text, end="")
     else:

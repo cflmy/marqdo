@@ -95,7 +95,7 @@ CARGO_TARGET_DIR="$root/cli/target" \
     -p marqdo-cli -p marqdo-provider-worker
 version="$(python3 -c '
 import pathlib, tomllib
-data = tomllib.loads(pathlib.Path("cli/Cargo.toml").read_text())
+data = tomllib.loads(pathlib.Path("cli/Cargo.toml").read_text(encoding="utf-8"))
 print(data["workspace"]["package"]["version"])
 ')"
 
@@ -111,7 +111,7 @@ installed="$(find "$work/install" -mindepth 1 -maxdepth 1 -type d -print -quit)"
 MARQDO_BIN="$installed/marqdo"
 export MARQDO_BIN
 test "$(cat "$installed/SOURCE_SHA")" = "$source_sha"
-test "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$installed/stdlib/stdlib.json")" = "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$work/stdlib/stdlib.json")"
+test "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["version"])' "$installed/stdlib/stdlib.json")" = "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["version"])' "$work/stdlib/stdlib.json")"
 sha256sum "$archive" "$MARQDO_BIN" "$installed/marqdo-provider-worker"
 
 # Fixed identity handoff for the Node application lane. The manifest is a
@@ -139,10 +139,11 @@ manifest = {
     'stdlib_aliases_digest': aliases,
     'platform': 'x86_64-unknown-linux-gnu',
     'app_gitlink': subprocess.check_output(
-        ['git', '-C', str(root / 'apps/harness'), 'rev-parse', 'HEAD'], text=True).strip(),
+        ['git', '-C', str(root / 'apps/harness'), 'rev-parse', 'HEAD'], text=True,
+        encoding='utf-8').strip(),
 }
-(work / 'app-candidate.json').write_text(json.dumps(manifest, indent=2) + '\n')
-(work.parent / 'app-candidate.json').write_text(json.dumps(manifest, indent=2) + '\n')
+(work / 'app-candidate.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
+(work.parent / 'app-candidate.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
 print(json.dumps(manifest, indent=2))
 PY
 
@@ -269,7 +270,7 @@ import hashlib, json, pathlib, sys
 work = pathlib.Path(sys.argv[1])
 archive = pathlib.Path(sys.argv[6])
 impact_path = work / "impact.json"
-impact = json.loads(impact_path.read_text()) if impact_path.is_file() else None
+impact = json.loads(impact_path.read_text(encoding="utf-8")) if impact_path.is_file() else None
 evidence = {
     "schema": "marqdo.ecosystem-integration",
     "schema_version": 1,
@@ -279,7 +280,7 @@ evidence = {
     "stdlib_aliases_digest": sys.argv[5],
     "archive": archive.name,
     "archive_sha256": "sha256:" + hashlib.sha256(archive.read_bytes()).hexdigest(),
-    "active_entries": [line.split("\t") for line in (work / "active-entries.tsv").read_text().splitlines()],
+    "active_entries": [line.split("\t") for line in (work / "active-entries.tsv").read_text(encoding="utf-8").splitlines()],
     "impact": (
         {
             "changed": impact["changed"],
@@ -293,7 +294,7 @@ evidence = {
     ),
     "status": "PASS",
 }
-(work / "integration-evidence.json").write_text(json.dumps(evidence, indent=2) + "\n")
+(work / "integration-evidence.json").write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
 print(json.dumps(evidence, indent=2))
 PY
 

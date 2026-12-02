@@ -134,7 +134,7 @@ def check_ci(notification: dict, ci_hosts: list[str]) -> dict:
 def load_state(path: Path) -> dict:
     if not path.is_file():
         return {"schema": "marqdo.candidate-state", "schema_version": 1, "seen": {}}
-    state = json.loads(path.read_text())
+    state = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(state.get("seen"), dict):
         raise NotificationError(f"invalid candidate state file: {path}")
     return state
@@ -223,7 +223,7 @@ def verify(
     }
     if write_state:
         state_path.parent.mkdir(parents=True, exist_ok=True)
-        state_path.write_text(json.dumps(state, indent=2) + "\n")
+        state_path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
     return {
         "schema": PLAN_SCHEMA,
         "schema_version": SCHEMA_VERSION,
@@ -267,7 +267,7 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     ci_hosts = args.ci_host or [DEFAULT_CI_HOST]
     try:
-        notification = json.loads(Path(args.notification).read_text())
+        notification = json.loads(Path(args.notification).read_text(encoding="utf-8"))
         if not isinstance(notification, dict):
             raise NotificationError("notification must be a JSON object")
         plan = verify(
@@ -293,14 +293,14 @@ def main(argv: list[str]) -> int:
         }
         text = json.dumps(rejected, ensure_ascii=False, indent=2) + "\n"
         if args.out:
-            Path(args.out).write_text(text)
+            Path(args.out).write_text(text, encoding="utf-8")
         if args.json:
             print(text, end="")
         print(f"candidate-notify: rejected: {error}", file=sys.stderr)
         return 1
     text = json.dumps(plan, ensure_ascii=False, indent=2) + "\n"
     if args.out:
-        Path(args.out).write_text(text)
+        Path(args.out).write_text(text, encoding="utf-8")
     if args.json:
         print(text, end="")
     else:

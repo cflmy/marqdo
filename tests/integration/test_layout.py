@@ -1,5 +1,4 @@
 import importlib.util
-import shutil
 import subprocess
 import tempfile
 import unittest
@@ -10,6 +9,11 @@ SCRIPT = Path(__file__).resolve().parents[2] / "scripts/check-layout.py"
 SPEC = importlib.util.spec_from_file_location("check_layout", SCRIPT)
 layout = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(layout)
+
+SUPPORT = Path(__file__).resolve().parent / "support.py"
+SUPPORT_SPEC = importlib.util.spec_from_file_location("integration_support", SUPPORT)
+support = importlib.util.module_from_spec(SUPPORT_SPEC)
+SUPPORT_SPEC.loader.exec_module(support)
 
 CLI = '''
 [[component]]
@@ -143,11 +147,11 @@ class LayoutTests(unittest.TestCase):
         return subprocess.check_output(["git", "-C", cwd or self.root, *args]).decode()
 
     def candidate(self, metadata=CLI, url=CORE_URL, extra=None, file=None, extra_url=None):
-        (self.root / "components.toml").write_text(metadata)
+        (self.root / "components.toml").write_text(metadata, encoding="utf-8")
         modules = f'[submodule "cli"]\npath = cli\nurl = {url}\n'
         if extra_url:
             modules += f'[submodule "{extra}"]\npath = {extra}\nurl = {extra_url}\n'
-        (self.root / ".gitmodules").write_text(modules)
+        (self.root / ".gitmodules").write_text(modules, encoding="utf-8")
         self.git("add", ".gitmodules", "components.toml")
         self.git("update-index", "--add", "--cacheinfo", f"160000,{self.sha},cli")
         if extra:
@@ -155,7 +159,7 @@ class LayoutTests(unittest.TestCase):
         if file:
             path = self.root / file
             path.parent.mkdir(parents=True)
-            path.write_text("Fixture")
+            path.write_text("Fixture", encoding="utf-8")
             self.git("add", file)
         self.git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "candidate")
 
@@ -204,16 +208,16 @@ class LayoutTests(unittest.TestCase):
             layout.validate("HEAD", False)
 
     def root_fixture(self, metadata, modules, links, files=None):
-        (self.root / "components.toml").write_text(metadata)
+        (self.root / "components.toml").write_text(metadata, encoding="utf-8")
         if 'id = "cli"' in metadata and "path = cli" not in modules:
             modules += f'[submodule "cli"]\npath = cli\nurl = {CORE_URL}\n'
         if 'id = "cli"' in metadata and "cli" not in links:
             links = {**links, "cli": self.sha}
-        (self.root / ".gitmodules").write_text(modules)
+        (self.root / ".gitmodules").write_text(modules, encoding="utf-8")
         for relative, content in (files or {}).items():
             path = self.root / relative
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(content)
+            path.write_text(content, encoding="utf-8")
         self.git("add", "-A")
         for path, sha in links.items():
             self.git("update-index", "--add", "--cacheinfo", f"160000,{sha},{path}")
@@ -361,7 +365,7 @@ class HierarchicalLayoutTests(unittest.TestCase):
     def write(self, repo, relative, content):
         path = Path(repo) / relative
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content)
+        path.write_text(content, encoding="utf-8")
 
     def stage(self, repo):
         self.git("add", "-A", cwd=repo)
@@ -499,7 +503,7 @@ class HierarchicalLayoutTests(unittest.TestCase):
 
     def test_non_checkout_mode_only_validates_the_root_layer(self):
         self.assemble()
-        shutil.rmtree(self.root / "extensions" / "web")
+        support.rmtree(self.root / "extensions" / "web")
         layout.validate("HEAD", False)
         with self.assertRaisesRegex(ValueError, "missing submodule checkout: extensions/web"):
             layout.validate("HEAD", True)
@@ -533,7 +537,7 @@ entry = "scripts/acceptance.sh"
 
     def test_rejects_a_dirty_domain_child(self):
         self.assemble()
-        (self.root / "extensions/web/design/scratch.txt").write_text("dirty")
+        (self.root / "extensions/web/design/scratch.txt").write_text("dirty", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, r"domain web \(extensions/web\): dirty submodule: design"):
             layout.validate("HEAD", True)
 
@@ -545,7 +549,7 @@ entry = "scripts/acceptance.sh"
 
     def test_rejects_a_missing_domain_child_checkout(self):
         self.assemble()
-        shutil.rmtree(self.root / "extensions/web/preview")
+        support.rmtree(self.root / "extensions/web/preview")
         with self.assertRaisesRegex(ValueError, r"domain web \(extensions/web\): missing submodule checkout: preview"):
             layout.validate("HEAD", True)
 
@@ -557,6 +561,8 @@ entry = "scripts/acceptance.sh"
             layout.validate("HEAD", True)
 
     def test_rejects_a_symbolic_entry(self):
+        if not support.symlinks_supported():
+            self.skipTest("creating symbolic links needs Windows Developer Mode")
         design = self.leaf("design", symlink_entry=True)
         self.assemble(design=design)
         with self.assertRaisesRegex(ValueError, "missing or symbolic entry: design/scripts/ci.sh"):
@@ -659,7 +665,7 @@ entry = "scripts/ci.sh"
         new_domain_sha = self.commit(domain_repo, "extra gitlink")
         self.git("update-index", "--add", "--cacheinfo", f"160000,{new_domain_sha},extensions/web", cwd=self.root)
         self.git("commit", "-qm", "advance domain")
-        shutil.rmtree(self.root / "extensions/web")
+        support.rmtree(self.root / "extensions/web")
         self.clone(domain_repo, self.root / "extensions/web", new_domain_sha)
         for name in ("design", "preview"):
             self.clone(info[name][0], self.root / "extensions/web" / name, info[name][1])
@@ -716,7 +722,7 @@ release = "base"
             "design": "https://git.cflmy.cn/cflmy/marqdo-ext-design.git",
             "preview": "https://git.cflmy.cn/cflmy/marqdo-web-preview.git",
         })
-        shutil.rmtree(self.root / "extensions/web/design")
+        support.rmtree(self.root / "extensions/web/design")
         with self.assertRaisesRegex(ValueError, "invalid submodule URL: design"):
             layout.validate("HEAD", False, expand_domains=True)
 
