@@ -85,6 +85,13 @@ cron 为 failure（约覆盖 23 小时），失败步骤是 `reconcile`（exit 1
 发行证据”（C05/C07）当前自动化不可用；失败原因（对账账号身份、受保护分支上下文
 或 Secret）在 CI 日志不可读的情况下记为 **UNVERIFIED**，不能据此伪造通过。
 
+该 cron 还与 `main` 分支上的 PR 流水线共享并发组：cron 启动会取消仍在运行的
+PR eco 流水线。PR #86 的 docs-only 提交 `a5e3892` 的流水线
+[#481](https://ci.cflmy.cn/repos/6/pipeline/481) 因此在 `app` 阶段变为 killed
+（此前 `layout`/`checkouts`/`candidate` 已 success）；实质代码提交 `6a728d2` 的
+[#479](https://ci.cflmy.cn/repos/6/pipeline/479) 是完整 success。因此 C05/C07 的
+阻塞不只来自 cron 失败，还包括它破坏同分支 PR 的 CI 结果。
+
 ## 3. 原生 Windows CLI 构建与运行（cli gitlink `afea4f9`）
 
 ```text
