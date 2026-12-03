@@ -31,6 +31,15 @@ APP_ARCHIVE_DIGEST = "1" * 64
 APP_MANIFEST_DIGEST = "2" * 64
 APP_DEB = f"mqdh-{APP_VERSION}-linux-x86_64.deb"
 APP_DEB_DIGEST = "9" * 64
+WINDOWS_TARGET = "x86_64-pc-windows-msvc"
+APP_EXE = f"mqdh-{APP_VERSION}-windows-x86_64-setup.exe"
+APP_EXE_DIGEST = "7" * 64
+APP_EXE_CHECKSUM = APP_EXE + ".sha256"
+APP_EXE_CHECKSUM_DIGEST = "6" * 64
+APP_WINDOWS_INSTALLER = "mqdh-installer-windows.json"
+APP_WINDOWS_INSTALLER_DIGEST = "5" * 64
+APP_WINDOWS_EVIDENCE = "release-evidence-windows.json"
+APP_WINDOWS_EVIDENCE_DIGEST = "4" * 64
 
 
 def git(repo: Path, *args: str) -> str:
@@ -606,6 +615,90 @@ entry = ""
         deb = next(item for item in release["assets"] if item["name"] == APP_DEB)
         self.assertEqual(deb["kind"], "installer")
         self.assertEqual(deb["platform_status"], "supported")
+
+    def test_projects_one_platform_scoped_offer_per_accepted_installer(self) -> None:
+        fixture = Fixture(self.tmp / "repo-app-platforms", catalog_text=app_catalog(),
+                          modules_text=app_gitmodules(), extra_gitlinks={"apps/harness": APP_SHA})
+        linux_entry = app_release_entry()
+        linux_entry["assets"].append({"name": APP_DEB, "size": 512000000, "target": TARGET,
+                                      "sha256": APP_DEB_DIGEST})
+        windows_entry = app_release_entry()
+        windows_entry["assets"] += [
+            {"name": APP_EXE, "size": 600000000, "target": WINDOWS_TARGET,
+             "sha256": APP_EXE_DIGEST},
+            {"name": APP_EXE_CHECKSUM, "size": 130, "target": WINDOWS_TARGET,
+             "sha256": APP_EXE_CHECKSUM_DIGEST},
+            {"name": APP_WINDOWS_INSTALLER, "size": 900, "target": WINDOWS_TARGET,
+             "sha256": APP_WINDOWS_INSTALLER_DIGEST},
+            {"name": APP_WINDOWS_EVIDENCE, "size": 1100, "target": WINDOWS_TARGET,
+             "sha256": APP_WINDOWS_EVIDENCE_DIGEST},
+        ]
+        merged_entry = app_release_entry()
+        merged_entry["assets"] = linux_entry["assets"] + windows_entry["assets"][len(
+            app_release_entry()["assets"]):]
+        report = {
+            "schema": "marqdo.release-reconcile.v1", "schema_version": 1,
+            "root_sha": fixture.head, "scan_complete": True, "results": [
+                release_entry(), merged_entry,
+            ],
+        }
+        linux_record = app_acceptance(root_base_sha=fixture.base)
+        linux_record["components"][0]["assets"] = [
+            {"name": APP_ARCHIVE, "size": 782584384, "target": TARGET,
+             "sha256": APP_ARCHIVE_DIGEST},
+            {"name": APP_DEB, "size": 512000000, "target": TARGET, "sha256": APP_DEB_DIGEST},
+        ]
+        windows_record = app_acceptance(root_base_sha=fixture.base, platform={
+            "target": WINDOWS_TARGET, "os": "windows", "arch": "x86_64",
+            "minimum_runtime": "Windows 10 22H2 / Windows 11 x64",
+        })
+        windows_record["components"] = [windows_record["components"][0]]
+        windows_record["components"][0]["assets"] = [
+            {"name": APP_EXE, "size": 600000000, "target": WINDOWS_TARGET,
+             "sha256": APP_EXE_DIGEST},
+            {"name": APP_WINDOWS_INSTALLER, "size": 900, "target": WINDOWS_TARGET,
+             "sha256": APP_WINDOWS_INSTALLER_DIGEST},
+        ]
+        records = [acceptance(root_base_sha=fixture.base),
+                   linux_record, windows_record]
+        result, out = run_projection(self.tmp, fixture, records, report, out_name="app-platforms")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        pointer = json.loads((out / "current.json").read_text(encoding="utf-8"))
+        snapshot = json.loads((out / pointer["snapshot"].removeprefix("/data/")).read_text(encoding="utf-8"))
+        offers = {offer["target"]: offer for offer in snapshot["offers"] if offer["product"] == "mqdh"}
+        self.assertEqual(set(offers), {TARGET, WINDOWS_TARGET})
+        self.assertEqual(offers[TARGET]["primary_asset_ids"],
+                         [f"app-harness-{APP_VERSION}-{APP_DEB}"])
+        self.assertEqual(offers[WINDOWS_TARGET]["primary_asset_ids"],
+                         [f"app-harness-{APP_VERSION}-{APP_EXE}"])
+        release = next(item for item in snapshot["releases"] if item["component_id"] == "app-harness")
+        self.assertEqual({asset["name"] for asset in release["assets"]},
+                         {item["name"] for item in merged_entry["assets"]})
+        windows_asset = next(asset for asset in release["assets"] if asset["name"] == APP_EXE)
+        self.assertEqual(windows_asset["kind"], "installer")
+        self.assertEqual(windows_asset["platform_status"], "supported")
+
+    def test_rejects_an_installer_for_another_platform_in_one_acceptance(self) -> None:
+        fixture = Fixture(self.tmp / "repo-app-cross-platform", catalog_text=app_catalog(),
+                          modules_text=app_gitmodules(), extra_gitlinks={"apps/harness": APP_SHA})
+        entry = app_release_entry()
+        entry["assets"].append({"name": APP_EXE, "size": 600000000, "target": WINDOWS_TARGET,
+                                "sha256": APP_EXE_DIGEST})
+        report = {
+            "schema": "marqdo.release-reconcile.v1", "schema_version": 1,
+            "root_sha": fixture.head, "scan_complete": True, "results": [
+                release_entry(), entry,
+            ],
+        }
+        record = app_acceptance(root_base_sha=fixture.base)
+        record["components"][0]["assets"] = [
+            {"name": APP_EXE, "size": 600000000, "target": WINDOWS_TARGET,
+             "sha256": APP_EXE_DIGEST},
+        ]
+        result, _ = run_projection(self.tmp, fixture, [acceptance(root_base_sha=fixture.base), record],
+                                   report, out_name="app-cross-platform")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("target", result.stderr)
 
     def test_rejects_application_tag_without_the_mqdh_prefix(self) -> None:
         fixture = Fixture(self.tmp / "repo-app-bad", catalog_text=app_catalog(),

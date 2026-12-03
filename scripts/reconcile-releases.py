@@ -31,6 +31,7 @@ MAX_INDEX_BYTES = 1024 * 1024
 MAX_ASSET_BYTES = 2 * 1024 * 1024 * 1024
 APP_SCHEMA = "marqdo.mqdh.release-evidence"
 APP_MANIFEST = "mqdh-release.json"
+APP_PLATFORM_SCHEMA = "marqdo.mqdh.platform-evidence"
 MAX_ASSETS = 128
 MAX_DEPENDENCIES = 256
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -220,8 +221,60 @@ def verify_pipeline(client, repository, source_sha, evidence):
                     for w in pipeline.get("workflows", [])), "component CI did not verify the exact SHA")
 
 
-def app_ci(client, repository, source_sha):
-    """Find the successful same-SHA component pipeline that produced the app."""
+def github_ci(evidence, source_sha):
+    """Verify the GitHub Actions run recorded in the app release evidence.
+
+    Gitea stays the source/release authority; GitHub is the CI/CD executor. The
+    run is accepted only when it executed on the exact authoritative source
+    commit (`head_sha == source_sha`, which the byte-identical `ci-source` mirror
+    guarantees), completed successfully, and names that SHA in its run name.
+    """
+    ci = evidence.get("ci")
+    require(isinstance(ci, dict), "app release evidence has no CI identity")
+    require(ci.get("provider") == "github-actions", "unsupported app CI provider")
+    workflow = ci.get("workflow")
+    run_id = ci.get("run_id")
+    run_url = ci.get("run_url")
+    head_sha = ci.get("head_sha")
+    require(isinstance(workflow, str) and 0 < len(workflow) <= 128, "invalid GitHub workflow name")
+    require(type(run_id) is int and run_id > 0, "invalid GitHub run id")
+    require(head_sha == source_sha, "GitHub CI source SHA mismatch")
+    repository = (os.environ.get("MQDH_GITHUB_REPOSITORY")
+                  or "cflmy/marqdo-app-harness").strip()
+    canonical = f"https://github.com/{repository}/actions/runs/{run_id}"
+    require(run_url == canonical, "GitHub run URL is not canonical")
+    api = (os.environ.get("GITHUB_API") or "https://api.github.com").rstrip("/")
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "marqdo-reconcile"}
+    token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("MQDH_GITHUB_TOKEN") or "").strip()
+    if token != "":
+        headers["Authorization"] = f"token {token}"
+    request = urllib.request.Request(f"{api}/repos/{repository}/actions/runs/{run_id}", headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            run = json.loads(response.read().decode("utf-8"), object_pairs_hook=unique_object)
+    except urllib.error.HTTPError as error:
+        raise ReconcileError(f"cannot verify GitHub Actions run {run_id}: HTTP {error.code}") from error
+    except (OSError, ValueError) as error:
+        raise ReconcileError(f"cannot verify GitHub Actions run {run_id}: {error}") from error
+    require(isinstance(run, dict), "invalid GitHub Actions run response")
+    require(run.get("status") == "completed" and run.get("conclusion") == "success",
+            "GitHub Actions run did not succeed")
+    require(run.get("path") == f".github/workflows/{workflow}",
+            "GitHub Actions run workflow mismatch")
+    require(run.get("head_sha") == source_sha,
+            "GitHub Actions run did not execute on the authoritative source SHA")
+    title = run.get("display_title")
+    require(isinstance(title, str) and source_sha in title,
+            "GitHub Actions run does not name the authoritative source SHA")
+    return {"pipeline_number": run_id, "url": canonical, "source_sha": source_sha,
+            "provider": "github-actions", "workflow": workflow}
+
+
+def app_ci(client, repository, source_sha, evidence=None):
+    """Find the successful same-SHA CI evidence that produced the app."""
+    if isinstance(evidence, dict) and isinstance(evidence.get("ci"), dict) \
+            and evidence["ci"].get("provider") == "github-actions":
+        return github_ci(evidence, source_sha)
     repo_id, _ = ci_repository(client, repository)
     pipelines = client.ci(f"/repos/{repo_id}/pipelines?per_page=50")
     require(isinstance(pipelines, list) and pipelines, "cannot list app CI pipelines")
@@ -300,6 +353,37 @@ def verify_app_release(client, repository, component, tag, source_sha, assets, g
             and manifest_asset.get("size") == archive_size
             and manifest_asset.get("sha256") == archive_digest,
             "app release manifest does not match the published bytes")
+    # Native lanes publish per-platform evidence/installer fragments that name
+    # the platform target of the assets they describe. The root report must
+    # expose that target so a per-platform acceptance record can select the
+    # installer it accepted without inventing a second release protocol.
+    declared_platform_assets = {}
+    for name in sorted(assets):
+        if not name.endswith(".json"):
+            continue
+        path, size = assets[name]
+        digest, payload = client.asset(path, size, index=True)
+        try:
+            document = json.loads(payload, object_pairs_hook=unique_object)
+        except (UnicodeDecodeError, ValueError, RecursionError):
+            continue
+        if not isinstance(document, dict):
+            continue
+        declared_target = None
+        declared = []
+        if document.get("schema") == APP_PLATFORM_SCHEMA:
+            declared_target = (document.get("platform") or {}).get("target")
+            declared = document.get("assets") if isinstance(document.get("assets"), list) else []
+        elif name.startswith("mqdh-installer-") and isinstance(document.get("name"), str):
+            declared_target = document.get("target")
+            declared = [document]
+        if not isinstance(declared_target, str) or not match(BASENAME, declared_target):
+            continue
+        declared_platform_assets[name] = (size, digest, declared_target)
+        for item in declared:
+            if isinstance(item, dict) and isinstance(item.get("name"), str):
+                declared_platform_assets[item["name"]] = (
+                    item.get("size"), item.get("sha256"), declared_target)
     records = [
         {"name": archive_name, "size": archive_size, "target": target, "sha256": archive_digest},
         {"name": sidecar_name, "size": sidecar_size, "target": target, "sha256": sidecar_digest},
@@ -307,7 +391,15 @@ def verify_app_release(client, repository, component, tag, source_sha, assets, g
     ]
     for name, (path, size) in sorted(assets.items()):
         digest, _ = client.asset(path, size)
-        records.append({"name": name, "size": size, "target": target, "sha256": digest})
+        declared = declared_platform_assets.get(name)
+        record_target = target
+        if declared is not None:
+            declared_size, declared_digest, record_target = declared
+            require(declared_size == size and declared_digest == digest,
+                    f"per-platform evidence does not describe asset {name}")
+        records.append({"name": name, "size": size, "target": record_target, "sha256": digest})
+    require(set(declared_platform_assets) <= {record["name"] for record in records},
+            "per-platform evidence names an unpublished asset")
     require(len({record["name"] for record in records}) == len(records),
             "duplicate app release asset")
     dependencies = evidence.get("dependencies", [])
@@ -322,7 +414,7 @@ def verify_app_release(client, repository, component, tag, source_sha, assets, g
         seen.add(dependency["id"])
     require(set(component["requires"]) <= seen, "app release evidence is missing a declared dependency")
     return {"source_sha": source_sha, "index_sha256": index_digest,
-            "ci": app_ci(client, repository, source_sha),
+            "ci": app_ci(client, repository, source_sha, evidence),
             "assets": sorted(records, key=lambda record: record["name"]),
             "dependencies": dependencies}
 
