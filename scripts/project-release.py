@@ -355,9 +355,14 @@ def release_id(component_id: str, version: str) -> str:
     return f"{component_id}-{version}"
 
 
+INSTALLER_SUFFIXES = (".deb", ".rpm", ".exe", ".msi", ".dmg", ".pkg", ".appimage")
+
+
 def asset_kind(name: str) -> str:
     if name.endswith(".tar.gz") or name.endswith(".zip"):
         return "archive"
+    if name.lower().endswith(INSTALLER_SUFFIXES):
+        return "installer"
     if name.endswith(".sha256"):
         return "checksum"
     if name.endswith(".json"):
@@ -366,7 +371,7 @@ def asset_kind(name: str) -> str:
 
 
 def asset_platform(kind: str, target: str) -> str:
-    return "supported" if kind == "archive" else "not-applicable"
+    return "supported" if kind in ("archive", "installer") else "not-applicable"
 
 
 def independent_rows(report: dict, components: list[dict], existing: dict[str, dict],
@@ -483,6 +488,7 @@ def build_snapshot(acceptances: list[dict], report: dict, components: list[dict]
             rid = release_id(component_id, release_version)
             asset_rows = []
             archive_ids = []
+            installer_ids = []
             for asset in release["assets"]:
                 kind = asset_kind(asset["name"])
                 aid = f"{rid}-{asset['name']}"
@@ -502,7 +508,10 @@ def build_snapshot(acceptances: list[dict], report: dict, components: list[dict]
                 asset_rows.append(row)
                 if kind == "archive":
                     archive_ids.append(aid)
-            require(archive_ids, f"{component_id}: accepted release has no archive asset")
+                elif kind == "installer":
+                    installer_ids.append(aid)
+            require(archive_ids or installer_ids,
+                    f"{component_id}: accepted release has no archive or installer asset")
             row = {
                 "release_id": rid,
                 "component_id": component_id,
@@ -523,7 +532,7 @@ def build_snapshot(acceptances: list[dict], report: dict, components: list[dict]
                     f"release {rid} has inconsistent facts across acceptance records")
             rows[rid] = row
             block_assets[rid] = [asset["asset_id"] for asset in asset_rows]
-            accepted_rows[rid] = archive_ids
+            accepted_rows[rid] = installer_ids or archive_ids
             refs.update({row["release_url"], row["evidence_url"], release["ci"]["url"],
                          acceptance["acceptance_url"], acceptance["root_release_url"]})
 

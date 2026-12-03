@@ -29,6 +29,8 @@ APP_ARCHIVE = f"marqdo-harness-{APP_VERSION}-{TARGET}.tar.gz"
 APP_INDEX_DIGEST = "f" * 64
 APP_ARCHIVE_DIGEST = "1" * 64
 APP_MANIFEST_DIGEST = "2" * 64
+APP_DEB = f"mqdh-{APP_VERSION}-linux-x86_64.deb"
+APP_DEB_DIGEST = "9" * 64
 
 
 def git(repo: Path, *args: str) -> str:
@@ -579,6 +581,31 @@ entry = ""
             f"cli-{VERSION}": "rc",
         })
         self.assertEqual(len(snapshot["recommendations"]), 2)
+
+    def test_prefers_a_platform_installer_as_the_primary_asset(self) -> None:
+        fixture = Fixture(self.tmp / "repo-app-deb", catalog_text=app_catalog(),
+                          modules_text=app_gitmodules(), extra_gitlinks={"apps/harness": APP_SHA})
+        entry = app_release_entry()
+        entry["assets"].append({"name": APP_DEB, "size": 512000000, "target": TARGET,
+                                "sha256": APP_DEB_DIGEST})
+        report = {
+            "schema": "marqdo.release-reconcile.v1", "schema_version": 1,
+            "root_sha": fixture.head, "scan_complete": True, "results": [
+                release_entry(), entry,
+            ],
+        }
+        records = [acceptance(root_base_sha=fixture.base),
+                   app_acceptance(root_base_sha=fixture.base)]
+        result, out = run_projection(self.tmp, fixture, records, report, out_name="app-deb")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        pointer = json.loads((out / "current.json").read_text(encoding="utf-8"))
+        snapshot = json.loads((out / pointer["snapshot"].removeprefix("/data/")).read_text(encoding="utf-8"))
+        offer = next(item for item in snapshot["offers"] if item["product"] == "mqdh")
+        self.assertEqual(offer["primary_asset_ids"], [f"app-harness-{APP_VERSION}-{APP_DEB}"])
+        release = next(item for item in snapshot["releases"] if item["component_id"] == "app-harness")
+        deb = next(item for item in release["assets"] if item["name"] == APP_DEB)
+        self.assertEqual(deb["kind"], "installer")
+        self.assertEqual(deb["platform_status"], "supported")
 
     def test_rejects_application_tag_without_the_mqdh_prefix(self) -> None:
         fixture = Fixture(self.tmp / "repo-app-bad", catalog_text=app_catalog(),
