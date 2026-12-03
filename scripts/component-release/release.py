@@ -102,7 +102,7 @@ MAX_ASSET_BYTES = 1024 * 1024 * 1024
 MAX_TREE_BYTES = 256 * 1024 * 1024
 MAX_DEPENDENCIES = 256
 ALLOWED_EVENTS = {"push", "pull_request", "manual"}
-KIND_SUFFIX = {"stdlib": "-source", "extension": "-package"}
+KIND_SUFFIX = {"stdlib": "-source", "extension": "-package", "tool": "-tool"}
 ARCHIVE_FORMATS = ("tar.gz", "zip")
 ZIP_MIN_TIME = (1980, 1, 1, 0, 0, 0)
 FIXED_MTIME = 0
@@ -317,6 +317,110 @@ def check_zip(payload: bytes, prefix: str, files: list[tuple[str, bytes]]) -> No
             require(seen[name] == data, f"zip bytes differ from the commit blob: {name}")
 
 
+def directory_files(root: Path) -> list[tuple[str, bytes, int]]:
+    """Read a built package directory into (relative path, bytes, mode) entries."""
+    require(root.is_dir(), f"package directory does not exist: {root}")
+    files: list[tuple[str, bytes, int]] = []
+    for path in sorted(root.rglob("*"), key=lambda item: item.relative_to(root).as_posix()):
+        relative = path.relative_to(root).as_posix()
+        require(not path.is_symlink(), f"symbolic link in package directory: {relative}")
+        if path.is_dir():
+            continue
+        require(path.is_file(), f"non-regular file in package directory: {relative}")
+        require(safe_relative(relative), f"unsafe package path: {relative}")
+        data = path.read_bytes()
+        require(len(data) <= MAX_TREE_BYTES, f"package file exceeds the size limit: {relative}")
+        mode = 0o755 if os.access(path, os.X_OK) else 0o644
+        files.append((relative, data, mode))
+    require(files, "package directory is empty")
+    return files
+
+
+def build_dir_targz(prefix: str, files: list[tuple[str, bytes, int]]) -> bytes:
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w", format=tarfile.PAX_FORMAT) as archive:
+        for relative, data, mode in files:
+            info = tarfile.TarInfo(name=f"{prefix}/{relative}")
+            info.size = len(data)
+            info.mtime = FIXED_MTIME
+            info.uid = 0
+            info.gid = 0
+            info.uname = ""
+            info.gname = ""
+            info.mode = mode
+            archive.addfile(info, io.BytesIO(data))
+    output = io.BytesIO()
+    with gzip.GzipFile(fileobj=output, mode="wb", compresslevel=9,
+                       mtime=0, filename="") as compressed:
+        compressed.write(buffer.getvalue())
+    payload = output.getvalue()
+    require(payload.startswith(b"\x1f\x8b\x08\x00\x00\x00\x00\x00"),
+            "package archive is not a reproducible gzip stream")
+    return payload
+
+
+def build_dir_zip(prefix: str, files: list[tuple[str, bytes, int]]) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED,
+                         compresslevel=9) as archive:
+        for relative, data, mode in files:
+            info = zipfile.ZipInfo(f"{prefix}/{relative}", date_time=ZIP_MIN_TIME)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.create_system = 3
+            info.external_attr = (0o100000 | mode) << 16
+            info.flag_bits |= 0x800
+            archive.writestr(info, data)
+    return buffer.getvalue()
+
+
+def check_dir_archive(payload: bytes, prefix: str,
+                      files: list[tuple[str, bytes, int]], extension: str) -> None:
+    expected = {f"{prefix}/{relative}": (data, mode) for relative, data, mode in files}
+    seen: dict[str, tuple[bytes, int]] = {}
+    if extension == "zip":
+        with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+            for info in archive.infolist():
+                require(not info.is_dir(), f"unexpected directory entry: {info.filename}")
+                require(info.filename in expected, f"member outside the package: {info.filename}")
+                require(info.filename not in seen, f"duplicate member: {info.filename}")
+                mode = (info.external_attr >> 16) & 0o777
+                seen[info.filename] = (archive.read(info), mode)
+    else:
+        with tarfile.open(fileobj=io.BytesIO(payload), mode="r:gz") as archive:
+            for member in archive.getmembers():
+                require(member.isfile(), f"unexpected tar member: {member.name}")
+                require(member.name in expected, f"member outside the package: {member.name}")
+                require(member.name not in seen, f"duplicate member: {member.name}")
+                handle = archive.extractfile(member)
+                require(handle is not None, f"cannot read tar member: {member.name}")
+                seen[member.name] = (handle.read(), member.mode & 0o777)
+    require(set(seen) == set(expected), "package archive does not match the bundle directory")
+    for name, (data, mode) in expected.items():
+        require(seen[name][0] == data, f"package bytes differ from the bundle: {name}")
+        require((seen[name][1] & 0o111) == (mode & 0o111),
+                f"package executable bit differs from the bundle: {name}")
+
+
+def package_directory(root: Path, prefix: str, out_dir: Path) -> list[dict]:
+    files = directory_files(root)
+    artifacts = []
+    for extension, builder, checker in (("tar.gz", build_dir_targz, check_dir_archive),
+                                        ("zip", build_dir_zip, check_dir_archive)):
+        payload = builder(prefix, files)
+        require(payload == builder(prefix, files),
+                f"packaging the same bundle twice produced different {extension} bytes")
+        checker(payload, prefix, files, extension)
+        name = f"{prefix}.{extension}"
+        path = out_dir / name
+        checksum = out_dir / f"{name}.sha256"
+        path.write_bytes(payload)
+        digest = sha256_bytes(payload)
+        checksum.write_text(f"{digest}  {name}\n", encoding="utf-8")
+        artifacts.append({"format": extension, "path": path, "checksum": checksum,
+                          "name": name, "size": len(payload), "sha256": digest})
+    return artifacts
+
+
 def package_assets(
     root: Path, source_sha: str, repository: str, component_id: str, version: str,
     kind: str, allow: list[str], out_dir: Path,
@@ -389,7 +493,8 @@ def parse_dependency(raw: str) -> dict:
 
 
 def build_evidence(*, repository: str, component_id: str, tag: str, source_sha: str,
-                   ci: dict, assets: list[dict], dependencies: list[dict]) -> dict:
+                   ci: dict, assets: list[dict], dependencies: list[dict],
+                   target: str = "source") -> dict:
     require(component_id != "" and "/" not in component_id, "invalid component id")
     require(tag != "" and " " not in tag, "invalid tag")
     names: set[str] = set()
@@ -402,8 +507,9 @@ def build_evidence(*, repository: str, component_id: str, tag: str, source_sha: 
         require(type(asset["size"]) is int and asset["size"] > 0, f"empty asset: {name}")
         require(DIGEST_RE.fullmatch(asset["sha256"]) is not None, f"invalid digest: {name}")
         names.add(name)
+        require(BASENAME_RE.fullmatch(target) is not None, f"invalid asset target: {target!r}")
         records.append({"name": name, "size": asset["size"],
-                        "target": "source", "sha256": asset["sha256"]})
+                        "target": target, "sha256": asset["sha256"]})
     require(records, "a release needs at least one payload asset")
     require(len(records) <= 127, "too many release assets")
     seen: set[str] = set()
@@ -906,6 +1012,80 @@ def _publish(args, root, source_sha, version, prerelease, dependencies, out_dir,
     return 0
 
 
+def command_archive_dir(args) -> int:
+    root = Path(args.input).resolve()
+    require(args.name != "" and "/" not in args.name, "invalid package name")
+    out_dir = Path(args.output_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    artifacts = package_directory(root, args.name, out_dir)
+    print(json.dumps({
+        "status": "PASS",
+        "prefix": args.name,
+        "files": len(directory_files(root)),
+        "artifacts": [{key: artifact[key] for key in ("format", "name", "size", "sha256")}
+                      for artifact in artifacts],
+    }, ensure_ascii=False, indent=2))
+    return 0
+
+
+def command_publish_assets(args) -> int:
+    token = os.environ.get("GITEA_PUBLISH_TOKEN", "")
+    require(token, "GITEA_PUBLISH_TOKEN is required to publish")
+    version = validate_version(args.tag)
+    prerelease = "-" in version
+    root = Path(args.root).resolve()
+    source_sha = resolved_head(root)
+    local_tag = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "-q", "--verify",
+         f"refs/tags/{args.tag}^{{commit}}"], capture_output=True)
+    if local_tag.returncode == 0:
+        require(local_tag.stdout.decode().strip() == source_sha,
+                f"local tag {args.tag} does not point at the released commit")
+    remote = remote_tag_commit(args.repository, args.tag, token)
+    if remote is not None:
+        require(remote == source_sha,
+                f"remote tag {args.tag} points at {remote}, not {source_sha}")
+    assets = [Path(value) for value in args.asset]
+    require(assets, "publish-assets requires --asset")
+    for path in assets:
+        require(path.is_file(), f"missing release asset: {path}")
+        require(BASENAME_RE.fullmatch(path.name) is not None, f"unsafe asset name: {path.name}")
+    dependencies = [parse_dependency(value) for value in args.dependency]
+    with tempfile.TemporaryDirectory(prefix="mq-release-assets-") as temporary:
+        ci = discover_ci(args.repository, source_sha, WORKFLOW, token)
+        evidence = build_evidence(
+            repository=args.repository, component_id=args.component_id, tag=args.tag,
+            source_sha=source_sha, ci=ci,
+            assets=[{"name": path.name, "size": path.stat().st_size,
+                     "sha256": sha256_file(path)} for path in assets],
+            dependencies=dependencies, target=args.target)
+        evidence_path = write_evidence(evidence, Path(temporary) / INDEX)
+        body = args.body or default_body(
+            repository=args.repository, component_id=args.component_id, kind=args.kind,
+            tag=args.tag, source_sha=source_sha, ci=ci, assets=evidence["assets"],
+            dependencies=evidence["dependencies"])
+        if args.note:
+            body = body.rstrip("\n") + "\n\n" + "\n".join(f"- {note}" for note in args.note) + "\n"
+        result = publish_release(
+            repository=args.repository, tag=args.tag, source_sha=source_sha, body=body,
+            prerelease=prerelease, assets=[*assets, evidence_path], token=token,
+            reset_draft=args.reset_draft)
+    print(json.dumps({
+        "status": result["status"],
+        "repository": args.repository,
+        "component_id": args.component_id,
+        "tag": args.tag,
+        "version": version,
+        "channel": "prerelease" if prerelease else "stable",
+        "source_sha": source_sha,
+        "ci": ci,
+        "url": result.get("url"),
+        "assets": [{"name": item["name"], "size": item["size"],
+                    "sha256": item["sha256"]} for item in result["assets"]],
+    }, ensure_ascii=False, indent=2))
+    return 0
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
@@ -926,10 +1106,35 @@ def main(argv: list[str]) -> int:
     publish.add_argument("--reset-draft", action="store_true",
                         help="delete an interrupted draft release before recreating it")
 
+    archive = commands.add_parser(
+        "archive-dir", help="package an already-built tool bundle as deterministic tar.gz + zip")
+    archive.add_argument("--input", required=True, help="package directory")
+    archive.add_argument("--name", required=True, help="archive prefix, e.g. repo-version-target")
+    archive.add_argument("--output-dir", required=True)
+
+    assets = commands.add_parser(
+        "publish-assets", help="publish already-built assets with release-evidence.json")
+    assets.add_argument("--root", default=".")
+    assets.add_argument("--repository", required=True)
+    assets.add_argument("--component-id", required=True)
+    assets.add_argument("--kind", choices=sorted(KIND_SUFFIX), default="extension")
+    assets.add_argument("--tag", required=True)
+    assets.add_argument("--asset", action="append", default=[],
+                        help="release asset file (repeatable, includes sidecars)")
+    assets.add_argument("--target", default="x86_64-unknown-linux-gnu")
+    assets.add_argument("--dependency", action="append", default=[])
+    assets.add_argument("--body", default="")
+    assets.add_argument("--note", action="append", default=[])
+    assets.add_argument("--reset-draft", action="store_true")
+
     args = parser.parse_args(argv)
     try:
         if args.command == "check":
             return command_check(args)
+        if args.command == "archive-dir":
+            return command_archive_dir(args)
+        if args.command == "publish-assets":
+            return command_publish_assets(args)
         return command_publish(args)
     except ReleaseError as error:
         print(f"component-release: FAIL: {error}", file=sys.stderr)
