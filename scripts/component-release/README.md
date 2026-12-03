@@ -9,7 +9,7 @@
 
 | 步骤 | 行为 |
 | --- | --- |
-| 打包 | 从精确 tag commit 的 Git 对象（`git ls-tree` + `git cat-file`）重建**受评审路径**，固定 tar 元数据（mtime 0、uid/gid 0、mode 0644、排序路径）与 gzip 头（mtime 0、无文件名）；连续打包两次必须逐字节一致，并在上传前把归档成员集合与字节回验到 commit blob。不使用 `git archive`，因此 `export-ignore`/`export-subst` 等 attributes 不能静默丢文件或改写内容；不含 `.git`、测试、缓存、凭证或工作树改动 |
+| 打包 | 从精确 tag commit 的 Git 对象（`git ls-tree` + `git cat-file`）重建**受评审路径**，同时生成**确定性 `.tar.gz` 与 `.zip`**：tar 固定 mtime 0/uid/gid 0/mode 0644/排序路径，gzip 头 mtime 0 且无文件名；zip 固定 DOS 时间戳 1980-01-01、`create_system=3`、0644 常规文件属性、UTF-8 文件名标志与确定 deflate，排序写入。两者连续打包两次必须逐字节一致，并在上传前把成员集合与字节回验到 commit blob，且两种格式解压内容必须完全一致。不使用 `git archive`，因此 `export-ignore`/`export-subst` 等 attributes 不能静默丢文件或改写内容；不含 `.git`、测试、缓存、凭证或工作树改动 |
 | 证据 | 生成现行 `release-evidence.json`（字段与 `scripts/reconcile-releases.py` 校验一致），不新增 stdlib/ext 专用清单 |
 | CI 证据 | 通过 Woodpecker 公开只读 API 找到**同 SHA** 成功的 `ci` workflow，并**确定性地选择编号最小的一次**（重跑会复现已发布的同一份证据）；没有同 SHA CI 时拒绝发布 |
 | 发布 | Gitea Release 草稿事务：发布前校验远端 tag 已存在时必须指向发布 commit；先传 payload、最后传证据索引、逐字节回读 sha256、再公开；已公开的同 tag 不同字节拒绝覆盖，相同字节且渠道一致时幂等成功；中断草稿可用 `--reset-draft` 显式重建；token 不随重定向转发 |
@@ -51,9 +51,9 @@ pin 变更本身是普通组件 PR，不改变任何已发布资产。
 ## 3. 发布路径与产物
 
 - stdlib：`modules/`（Bundle 根相对路径）与 `README.md`；产物
-  `marqdo-<repo>-<version>-source.tar.gz`，`target=source`。
+  `marqdo-<repo>-<version>-source.tar.gz` 与 `...-source.zip`，`target=source`；各自带 `.sha256`。
 - extension：`index.mq.md`、`marqdo.yaml`、`modules/`、`README.md`；产物
-  `marqdo-<repo>-<version>-package.tar.gz`，`target=source`。
+  `marqdo-<repo>-<version>-package.tar.gz` 与 `...-package.zip`，`target=source`；各自带 `.sha256`。
 - 版本由组件仓自己决定（SemVer，tag `v<version>`），与 CLI/Bundle/MQDH 版本无关。
 - 依赖只登记**测试时实际使用**的精确组件身份（当前 stdlib 为 `cli` 的已发布源
   SHA 与归档摘要）；不得把设计输入或目录关系写成测试依赖。

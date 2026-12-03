@@ -76,18 +76,30 @@ class PackageTests(unittest.TestCase):
         return kit.package_assets(self.repo, self.sha, "cflmy/marqdo-std-text",
                                   "std-text", "0.1.0", "stdlib", list(allow), target)
 
+    @staticmethod
+    def artifact(result, extension):
+        return next(item for item in result["artifacts"] if item["format"] == extension)
+
     def test_same_commit_packages_identical_bytes(self):
         first = self.package("a")
         second = self.package("b")
-        self.assertEqual(first["sha256"], second["sha256"])
-        self.assertEqual(first["archive"].read_bytes(), second["archive"].read_bytes())
-        self.assertEqual(first["name"], "marqdo-std-text-0.1.0-source.tar.gz")
-        checksum = first["checksum"].read_text()
-        self.assertEqual(checksum, f"{first['sha256']}  {first['name']}\n")
+        self.assertEqual([item["format"] for item in first["artifacts"]], ["tar.gz", "zip"])
+        for extension in ("tar.gz", "zip"):
+            left = self.artifact(first, extension)
+            right = self.artifact(second, extension)
+            self.assertEqual(left["sha256"], right["sha256"])
+            self.assertEqual(left["path"].read_bytes(), right["path"].read_bytes())
+            self.assertEqual(left["checksum"].read_text(),
+                             f"{left['sha256']}  {left['name']}\n")
+        self.assertEqual(self.artifact(first, "tar.gz")["name"],
+                         "marqdo-std-text-0.1.0-source.tar.gz")
+        self.assertEqual(self.artifact(first, "zip")["name"],
+                         "marqdo-std-text-0.1.0-source.zip")
 
     def test_archive_contains_only_released_paths(self):
         result = self.package("out")
-        with tarfile.open(result["archive"], "r:gz") as archive:
+        targz = self.artifact(result, "tar.gz")
+        with tarfile.open(targz["path"], "r:gz") as archive:
             names = sorted(member.name for member in archive.getmembers())
         self.assertEqual(names, [
             "marqdo-std-text-0.1.0/README.md",
@@ -97,6 +109,10 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(result["files"], 3)
         self.assertNotIn("tests/text.mq.md", " ".join(names))
         self.assertNotIn(".git", " ".join(names))
+        import zipfile
+        with zipfile.ZipFile(self.artifact(result, "zip")["path"]) as archive:
+            zipped = sorted(info.filename for info in archive.infolist())
+        self.assertEqual(zipped, names)
 
     def test_archive_ignores_git_export_attributes(self):
         write(self.repo / ".gitattributes", "modules export-ignore\n")
@@ -108,9 +124,13 @@ class PackageTests(unittest.TestCase):
         result = kit.package_assets(self.repo, sha, "cflmy/marqdo-std-text",
                                     "std-text", "0.1.0", "stdlib",
                                     ["modules", "README.md"], out)
-        with tarfile.open(result["archive"], "r:gz") as archive:
+        with tarfile.open(self.artifact(result, "tar.gz")["path"], "r:gz") as archive:
             names = sorted(member.name for member in archive.getmembers())
         self.assertIn("marqdo-std-text-0.1.0/modules/text/utf8.mq.md", names)
+        import zipfile
+        with zipfile.ZipFile(self.artifact(result, "zip")["path"]) as archive:
+            self.assertIn("marqdo-std-text-0.1.0/modules/text/utf8.mq.md",
+                          archive.namelist())
 
     def test_refuses_case_and_nfc_collisions(self):
         write(self.repo / "modules" / "Case.mq.md", "a")
@@ -216,9 +236,13 @@ class PublishTransactionTests(unittest.TestCase):
         self.archive.write_bytes(b"payload")
         self.checksum = self.tmp / "a.tar.gz.sha256"
         self.checksum.write_text("digest  a.tar.gz\n")
+        self.zip = self.tmp / "a.zip"
+        self.zip.write_bytes(b"zippayload")
+        self.zip_checksum = self.tmp / "a.zip.sha256"
+        self.zip_checksum.write_text("digest  a.zip\n")
         self.index = self.tmp / "release-evidence.json"
         self.index.write_text("{}\n")
-        self.assets = [self.archive, self.checksum, self.index]
+        self.assets = [self.archive, self.checksum, self.zip, self.zip_checksum, self.index]
         self.release = {"id": 7, "tag_name": "v0.1.0", "draft": False, "prerelease": False,
                         "html_url": "https://git.cflmy.cn/cflmy/marqdo-std-text/releases/tag/v0.1.0"}
 
@@ -261,7 +285,8 @@ class PublishTransactionTests(unittest.TestCase):
                 patch.object(kit, "find_release", side_effect=[None, self.release]):
             result = self.publish()
         self.assertEqual(result["status"], "published")
-        self.assertEqual(uploaded, ["a.tar.gz", "a.tar.gz.sha256", "release-evidence.json"])
+        self.assertEqual(uploaded, ["a.tar.gz", "a.tar.gz.sha256", "a.zip",
+                                    "a.zip.sha256", "release-evidence.json"])
 
 
 class CiDiscoveryTests(unittest.TestCase):

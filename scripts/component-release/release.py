@@ -9,16 +9,20 @@ sibling component.
 
 Artifact
 --------
-The published asset is a deterministic archive of *only* the reviewed release
-paths of the exact tagged commit.  The tree and bytes are read from the Git
-object database with ``git ls-tree`` / ``git cat-file`` (never ``git archive``,
-never the working tree), so attributes such as ``export-ignore`` /
-``export-subst`` cannot silently drop or rewrite released files.  The tar
-metadata is fixed (mtime 0, uid/gid 0, mode 0644, sorted paths) and the gzip
-stream is written with mtime 0 and no filename.  Packaging twice must produce
-identical bytes in the same Python/zlib environment; that property is checked on
-every run.  The archive member set and bytes are compared back to the exact
-commit blobs before anything is uploaded.
+The published assets are deterministic ``tar.gz`` and ``zip`` archives of
+*only* the reviewed release paths of the exact tagged commit.  The tree and
+bytes are read from the Git object database with ``git ls-tree`` / ``git
+cat-file`` (never ``git archive``, never the working tree), so attributes such
+as ``export-ignore`` / ``export-subst`` cannot silently drop or rewrite released
+files.  The tar metadata is fixed (mtime 0, uid/gid 0, mode 0644, sorted paths)
+and the gzip stream is written with mtime 0 and no filename; the zip uses a
+fixed DOS timestamp, ``create_system=3``, regular-file 0644 attributes and UTF-8
+name flags.  Both formats carry exactly the same file set and bytes (tar.gz is
+the Linux/POSIX convention, zip the Windows one; the content is platform
+independent).  Packaging twice must produce identical bytes in the same
+Python/zlib environment; that property is checked per format on every run.  The
+archive member set and bytes are compared back to the exact commit blobs before
+anything is uploaded.
 
 Evidence
 --------
@@ -75,6 +79,7 @@ import sys
 import tarfile
 import tempfile
 import unicodedata
+import zipfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -97,7 +102,9 @@ MAX_ASSET_BYTES = 1024 * 1024 * 1024
 MAX_TREE_BYTES = 256 * 1024 * 1024
 MAX_DEPENDENCIES = 256
 ALLOWED_EVENTS = {"push", "pull_request", "manual"}
-KIND_SUFFIX = {"stdlib": "-source.tar.gz", "extension": "-package.tar.gz"}
+KIND_SUFFIX = {"stdlib": "-source", "extension": "-package"}
+ARCHIVE_FORMATS = ("tar.gz", "zip")
+ZIP_MIN_TIME = (1980, 1, 1, 0, 0, 0)
 FIXED_MTIME = 0
 FIXED_MODE = 0o644
 PATHSPEC_MAGIC = set("*?[")
@@ -165,7 +172,7 @@ def validate_version(tag: str) -> str:
     return version
 
 
-def artifact_name(repository: str, version: str, kind: str) -> str:
+def artifact_stem(repository: str, version: str, kind: str) -> str:
     name = repository.split("/", 1)[-1]
     require(BASENAME_RE.fullmatch(name) is not None, "repository name is not a safe basename")
     return f"{name}-{version}{KIND_SUFFIX[kind]}"
@@ -265,6 +272,51 @@ def check_archive(payload: bytes, prefix: str, files: list[tuple[str, bytes]]) -
         require(seen[name] == data, f"archive bytes differ from the commit blob: {name}")
 
 
+def build_zip(prefix: str, files: list[tuple[str, bytes]]) -> bytes:
+    """Build the reproducible Windows-friendly zip of the same released tree."""
+    require(files, "zip would be empty")
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED,
+                         compresslevel=9) as archive:
+        for relative, data in files:
+            info = zipfile.ZipInfo(f"{prefix}/{relative}", date_time=ZIP_MIN_TIME)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.create_system = 3  # Unix, fixed for cross-host reproducibility
+            info.external_attr = 0o100644 << 16  # regular file, 0644, no exec bit
+            info.flag_bits |= 0x800  # UTF-8 names
+            archive.writestr(info, data)
+    return buffer.getvalue()
+
+
+def check_zip(payload: bytes, prefix: str, files: list[tuple[str, bytes]]) -> None:
+    """Verify the zip is exactly the released commit tree, byte for byte."""
+    expected = {f"{prefix}/{relative}": data for relative, data in files}
+    seen: dict[str, bytes] = {}
+    with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+        infos = archive.infolist()
+        require(infos, "zip is empty")
+        for info in infos:
+            name = info.filename
+            require(not name.startswith(("/", "\\")), f"absolute zip path: {name}")
+            require("\\" not in name, f"backslash in zip path: {name}")
+            require(all(ord(character) >= 32 for character in name),
+                    f"control character in zip path: {name!r}")
+            parts = name.split("/")
+            require(all(part not in ("", ".", "..") for part in parts),
+                    f"traversal zip path: {name}")
+            require(not info.is_dir(), f"unexpected zip directory entry: {name}")
+            require(name in expected, f"zip member outside the released tree: {name}")
+            require(name not in seen, f"duplicate zip member: {name}")
+            require(info.create_system == 3, f"zip member {name} has an unstable creator system")
+            mode = (info.external_attr >> 16) & 0o170000
+            require(mode in (0, 0o100000), f"zip member {name} is not a regular file")
+            seen[name] = archive.read(info)
+        require(set(seen) == set(expected),
+                "zip does not contain exactly the released commit files")
+        for name, data in expected.items():
+            require(seen[name] == data, f"zip bytes differ from the commit blob: {name}")
+
+
 def package_assets(
     root: Path, source_sha: str, repository: str, component_id: str, version: str,
     kind: str, allow: list[str], out_dir: Path,
@@ -272,28 +324,39 @@ def package_assets(
     require(SHA_RE.fullmatch(source_sha) is not None, "source SHA must be 40 lowercase hex")
     require(commit_exists(root, source_sha), "source SHA is not a commit in this repository")
     require(component_id != "" and "/" not in component_id, "invalid component id")
-    name = artifact_name(repository, version, kind)
-    archive = out_dir / name
-    checksum = out_dir / f"{name}.sha256"
+    stem = artifact_stem(repository, version, kind)
     prefix = f"{repository.split('/', 1)[-1]}-{version}"
     files = released_files(root, source_sha, allow)
-    first = build_archive(prefix, files)
-    second = build_archive(prefix, files)
-    require(first == second, "packaging the same commit twice produced different bytes")
-    check_archive(first, prefix, files)
-    require(len(first) > 0, "archive is empty")
-    archive.write_bytes(first)
-    digest = sha256_bytes(first)
-    checksum.write_text(f"{digest}  {name}\n", encoding="utf-8")
+    tar_payload = build_archive(prefix, files)
+    require(tar_payload == build_archive(prefix, files),
+            "packaging the same commit twice produced different tar.gz bytes")
+    check_archive(tar_payload, prefix, files)
+    zip_payload = build_zip(prefix, files)
+    require(zip_payload == build_zip(prefix, files),
+            "packaging the same commit twice produced different zip bytes")
+    check_zip(zip_payload, prefix, files)
+    artifacts = []
+    for extension, payload in (("tar.gz", tar_payload), ("zip", zip_payload)):
+        name = f"{stem}.{extension}"
+        path = out_dir / name
+        checksum = out_dir / f"{name}.sha256"
+        path.write_bytes(payload)
+        digest = sha256_bytes(payload)
+        checksum.write_text(f"{digest}  {name}\n", encoding="utf-8")
+        artifacts.append({
+            "format": extension,
+            "path": path,
+            "checksum": checksum,
+            "name": name,
+            "size": len(payload),
+            "sha256": digest,
+        })
     return {
-        "archive": archive,
-        "checksum": checksum,
-        "name": name,
-        "size": len(first),
-        "sha256": digest,
+        "stem": stem,
         "prefix": prefix,
         "source_sha": source_sha,
         "files": len(files),
+        "artifacts": artifacts,
     }
 
 
@@ -755,7 +818,8 @@ def command_check(args) -> int:
             "repository": args.repository,
             "kind": args.kind,
             "source_sha": source_sha,
-            "artifact": {key: result[key] for key in ("name", "size", "sha256")},
+            "artifacts": [{key: artifact[key] for key in ("format", "name", "size", "sha256")}
+                          for artifact in result["artifacts"]],
             "files": result["files"],
             "released_paths": sorted(args.allow),
         }
@@ -800,14 +864,18 @@ def _publish(args, root, source_sha, version, prerelease, dependencies, out_dir,
     payload = package_assets(root, source_sha, args.repository, args.component_id,
                              version, args.kind, list(args.allow), out_dir)
     ci = discover_ci(args.repository, source_sha, WORKFLOW, token)
+    asset_records = []
+    publish_paths = []
+    for artifact in payload["artifacts"]:
+        asset_records.append({"name": artifact["name"], "size": artifact["size"],
+                              "sha256": artifact["sha256"]})
+        asset_records.append({"name": artifact["checksum"].name,
+                              "size": artifact["checksum"].stat().st_size,
+                              "sha256": sha256_file(artifact["checksum"])})
+        publish_paths.extend([artifact["path"], artifact["checksum"]])
     evidence = build_evidence(
         repository=args.repository, component_id=args.component_id, tag=args.tag,
-        source_sha=source_sha, ci=ci,
-        assets=[{"name": payload["name"], "size": payload["size"],
-                 "sha256": payload["sha256"]},
-                {"name": f"{payload['name']}.sha256",
-                 "size": payload["checksum"].stat().st_size,
-                 "sha256": sha256_file(payload["checksum"])}],
+        source_sha=source_sha, ci=ci, assets=asset_records,
         dependencies=dependencies)
     evidence_path = write_evidence(evidence, out_dir / INDEX)
     body = args.body or default_body(
@@ -819,7 +887,7 @@ def _publish(args, root, source_sha, version, prerelease, dependencies, out_dir,
     result = publish_release(
         repository=args.repository, tag=args.tag, source_sha=source_sha, body=body,
         prerelease=prerelease,
-        assets=[payload["archive"], payload["checksum"], evidence_path], token=token,
+        assets=[*publish_paths, evidence_path], token=token,
         reset_draft=args.reset_draft)
     print(json.dumps({
         "status": result["status"],
