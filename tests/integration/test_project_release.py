@@ -425,7 +425,9 @@ class ProjectReleaseTests(unittest.TestCase):
             ci={"pipeline_number": 27, "url": "https://ci.cflmy.cn/repos/10/pipeline/27",
                 "source_sha": independent_sha},
             assets=[{"name": "marqdo-std-data-0.1.1-source.tar.gz", "size": 6763,
-                     "target": "source", "sha256": "9" * 64}],
+                     "target": "source", "sha256": "9" * 64},
+                    {"name": "marqdo-std-data-0.1.1-source.zip", "size": 7000,
+                     "target": "source", "sha256": "8" * 64}],
             dependencies=[],
             published_at="2026-12-03T00:20:00+00:00",
         )
@@ -444,6 +446,8 @@ class ProjectReleaseTests(unittest.TestCase):
         self.assertEqual(pending["integration_state"], "pending")
         self.assertEqual(pending["distribution_state"], "available")
         self.assertEqual(pending["channel"], "stable")
+        self.assertEqual([asset["kind"] for asset in pending["assets"]],
+                         ["archive", "archive"])
         self.assertEqual([offer["product"] for offer in snapshot["offers"]], ["marqdo"])
         self.assertEqual([item["offer_id"] for item in snapshot["recommendations"]],
                          [snapshot["offers"][0]["offer_id"]])
