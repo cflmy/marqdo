@@ -349,7 +349,7 @@ def main(argv: list[str]) -> int:
         return 1
     text = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
     if args.out:
-        Path(args.out).write_text(text)
+        Path(args.out).write_text(text, encoding="utf-8")
     if args.json:
         print(text, end="")
     else:

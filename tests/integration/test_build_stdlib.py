@@ -19,6 +19,11 @@ SPEC = importlib.util.spec_from_file_location("build_stdlib", SCRIPT)
 producer = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(producer)
 
+SUPPORT = Path(__file__).resolve().parent / "support.py"
+SUPPORT_SPEC = importlib.util.spec_from_file_location("integration_support", SUPPORT)
+support = importlib.util.module_from_spec(SUPPORT_SPEC)
+SUPPORT_SPEC.loader.exec_module(support)
+
 GIT_ENV = {
     "GIT_AUTHOR_NAME": "test",
     "GIT_AUTHOR_EMAIL": "test@example.invalid",
@@ -177,7 +182,7 @@ class ProducerTest(unittest.TestCase):
             "text/utf8.mq.md",
         ])
         self.assertNotIn("README.md", payload["files"])
-        manifest = json.loads((out_one / "stdlib.json").read_text())
+        manifest = json.loads((out_one / "stdlib.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["name"], "marqdo-stdlib")
         self.assertEqual(manifest["version"], "0.1.0")
         self.assertEqual(manifest["digest"], payload["tree_digest"])
@@ -258,7 +263,7 @@ class ProducerTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.build()
 
-    def test_non_nfc_and_symlink_entries_are_rejected(self):
+    def test_non_nfc_entry_is_rejected(self):
         import unicodedata
 
         decomposed = unicodedata.normalize("NFD", "text/café.mq.md")
@@ -273,6 +278,9 @@ class ProducerTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.build()
 
+    def test_symlink_entry_is_rejected(self):
+        if not support.symlinks_supported():
+            self.skipTest("creating symbolic links needs Windows Developer Mode")
         tmp = tempfile.TemporaryDirectory()
         try:
             root = Path(tmp.name) / "sr"
@@ -346,7 +354,7 @@ class ProducerTest(unittest.TestCase):
         }
         self.two_component_root(text_sha, io_sha, aliases=[alias])
         summary, out = self.build()
-        manifest = json.loads((out / "stdlib.json").read_text())
+        manifest = json.loads((out / "stdlib.json").read_text(encoding="utf-8"))
         self.assertEqual(
             manifest["aliases_digest"], json.loads(summary)["aliases_digest"]
         )

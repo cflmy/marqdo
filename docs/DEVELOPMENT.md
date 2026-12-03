@@ -117,6 +117,8 @@ bash scripts/integration.sh                # 生态候选：真实 CLI 制品 + 
 
 需要 Linux x86_64/glibc ≥ 2.39、Python 3.11+、Git、Rust、C 编译器和 curl；`integration.sh` 另需 jsonschema 与冻结 CLI 归档。详细命令与组件验收入口见各仓库 `README.md` 与 [各仓库任务](REPOSITORY-TASKS.md)。
 
+根治理检查（`check-layout.py`、`check-repo-conventions.py`、`check-dev-secrets.py` 与 `tests/integration`）须在 Windows x86_64 + Python 3.12 上同样通过：文本按 UTF-8 读写，Windows 只读 Git 对象用可重试删除，symlink 权限不足时相关负例显式 skip 并留日志；`integration.sh`、组件 `entry` 与目标平台运行验收仍以 Linux 为准。现状证据见 [2026-12-02 Windows 复核与 Beta 判定](evidence/2026-12-02-windows-governance-and-beta-readiness.md)。
+
 本地开发凭据（Git/CI/模型服务）只放在主仓库根目录的 git 忽略文件，子仓库不持有；加载方式、变量清单、真实模型 smoke 与防泄漏检查见 [本地开发凭据](DEVELOPMENT-CREDENTIALS.md)。提交或推送前运行 `python3 scripts/check-dev-secrets.py`。
 
 ## 迁移台账

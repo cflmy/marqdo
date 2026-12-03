@@ -52,7 +52,7 @@ def init(path: Path) -> Path:
 
 def write(path: Path, data: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(data)
+    path.write_text(data, encoding="utf-8")
 
 
 def commit(repo: Path, message: str = "fixture") -> str:
@@ -151,13 +151,13 @@ class NotifyTest(unittest.TestCase):
         }
         data.update(overrides)
         path = self.base / "notification.json"
-        path.write_text(json.dumps(data))
+        path.write_text(json.dumps(data), encoding="utf-8")
         return path
 
     def run_verify(self, path: Path, accepted: str | None = None, write_state: bool = True):
         try:
             return notify.verify(
-                json.loads(path.read_text()),
+                json.loads(path.read_text(encoding="utf-8")),
                 accepted or self.accepted,
                 self.state,
                 ["ci.cflmy.cn"],

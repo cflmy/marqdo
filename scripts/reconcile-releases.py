@@ -747,7 +747,7 @@ def reconcile(client, root=PROJECT_ROOT, apply=False, report_out=None, cutoff=No
         report["dispatch_error"] = dispatch_error
     if report_out:
         report_out.parent.mkdir(parents=True, exist_ok=True)
-        report_out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
+        report_out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return report
 
 

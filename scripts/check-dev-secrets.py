@@ -23,6 +23,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -68,6 +69,8 @@ def git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
         check=False,
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
     )
 
 
@@ -164,16 +167,22 @@ def scan_repo(repo: Path, values: list[str], generic: bool) -> tuple[list[str], 
     if not values:
         return leaks, warnings
 
-    with tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=True, prefix="mq-secret-") as handle:
-        handle.write("\n".join(values) + "\n")
-        handle.flush()
-        patterns = Path(handle.name)
+    # A delete-on-close temporary file stays locked against other processes on
+    # Windows, and ``git grep -f`` then fails with exit 128.  Materialize the
+    # pattern file, close the descriptor and remove it once the scan is done.
+    descriptor, name = tempfile.mkstemp(prefix="mq-secret-", text=True)
+    os.close(descriptor)
+    patterns = Path(name)
+    try:
+        patterns.write_text("\n".join(values) + "\n", encoding="utf-8")
         code, hits = grep_patterns(repo, patterns)
         if code != 0:
             warnings.append(f"{display(repo)}: git grep failed (exit {code}); result UNVERIFIED")
         else:
             for hit in sorted(hits):
                 leaks.append(f"{display(repo)}: credential value in {hit}")
+    finally:
+        patterns.unlink(missing_ok=True)
 
     if generic:
         for pattern in GENERIC_PATTERNS:
