@@ -7,6 +7,7 @@
 
 # Local build/cache/scratch (DSH workspace tooling)
 /.build/
+/.scratch/
 
 # Local audit/experiment scratch (issue #25)
 /.issue-work/

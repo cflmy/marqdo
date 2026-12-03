@@ -16,8 +16,9 @@
 - 组合：一份投影快照可以包含多个产品的接受记录；不同产品的版本序列互相
   独立（例如 `mqdh` beta 固定一个已接受的 `marqdo-cli` RC 运行时），同一
   发行事实在快照中只登记一次。
-- 平台：只承诺该次发行真实验收过的目标（当前为 `x86_64-unknown-linux-gnu`，
-  最低 glibc 2.39）。未纳入本次范围的其他平台保留真实状态，不得标为 supported。
+- 平台：只承诺该次发行真实验收过的目标（基础发行为 `x86_64-unknown-linux-gnu`，
+  最低 glibc 2.39；MQDH 应用为安装器平台，见 §2.2）。未纳入本次范围的其他平台
+  保留真实状态，不得标为 supported。
 - 版本：各自仓库现行版本序列中的真实预发布版本；不得把 Beta/RC tag 标成 Stable，
   不得移动或重写已发布 tag，不得用同版本号发布不同字节。
 - 能力范围：该版本公开承诺的能力与明确关闭/未经验证的可选能力必须同时列出。
@@ -48,9 +49,36 @@
 | 2026-12-01 | 根 `v3.0.0-beta.1` 过渡公共 Beta 快照（CLI rc.6） | `superseded`，不再推荐 |
 | 2026-12-02 | CLI `v3.0.0-rc.7` 接受并发布（根 `7d29fa20…`） | `accepted`，RC 渠道 |
 | 2026-12-02 | MQDH `v0.1.0-beta.1` 发布并由根接受（根 `228ce405…`） | `accepted`，Beta 渠道 |
-| 2026-12-02 | 根投影 `v3.0.0-beta.2`（revision 1）与官网 `/data/` 生产接入 | 当前唯一公共投影 |
+| 2026-12-02 | 根投影 `v3.0.0-beta.2`（revision 1）与官网 `/data/` 生产接入 | `superseded`，官网已前进到后续 revision |
+| 2026-12-03 | 维护者批准 `marqdo-app-harness#31`：Tauri 2 为 MQDH 唯一桌面封装，三平台主产物 deb/NSIS/DMG | `accepted`（架构决定） |
+| 2026-12-03 | MQDH Tauri Linux `.deb` 候选（范围化 Beta） | 以组件 Release、根接受记录与投影 revision 为准 |
 
 历史状态只通过 Gitea Release/评论追溯；不得据此再维护第二份“当前版本表”。
+
+### 2.2 MQDH 应用安装器范围
+
+MQDH 是一个产品 × 平台 × 版本 × 能力范围的应用发行，桌面封装以 `marqdo-app-harness#31`
+为唯一标准：
+
+| 平台 | 主产物 | 最低范围 | 当前状态 |
+| --- | --- | --- | --- |
+| Linux x86_64 | `.deb`（Tauri，内置 Node） | glibc ≥ 2.39 / Ubuntu 24.04、Debian 12 | 可构建；接受取决于同 SHA 证据与真实安装记录 |
+| Windows x86_64 | NSIS `.exe` | Windows 10 22H2 / 11 x64 | GitHub Actions `windows-2022` 原生构建；接受取决于同 SHA 证据与真实安装记录 |
+| macOS Apple Silicon | `.dmg` | macOS 11+ | GitHub Actions Apple Silicon 原生构建；无 Developer ID 时如实 unsigned，接受取决于同 SHA 证据与真实安装记录 |
+
+- 一次完整三平台发行要求三个平台的真实原生构建与安装证据；缺少 agent 时只允许
+  维护者明确批准的范围化发行，必须在 Release body、接受记录与投影中标注缺失平台。
+- 不接受 Wine、交叉编译或模拟窗口作为 Windows/macOS 的 `supported` 证据；只可记为
+  `build-verified` 或 `UNVERIFIED`。
+- 安装器与 portable 归档共用同一 `mqdh-release.json` / `release-evidence.json`
+  合同；安装器以追加 `installers` 字段登记，不建立第二套版本表。
+- MQDH 应用的 CI/CD 由 GitHub Actions 第二远程执行（`marqdo-app-harness#33`）：
+  源码/工单/tag/Release/接受仍以 Gitea 为唯一权威；GitHub 只构建同一 Gitea
+  源 SHA 并回传最终字节。证据必须包含 `ci.provider=github-actions`、workflow、
+  run_id/run_url 与 `head_sha`；`reconcile-releases.py` 校验 run success、
+  `head_sha` 等于权威源 SHA 与 run-name 中的源 SHA，无 success 时保持 blocked。
+- Windows 安装器签名、SmartScreen 状态与 macOS 公证状态必须真实记录；无凭据时如实
+  `unsigned`，不得伪造可信标识。
 
 ## 3. 平台支持状态
 
@@ -72,7 +100,7 @@
 
 | 编号 | 要求 | 最低证据 |
 | --- | --- | --- |
-| B0-01 | 发布来源可信，tag 与实际源提交一致 | Gitea tag→SHA、同 SHA Woodpecker 流水线 |
+| B0-01 | 发布来源可信，tag 与实际源提交一致 | Gitea tag→SHA、同 SHA CI（组件用 Woodpecker，MQDH 应用用 GitHub Actions 且 `head_sha`=源 SHA） |
 | B0-02 | 资产完整，发布字节与验收字节一致 | 资产名/大小/SHA256，下载回读 |
 | B0-03 | 无已知未控制的严重安全风险 | 安全相关检查与已知问题审查 |
 | B0-04 | 无已知严重数据损坏/不可恢复升级风险 | 真实使用路径测试；升级时给出恢复方案 |
@@ -171,8 +199,7 @@ Bundle 记录的每个组件源 SHA = 根 gitlink；资产与 `release-evidence.
 
 ## 8. CI 与权限边界
 
-- 源码、Issue、Release 与真实资产由 Gitea 托管；**CI/CD 只使用 Woodpecker**，
-  不新增 Gitea Actions 或第二套构建实现。
+- 源码、Issue、Release 与真实资产由 Gitea 托管；**CI/CD 只有一套实现**：生态/组件与根对账使用 Woodpecker，MQDH 应用使用 GitHub Actions 第二远程（`marqdo-app-harness#33`，逐字节镜像同一 Gitea 提交、`head_sha`=源 SHA）。不新增 Gitea Actions 或第二套产品构建实现。
 - Reconcile 只读核验并协调追踪 Issue，不合并、不推送、不扩大权限。
 - 发布权限、签名密钥与真实模型 Secret 只在受保护流水线/维护者处；本政策不授予
   任何自动化发版权限。tag/Release 需要维护者在冻结 SHA 上明确批准。

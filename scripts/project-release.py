@@ -255,14 +255,27 @@ def validate(acceptance: dict, report: dict, graph: dict[str, dict], pins: dict[
         require(entry["index_sha256"] == release["index_sha256"],
                 f"{component_id}: release evidence digest mismatch")
         accepted_assets = component.get("assets")
+        published = {(item["name"], item["size"], item["sha256"], item["target"]) for item in entry["assets"]}
         if accepted_assets is not None:
             require(isinstance(accepted_assets, list) and accepted_assets,
                     f"{component_id}: assets must be a non-empty list")
-            published = {(item["name"], item["size"], item["sha256"], item["target"]) for item in entry["assets"]}
             accepted = {(item.get("name"), item.get("size"), item.get("sha256"), item.get("target"))
                         for item in accepted_assets}
-            require(accepted == published, f"{component_id}: accepted assets do not match the published release")
-        for asset in entry["assets"]:
+            require(accepted <= published,
+                    f"{component_id}: accepted assets do not match the published release")
+            scope = [item for item in entry["assets"]
+                     if (item["name"], item["size"], item["sha256"], item["target"]) in accepted]
+        else:
+            scope = list(entry["assets"])
+        # A release can ship installers for several platforms. One acceptance
+        # record covers exactly one product x platform x version scope, so the
+        # archive/installer assets it selects must belong to its own platform;
+        # manifests, checksums and evidence stay platform-agnostic.
+        platform_assets = [item for item in scope
+                           if asset_kind(item["name"]) in ("archive", "installer")]
+        require(platform_assets,
+                f"{component_id}: accepted scope has no archive or installer for {target}")
+        for asset in platform_assets:
             require(asset["target"] == target,
                     f"{component_id}: asset {asset['name']} target {asset['target']} != {target}")
         for dependency in entry["dependencies"]:
@@ -271,7 +284,8 @@ def validate(acceptance: dict, report: dict, graph: dict[str, dict], pins: dict[
                     f"{component_id}: Bundle dependency {dependency['id']} {dependency['source_sha']} "
                     f"!= root gitlink {pins.get(dependency['id'])}")
         covered.add(component_id)
-        releases.append({**entry, "component": component_id, "kind": kind, "version": version})
+        releases.append({**entry, "accepted_assets": scope, "component": component_id,
+                         "kind": kind, "version": version})
 
     # Every declared requirement of an accepted component must be covered by
     # another accepted release or by a verified Bundle dependency.
@@ -355,9 +369,37 @@ def release_id(component_id: str, version: str) -> str:
     return f"{component_id}-{version}"
 
 
+INSTALLER_SUFFIXES = (".deb", ".rpm", ".exe", ".msi", ".dmg", ".pkg", ".appimage")
+RUNTIME_LABELS = {
+    "x86_64-unknown-linux-gnu": "Linux x86_64",
+    "x86_64-pc-windows-msvc": "Windows x64",
+    "aarch64-apple-darwin": "macOS Apple Silicon",
+}
+
+
+RUNTIME_MINIMUMS = {
+    "x86_64-unknown-linux-gnu": "glibc 2.39 (Ubuntu 24.04 / Debian 12)",
+    "x86_64-pc-windows-msvc": "Windows 10 22H2 / Windows 11 x64",
+    "aarch64-apple-darwin": "macOS 11+",
+}
+
+
+def runtime_label(target: str) -> str:
+    return RUNTIME_LABELS.get(target, target)
+
+
+def runtime_requirements(target: str) -> list[str]:
+    """Platform runtime facts for one archive target, independent of any record."""
+    label = f"{runtime_label(target)} ({target})"
+    minimum = RUNTIME_MINIMUMS.get(target)
+    return [label] if minimum is None else [label, minimum]
+
+
 def asset_kind(name: str) -> str:
     if name.endswith(".tar.gz") or name.endswith(".zip"):
         return "archive"
+    if name.lower().endswith(INSTALLER_SUFFIXES):
+        return "installer"
     if name.endswith(".sha256"):
         return "checksum"
     if name.endswith(".json"):
@@ -366,7 +408,7 @@ def asset_kind(name: str) -> str:
 
 
 def asset_platform(kind: str, target: str) -> str:
-    return "supported" if kind == "archive" else "not-applicable"
+    return "supported" if kind in ("archive", "installer") else "not-applicable"
 
 
 def independent_rows(report: dict, components: list[dict], existing: dict[str, dict],
@@ -475,7 +517,6 @@ def build_snapshot(acceptances: list[dict], report: dict, components: list[dict]
         version = acceptance["version"]
         channel = acceptance["channel"]
         target = acceptance["platform"]["target"]
-        runtime = [f"Linux x86_64 ({target})", acceptance["platform"]["minimum_runtime"]]
         accepted_rows: dict[str, list[str]] = {}
         for release in releases:
             component_id = release["component"]
@@ -483,6 +524,8 @@ def build_snapshot(acceptances: list[dict], report: dict, components: list[dict]
             rid = release_id(component_id, release_version)
             asset_rows = []
             archive_ids = []
+            installer_ids = []
+            accepted_names = {asset["name"] for asset in release["accepted_assets"]}
             for asset in release["assets"]:
                 kind = asset_kind(asset["name"])
                 aid = f"{rid}-{asset['name']}"
@@ -496,13 +539,19 @@ def build_snapshot(acceptances: list[dict], report: dict, components: list[dict]
                     "kind": kind,
                     "download_url": f"{FORGE}/{release['repository']}/releases/download/{release['tag']}/{asset['name']}",
                     "platform_status": asset_platform(kind, asset["target"]),
-                    "runtime_requirements": runtime if kind == "archive" else [],
+                    "runtime_requirements": (runtime_requirements(asset["target"])
+                                             if kind == "archive" else []),
                     "signature_state": "unsigned",
                 }
                 asset_rows.append(row)
+                if asset["name"] not in accepted_names:
+                    continue
                 if kind == "archive":
                     archive_ids.append(aid)
-            require(archive_ids, f"{component_id}: accepted release has no archive asset")
+                elif kind == "installer":
+                    installer_ids.append(aid)
+            require(archive_ids or installer_ids,
+                    f"{component_id}: accepted release has no archive or installer asset")
             row = {
                 "release_id": rid,
                 "component_id": component_id,
@@ -519,11 +568,21 @@ def build_snapshot(acceptances: list[dict], report: dict, components: list[dict]
                 "assets": asset_rows,
             }
             existing = rows.get(rid)
-            require(existing is None or existing == row,
-                    f"release {rid} has inconsistent facts across acceptance records")
-            rows[rid] = row
+            if existing is None:
+                rows[rid] = row
+            else:
+                require({key: value for key, value in existing.items() if key != "assets"}
+                        == {key: value for key, value in row.items() if key != "assets"},
+                        f"release {rid} has inconsistent facts across acceptance records")
+                union = {asset["asset_id"]: asset for asset in existing["assets"]}
+                for asset in asset_rows:
+                    merged = union.setdefault(asset["asset_id"], asset)
+                    require(merged == asset,
+                            f"release {rid} has inconsistent asset {asset['name']} across acceptance records")
+                rows[rid] = {**existing, "assets": sorted(union.values(),
+                                                          key=lambda asset: asset["asset_id"])}
             block_assets[rid] = [asset["asset_id"] for asset in asset_rows]
-            accepted_rows[rid] = archive_ids
+            accepted_rows[rid] = installer_ids or archive_ids
             refs.update({row["release_url"], row["evidence_url"], release["ci"]["url"],
                          acceptance["acceptance_url"], acceptance["root_release_url"]})
 
