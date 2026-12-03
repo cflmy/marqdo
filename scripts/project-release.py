@@ -356,7 +356,7 @@ def release_id(component_id: str, version: str) -> str:
 
 
 def asset_kind(name: str) -> str:
-    if name.endswith(".tar.gz"):
+    if name.endswith(".tar.gz") or name.endswith(".zip"):
         return "archive"
     if name.endswith(".sha256"):
         return "checksum"
