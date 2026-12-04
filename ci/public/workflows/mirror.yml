@@ -51,6 +51,9 @@ jobs:
         env:
           MARQDO_GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
           MARQDO_GITEE_USERNAME: ${{ secrets.GITEE_USERNAME || 'cflmy' }}
+          # Authenticated GitHub reads avoid anonymous API rate limits while
+          # downloading the original release bytes (marqdo#126 M5).
+          MARQDO_GITHUB_TOKEN: ${{ github.token }}
           REPO: ${{ inputs.repo || github.event.client_payload.repo }}
           TAG: ${{ inputs.tag || github.event.client_payload.tag }}
         run: |
