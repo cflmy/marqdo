@@ -107,8 +107,7 @@ def verify(repo_dir: Path, source_map_path: Path) -> dict:
         # PUBLIC_SOURCE_MAP.json instead of expanded component directories.
         if source_map.get("public_repository") != "marqdo":
             raise Failure("SOURCE_MAP has no components")
-        index = repo_dir / "PUBLIC_SOURCE_MAP.json"
-        if not index.is_file():
+        if "PUBLIC_SOURCE_MAP.json" not in entries:
             raise Failure("root SOURCE_MAP has no components and no PUBLIC_SOURCE_MAP.json")
         return {
             "repository": "marqdo",

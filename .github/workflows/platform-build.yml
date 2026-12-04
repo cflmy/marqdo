@@ -152,13 +152,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          runtime="$RUNNER_TEMP/bundle-runtime"
           python3 .contract/scripts/public/fetch-runtime.py \
             --url "${{ inputs.bundle_url }}" \
             --sha256 "${{ inputs.bundle_sha256 }}" \
-            --out "$RUNNER_TEMP/bundle.zip"
+            --out "$runtime"
           mkdir -p "$RUNNER_TEMP/bundle"
-          unzip -q "$RUNNER_TEMP/bundle.zip" -d "$RUNNER_TEMP/bundle"
+          case "$(basename "${{ inputs.bundle_url }}")" in
+            *.tar.gz|*.tgz) tar -xzf "$runtime" -C "$RUNNER_TEMP/bundle" ;;
+            *.zip) unzip -q "$runtime" -d "$RUNNER_TEMP/bundle" ;;
+            *) echo "unsupported approved Bundle archive: ${{ inputs.bundle_url }}" >&2; exit 1 ;;
+          esac
+          test -f "$RUNNER_TEMP/bundle/stdlib.json"
           echo "MARQDO_STDLIB_DIR=$RUNNER_TEMP/bundle" >> "$GITHUB_ENV"
+          echo "MARQDO_TEST_STDLIB_BUNDLE=$RUNNER_TEMP/bundle" >> "$GITHUB_ENV"
       - name: Set up Rust toolchain
         if: inputs.component_id == 'cli' || inputs.component_id == 'app-harness' || inputs.component_id == 'view' || inputs.component_id == 'lint' || inputs.component_id == 'prove' || inputs.component_id == 'knowledge'
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca

@@ -4,6 +4,12 @@
 The plan itself (`scripts/public/plan.json`) is owned by the root repository and
 is the only approved source of build/test commands.  This script never invents
 commands and rejects unknown components or repositories.
+
+It also resolves the approved public runtime (CLI binary + stdlib Bundle).  The
+approved runtime registry (`scripts/public/approved-runtimes.json`) is written
+only after a Bootstrap pair or a published Release has been accepted; when it
+has no accepted record the runtime fields stay empty and the component job
+fails closed with ``UNVERIFIED`` instead of pretending to pass.
 """
 from __future__ import annotations
 
@@ -13,6 +19,9 @@ import sys
 from pathlib import Path
 
 PLAN = Path(__file__).resolve().parent / "plan.json"
+RUNTIMES = Path(__file__).resolve().parent / "approved-runtimes.json"
+RUNTIMES_SCHEMA = "marqdo.approved-runtimes"
+RUNTIMES_SCHEMA_VERSION = 1
 
 
 class PlanError(Exception):
@@ -34,14 +43,116 @@ def load_plan(path: Path) -> dict:
     return data
 
 
+def load_runtimes(path: Path) -> dict:
+    if not path.exists():
+        return {"schema": RUNTIMES_SCHEMA, "schema_version": RUNTIMES_SCHEMA_VERSION,
+                "state": "blocked", "records": []}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise PlanError(f"cannot read approved runtimes {path}: {error}") from None
+    if data.get("schema") != RUNTIMES_SCHEMA:
+        raise PlanError(f"unexpected runtime registry schema: {data.get('schema')!r}")
+    if data.get("schema_version") != RUNTIMES_SCHEMA_VERSION:
+        raise PlanError(
+            f"unexpected runtime registry schema version: {data.get('schema_version')!r}")
+    records = data.get("records")
+    if records is None:
+        records = []
+    if not isinstance(records, list):
+        raise PlanError("approved-runtimes records must be a list")
+    for record in records:
+        if not isinstance(record, dict):
+            raise PlanError("approved-runtimes record must be an object")
+        if record.get("state") not in ("accepted", "withdrawn"):
+            raise PlanError(f"invalid runtime record state: {record.get('state')!r}")
+    data["records"] = records
+    return data
+
+
+def accepted_runtime(runtimes: dict) -> dict | None:
+    """Return the single approved runtime pair, or None when none is accepted."""
+    accepted = [record for record in runtimes.get("records", [])
+                if record.get("state") == "accepted"]
+    if not accepted:
+        return None
+    current = runtimes.get("current")
+    if current:
+        for record in accepted:
+            if record.get("pair_id") == current:
+                return record
+    return accepted[-1]
+
+
+def validate_sha256(value: str, label: str) -> None:
+    if not isinstance(value, str) or not value.startswith("sha256:"):
+        raise PlanError(f"{label} must be a sha256:<hex> digest")
+    digest = value.removeprefix("sha256:")
+    if len(digest) != 64 or any(character not in "0123456789abcdef" for character in digest):
+        raise PlanError(f"{label} is not a valid sha256 digest")
+
+
+def runtime_fields(record: dict | None, platform: str, requires: dict) -> dict:
+    fields = {
+        "cli_url": "", "cli_sha256": "",
+        "bundle_url": "", "bundle_sha256": "",
+        "runtime_pair_id": "",
+    }
+    if record is None:
+        return fields
+    if not requires.get("bundle") and not requires.get("cli"):
+        # A self-contained lane consumes no runtime; the registry is irrelevant.
+        return fields
+    pair_id = record.get("pair_id")
+    if not isinstance(pair_id, str) or not pair_id:
+        raise PlanError("approved runtime record has no pair_id")
+    fields["runtime_pair_id"] = pair_id
+    if requires.get("bundle"):
+        bundle = record.get("bundle")
+        if not isinstance(bundle, dict):
+            raise PlanError(f"runtime {pair_id} has requires=bundle but no bundle object")
+        url = bundle.get("url")
+        digest = bundle.get("sha256")
+        if not isinstance(url, str) or not url.startswith("https://"):
+            raise PlanError(f"runtime {pair_id} bundle url is not https: {url!r}")
+        validate_sha256(digest, f"{pair_id} bundle sha256")
+        fields["bundle_url"] = url
+        fields["bundle_sha256"] = digest
+    if requires.get("cli"):
+        cli = record.get("cli")
+        assets = cli.get("assets") if isinstance(cli, dict) else None
+        if not isinstance(assets, list) or not assets:
+            raise PlanError(f"runtime {pair_id} has requires=cli but no CLI assets")
+        for asset in assets:
+            if not isinstance(asset, dict):
+                raise PlanError(f"runtime {pair_id} CLI asset must be an object")
+            if asset.get("platform") != platform:
+                continue
+            url = asset.get("url")
+            digest = asset.get("sha256")
+            if not isinstance(url, str) or not url.startswith("https://"):
+                raise PlanError(f"runtime {pair_id} cli url is not https: {url!r}")
+            validate_sha256(digest, f"{pair_id} cli {platform} sha256")
+            fields["cli_url"] = url
+            fields["cli_sha256"] = digest
+            return fields
+        # No approved asset for this platform: the component job must fail
+        # closed (UNVERIFIED) rather than borrow another platform's binary.
+        fields["runtime_pair_id"] = pair_id
+        return fields
+    return fields
+
+
 def safe_relative(path: str) -> str:
     if path.startswith("/") or "\\" in path or ".." in path.split("/"):
         raise PlanError(f"unsafe plan path: {path!r}")
     return path
 
 
-def resolve(plan: dict, repository: str, component: str, platform: str | None) -> dict:
+def resolve(plan: dict, repository: str, component: str, platform: str | None,
+            runtimes: dict | None = None) -> dict:
     jobs = []
+    approved = accepted_runtime(runtimes) if runtimes is not None else None
     selected = [
         (identifier, spec)
         for identifier, spec in sorted(plan["components"].items())
@@ -65,16 +176,21 @@ def resolve(plan: dict, repository: str, component: str, platform: str | None) -
         for command in commands:
             if not isinstance(command, dict) or not command.get("run"):
                 raise PlanError(f"{identifier}: invalid command entry {command!r}")
+        requires = spec.get("requires", {})
+        if not isinstance(requires, dict):
+            raise PlanError(f"{identifier}: requires must be an object")
         for label in (platform or platforms[0],):
-            jobs.append({
+            job = {
                 "component": identifier,
                 "repository": repository,
                 "path": path,
                 "entry": entry,
                 "platform": label,
                 "commands": commands,
-                "requires": spec.get("requires", {}),
-            })
+                "requires": requires,
+            }
+            job.update(runtime_fields(approved, label, requires))
+            jobs.append(job)
     return {"schema": "marqdo.ci-plan", "schema_version": 1,
             "repository": repository, "jobs": jobs}
 
@@ -85,10 +201,14 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--component", default="all")
     parser.add_argument("--platform", default=None)
     parser.add_argument("--plan", default=str(PLAN))
+    parser.add_argument("--runtimes", default=str(RUNTIMES),
+                        help="approved public runtime registry")
     parser.add_argument("--out", default=None)
     args = parser.parse_args(argv)
     try:
-        result = resolve(load_plan(Path(args.plan)), args.repo, args.component, args.platform)
+        plan = load_plan(Path(args.plan))
+        runtimes = load_runtimes(Path(args.runtimes))
+        result = resolve(plan, args.repo, args.component, args.platform, runtimes)
     except PlanError as error:
         print(f"plan: FAIL: {error}", file=sys.stderr)
         return 1

@@ -1,0 +1,8 @@
+{
+  "schema": "marqdo.approved-runtimes",
+  "schema_version": 1,
+  "state": "blocked",
+  "reason": "No public CLI/Bundle runtime has been accepted yet. marqdo#119 section 4 / marqdo#120 Phase 3 requires the protected Bootstrap workflow to build and accept the first pair. Until then every component job that declares requires.cli/requires.bundle must fail closed with UNVERIFIED instead of borrowing an unapproved binary.",
+  "current": "",
+  "records": []
+}

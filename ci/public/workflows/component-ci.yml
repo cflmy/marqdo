@@ -55,6 +55,10 @@ on:
         required: false
         default: ""
         type: string
+      runtime_pair_id:
+        required: false
+        default: ""
+        type: string
       run_plan_artifact:
         required: false
         default: ""
@@ -149,20 +153,37 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          runtime="$RUNNER_TEMP/bundle-runtime"
           python3 .contract/scripts/public/fetch-runtime.py \
             --url "${{ inputs.bundle_url }}" \
             --sha256 "${{ inputs.bundle_sha256 }}" \
-            --out "$RUNNER_TEMP/bundle.zip"
+            --out "$runtime"
           mkdir -p "$RUNNER_TEMP/bundle"
-          unzip -q "$RUNNER_TEMP/bundle.zip" -d "$RUNNER_TEMP/bundle"
+          case "$(basename "${{ inputs.bundle_url }}")" in
+            *.tar.gz|*.tgz) tar -xzf "$runtime" -C "$RUNNER_TEMP/bundle" ;;
+            *.zip) unzip -q "$runtime" -d "$RUNNER_TEMP/bundle" ;;
+            *) echo "unsupported approved Bundle archive: ${{ inputs.bundle_url }}" >&2; exit 1 ;;
+          esac
+          python3 - "$RUNNER_TEMP/bundle" <<'PYVERIFY'
+          import json, pathlib, sys
+          root = pathlib.Path(sys.argv[1])
+          manifest = root / "stdlib.json"
+          if not manifest.is_file():
+              raise SystemExit(f"approved Bundle has no stdlib.json: {root}")
+          data = json.loads(manifest.read_text(encoding="utf-8"))
+          if data.get("schema") not in (None, "marqdo.stdlib-bundle"):
+              raise SystemExit(f"unexpected Bundle manifest schema: {data.get('schema')!r}")
+          print(f"approved Bundle {data.get('name')} {data.get('version')} {data.get('digest')}")
+          PYVERIFY
           echo "MARQDO_STDLIB_DIR=$RUNNER_TEMP/bundle" >> "$GITHUB_ENV"
+          echo "MARQDO_TEST_STDLIB_BUNDLE=$RUNNER_TEMP/bundle" >> "$GITHUB_ENV"
       - name: Set up Rust toolchain
-        if: inputs.component_id == 'cli'
+        if: contains(fromJSON('["cli","web-design","web-preview","view","knowledge","lint","prove"]'), inputs.component_id)
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
         with:
           components: rustfmt, clippy
       - name: Rust cache
-        if: inputs.component_id == 'cli'
+        if: contains(fromJSON('["cli","web-design","web-preview","view","knowledge","lint","prove"]'), inputs.component_id)
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
       - name: Set up Node.js
         if: inputs.component_id == 'app-harness' || inputs.component_id == 'web-design' || inputs.component_id == 'web-preview' || inputs.component_id == 'view' || inputs.component_id == 'lint' || inputs.component_id == 'knowledge'
@@ -187,6 +208,11 @@ jobs:
             echo "workflow=${GITHUB_WORKFLOW}"
             echo "run_id=${GITHUB_RUN_ID}"
             echo "run_attempt=${GITHUB_RUN_ATTEMPT}"
+            echo "runtime_pair_id=${{ inputs.runtime_pair_id }}"
+            echo "cli_url=${{ inputs.cli_url }}"
+            echo "cli_sha256=${{ inputs.cli_sha256 }}"
+            echo "bundle_url=${{ inputs.bundle_url }}"
+            echo "bundle_sha256=${{ inputs.bundle_sha256 }}"
             echo "result=see workflow conclusion"
           } > "$MARQDO_CI_OUT/evidence/ci-identity.txt"
       - name: Upload evidence

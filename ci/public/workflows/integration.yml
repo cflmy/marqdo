@@ -87,10 +87,16 @@ jobs:
           set -euo pipefail
           python3 .contract/scripts/public/fetch-runtime.py \
             --url "${{ inputs.bundle_url }}" --sha256 "${{ inputs.bundle_sha256 }}" \
-            --out "$RUNNER_TEMP/bundle.zip"
+            --out "$RUNNER_TEMP/bundle-runtime"
           mkdir -p "$RUNNER_TEMP/bundle"
-          unzip -q "$RUNNER_TEMP/bundle.zip" -d "$RUNNER_TEMP/bundle"
+          case "$(basename "${{ inputs.bundle_url }}")" in
+            *.tar.gz|*.tgz) tar -xzf "$RUNNER_TEMP/bundle-runtime" -C "$RUNNER_TEMP/bundle" ;;
+            *.zip) unzip -q "$RUNNER_TEMP/bundle-runtime" -d "$RUNNER_TEMP/bundle" ;;
+            *) echo "unsupported approved Bundle archive: ${{ inputs.bundle_url }}" >&2; exit 1 ;;
+          esac
+          test -f "$RUNNER_TEMP/bundle/stdlib.json"
           echo "MARQDO_STDLIB_DIR=$RUNNER_TEMP/bundle" >> "$GITHUB_ENV"
+          echo "MARQDO_TEST_STDLIB_BUNDLE=$RUNNER_TEMP/bundle" >> "$GITHUB_ENV"
       - name: Resolve integration plan
         shell: bash
         run: |

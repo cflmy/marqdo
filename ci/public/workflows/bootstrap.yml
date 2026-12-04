@@ -1,0 +1,702 @@
+# Protected Bootstrap workflow (marqdo#119 section 4, marqdo#120 Phase 3).
+#
+# Breaks the CLI <-> Bundle ordering cycle without borrowing any unapproved
+# artifact: it builds the stdlib Bundle directly from an exact public
+# `marqdo-std` commit (no CLI involved), builds the CLI from an exact public
+# `marqdo-cli` commit with that Bundle, runs the Bundle runtime-compatibility
+# acceptance, then runs every component candidate against the same pair.
+#
+# This is not a release path: it creates no tag, no Release and no public
+# artifact. Only after the maintainer sets `approve_pair=true` does the final
+# job record the pair as `accepted`; a human then commits that record to
+# `scripts/public/approved-runtimes.json` (never automatic).
+name: bootstrap
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Frozen ecosystem version (must be 3.1.0-beta.1 for this cycle)
+        required: true
+        default: 3.1.0-beta.1
+        type: string
+      root_ref:
+        description: Exact public root commit that owns this contract (defaults to the dispatched commit)
+        required: false
+        default: ""
+        type: string
+      std_ref:
+        description: Exact public marqdo-std commit (Bundle input)
+        required: true
+        type: string
+      cli_ref:
+        description: Exact public marqdo-cli commit (CLI input)
+        required: true
+        type: string
+      ext_ref:
+        description: Exact public marqdo-ext commit
+        required: true
+        type: string
+      tool_ref:
+        description: Exact public marqdo-tool commit
+        required: true
+        type: string
+      app_ref:
+        description: Exact public marqdo-app commit
+        required: true
+        type: string
+      approve_pair:
+        description: Maintainer approval that this pair may be recorded as accepted
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+env:
+  VERSION: ${{ inputs.version }}
+  ROOT_REF: ${{ inputs.root_ref || github.sha }}
+  STD_REF: ${{ inputs.std_ref }}
+  CLI_REF: ${{ inputs.cli_ref }}
+  EXT_REF: ${{ inputs.ext_ref }}
+  TOOL_REF: ${{ inputs.tool_ref }}
+  APP_REF: ${{ inputs.app_ref }}
+
+jobs:
+  plan:
+    name: validate frozen inputs and resolve component matrix
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - name: Checkout the governed contract
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Validate frozen identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$ROOT_REF"
+          printf '%s' "$VERSION" | grep -Eq '^3\.1\.0-beta\.1$' || {
+            echo "bootstrap: only the frozen 3.1.0-beta.1 version is accepted" >&2; exit 1; }
+          for ref in "$STD_REF" "$CLI_REF" "$EXT_REF" "$TOOL_REF" "$APP_REF"; do
+            printf '%s' "$ref" | grep -Eq '^[0-9a-f]{40}$' || {
+              echo "bootstrap: input ref is not an exact 40-hex commit: $ref" >&2; exit 1; }
+          done
+      - name: Resolve the component matrix
+        id: matrix
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "$ROOT_REF" "$STD_REF" "$CLI_REF" "$EXT_REF" "$TOOL_REF" "$APP_REF" <<'PY' >> "$GITHUB_OUTPUT"
+          import json, sys
+          root_ref, std_ref, cli_ref, ext_ref, tool_ref, app_ref = sys.argv[1:]
+          plan = json.load(open("scripts/public/plan.json", encoding="utf-8"))
+          refs = {
+              "marqdo-std": std_ref,
+              "marqdo-cli": cli_ref,
+              "marqdo-ext": ext_ref,
+              "marqdo-tool": tool_ref,
+              "marqdo-app": app_ref,
+          }
+          include = []
+          for identifier, spec in sorted(plan["components"].items()):
+              if identifier == "cli":
+                  continue
+              if identifier == "app-harness":
+                  # MQDH Tauri/pnpm install acceptance belongs to the M5 App
+                  # lane; recorded as deferred, never claimed as PASS here.
+                  continue
+              include.append({
+                  "component": identifier,
+                  "repository": spec["repository"],
+                  "repo_ref": refs[spec["repository"]],
+                  "path": spec.get("path", ""),
+                  "entry": spec["entry"],
+                  "requires_cli": bool(spec.get("requires", {}).get("cli")),
+                  "requires_bundle": bool(spec.get("requires", {}).get("bundle")),
+              })
+          if not include:
+              raise SystemExit("bootstrap: empty component matrix")
+          print("matrix=" + json.dumps({"include": include}, separators=(",", ":")))
+          PY
+
+  bundle:
+    name: build Bundle from public marqdo-std (no CLI)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      archive: ${{ steps.build.outputs.archive }}
+      archive_sha256: ${{ steps.build.outputs.archive_sha256 }}
+      tree_digest: ${{ steps.build.outputs.tree_digest }}
+      std_ref: ${{ steps.build.outputs.std_ref }}
+    steps:
+      - name: Checkout the governed contract
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Checkout the frozen public stdlib source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: cflmy/marqdo-std
+          ref: ${{ inputs.std_ref }}
+          path: stdlib-source
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Verify frozen stdlib source identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C stdlib-source rev-parse HEAD)" = "$STD_REF"
+      - name: Build the Bundle twice and require identical bytes
+        id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/public/build-bootstrap-bundle.py \
+            --stdlib-repo stdlib-source \
+            --config scripts/stdlib-bundle.json \
+            --out dist/bundle \
+            --archive-dir dist \
+            --expected-commit "$STD_REF" \
+            --reproduce \
+            --evidence dist/bundle-evidence.json
+          python3 - <<'PY'
+          import json, os
+          evidence = json.load(open("dist/bundle-evidence.json", encoding="utf-8"))
+          assert evidence["depends_on_cli"] is False, evidence
+          assert evidence["deterministic"] is True, evidence
+          assert evidence["reproduced"] is True, evidence
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
+              handle.write("archive=" + evidence["archive"] + "\n")
+              handle.write("archive_sha256=" + evidence["archive_sha256"] + "\n")
+              handle.write("tree_digest=" + evidence["tree_digest"] + "\n")
+              handle.write("std_ref=" + evidence["std_repo_commit"] + "\n")
+          PY
+      - name: Independently verify the archive and the Bundle tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="dist/${{ steps.build.outputs.archive }}"
+          expected="${{ steps.build.outputs.archive_sha256 }}"
+          actual="sha256:$(sha256sum "$archive" | awk '{print $1}')"
+          test "$actual" = "$expected" || {
+            echo "archive digest mismatch: $actual != $expected" >&2; exit 1; }
+          rm -rf "$RUNNER_TEMP/recheck"
+          mkdir -p "$RUNNER_TEMP/recheck"
+          case "$archive" in
+            *.tar.gz|*.tgz) tar -xzf "$archive" -C "$RUNNER_TEMP/recheck" ;;
+            *) echo "unexpected archive format: $archive" >&2; exit 1 ;;
+          esac
+          python3 - "$RUNNER_TEMP/recheck" "${{ steps.build.outputs.tree_digest }}" <<'PY'
+          import hashlib, json, pathlib, sys
+          root = pathlib.Path(sys.argv[1])
+          expected = sys.argv[2]
+          manifest = json.loads((root / "stdlib.json").read_text(encoding="utf-8"))
+          digest = hashlib.sha256()
+          files = sorted(p for p in root.rglob("*.mq.md") if p.is_file())
+          for path in files:
+              relative = path.relative_to(root).as_posix()
+              digest.update(relative.encode()); digest.update(b"\0")
+              digest.update(path.read_bytes()); digest.update(b"\0")
+          actual = "sha256:" + digest.hexdigest()
+          if actual != manifest["digest"] or actual != expected:
+              raise SystemExit(
+                  f"independent tree digest mismatch: {actual} "
+                  f"manifest={manifest['digest']} expected={expected}")
+          if not files:
+              raise SystemExit("Bundle contains no modules")
+          print(f"independent Bundle verification PASS: {len(files)} modules {actual}")
+          PY
+      - name: Upload Bootstrap Bundle evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: bootstrap-bundle
+          path: dist
+          if-no-files-found: error
+          retention-days: 7
+
+  cli:
+    name: build CLI with the Bootstrap Bundle
+    needs: bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    outputs:
+      binary_sha256: ${{ steps.identity.outputs.binary_sha256 }}
+      worker_sha256: ${{ steps.identity.outputs.worker_sha256 }}
+    steps:
+      - name: Checkout the governed contract
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Checkout the frozen public CLI source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: cflmy/marqdo-cli
+          ref: ${{ inputs.cli_ref }}
+          path: cli-source
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Verify frozen CLI source identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C cli-source rev-parse HEAD)" = "$CLI_REF"
+      - name: Download the Bootstrap Bundle
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: bootstrap-bundle
+          path: bootstrap-bundle
+      - name: Materialize the Bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="bootstrap-bundle/${{ needs.bundle.outputs.archive }}"
+          test "$(sha256sum "$archive" | awk '{print "sha256:"$1}')" = "${{ needs.bundle.outputs.archive_sha256 }}"
+          mkdir -p "$RUNNER_TEMP/bundle"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/bundle"
+          test -f "$RUNNER_TEMP/bundle/stdlib.json"
+          echo "MARQDO_STDLIB_DIR=$RUNNER_TEMP/bundle" >> "$GITHUB_ENV"
+          echo "MARQDO_TEST_STDLIB_BUNDLE=$RUNNER_TEMP/bundle" >> "$GITHUB_ENV"
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        with:
+          components: rustfmt, clippy
+      - name: Rust cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          workspaces: cli-source
+      - name: Format, lint, build and test the CLI
+        shell: bash
+        working-directory: cli-source
+        run: |
+          set -euo pipefail
+          cargo fmt --all -- --check
+          cargo clippy --workspace --all-targets -- -D warnings
+          cargo build --locked --release -p marqdo-cli -p marqdo-provider-worker
+          cargo test --workspace --locked
+      - name: CLI runtime smoke against the Bootstrap Bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          cli="cli-source/target/release/marqdo"
+          test -x "$cli"
+          version="$("$cli" --version)"
+          echo "cli version: $version"
+          printf '%s' "$version" | grep -Fq "$VERSION" || {
+            echo "CLI version does not carry the frozen ecosystem version: $version" >&2; exit 1; }
+          mkdir -p "$RUNNER_TEMP/fixture"
+          cat > "$RUNNER_TEMP/fixture/print.mq.md" <<'MQ'
+          ## @exec main
+
+          > **打印("你好")**
+
+          > **打印(42)**
+
+          `return None`
+          MQ
+          cat > "$RUNNER_TEMP/fixture/cross.mq.md" <<'MQ'
+          ---
+          import:
+            json: "std:data/json"
+            table_lib: "std:collections/table"
+          ---
+
+          # @exec main
+
+          ## main
+
+          **数据 = 表(["名称", "分数"], [["甲", 87], ["乙", 92]])**
+
+          **筛选 = table_lib.过滤数值大于(数据, 1, 80)**
+
+          **`解析 = json.解析("[1, 2, 3]")`**
+
+          `return [筛选, 解析]`
+          MQ
+          "$cli" check "$RUNNER_TEMP/fixture/cross.mq.md"
+          output="$("$cli" run "$RUNNER_TEMP/fixture/print.mq.md")"
+          expected="$(printf '你好\n42')"
+          test "$output" = "$expected" || {
+            echo "print alias smoke mismatch: [$output] != [$expected]" >&2; exit 1; }
+          if MARQDO_STDLIB_DIR="$RUNNER_TEMP/absent-bundle" "$cli" check \
+              "$RUNNER_TEMP/fixture/cross.mq.md" >/dev/null 2>&1; then
+            echo "a missing explicit Bundle must fail closed" >&2; exit 1
+          fi
+          echo "CLI runtime smoke PASS"
+      - name: Record binary identity
+        id: identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/bin
+          cp cli-source/target/release/marqdo dist/bin/marqdo
+          cp cli-source/target/release/marqdo-provider-worker dist/bin/marqdo-provider-worker
+          chmod +x dist/bin/marqdo dist/bin/marqdo-provider-worker
+          binary="sha256:$(sha256sum dist/bin/marqdo | awk '{print $1}')"
+          worker="sha256:$(sha256sum dist/bin/marqdo-provider-worker | awk '{print $1}')"
+          python3 - "$binary" "$worker" <<'PY'
+          import json, os, sys
+          binary, worker = sys.argv[1:]
+          identity = {
+              "schema": "marqdo.bootstrap-cli-identity",
+              "schema_version": 1,
+              "version": os.environ["VERSION"],
+              "platform": "ubuntu-24.04",
+              "cli_source_commit": os.environ["CLI_REF"],
+              "binary": {"path": "bin/marqdo", "sha256": binary},
+              "provider_worker": {"path": "bin/marqdo-provider-worker", "sha256": worker},
+              "bundle_archive_sha256": os.environ["BUNDLE_ARCHIVE_SHA256"],
+              "workflow": os.environ["GITHUB_WORKFLOW"],
+              "run_id": os.environ["GITHUB_RUN_ID"],
+              "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+          }
+          open("dist/cli-identity.json", "w", encoding="utf-8").write(
+              json.dumps(identity, ensure_ascii=False, indent=2) + "\n")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
+              handle.write("binary_sha256=" + binary + "\n")
+              handle.write("worker_sha256=" + worker + "\n")
+          PY
+        env:
+          BUNDLE_ARCHIVE_SHA256: ${{ needs.bundle.outputs.archive_sha256 }}
+      - name: Upload Bootstrap CLI candidate
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: bootstrap-cli-linux
+          path: dist
+          if-no-files-found: error
+          retention-days: 7
+
+  runtime-acceptance:
+    name: Bundle runtime compatibility acceptance
+    needs: [bundle, cli]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      MARQDO_CI_OUT: ${{ github.workspace }}/ci-out
+    steps:
+      - name: Checkout the governed contract
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Checkout the frozen public stdlib source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: cflmy/marqdo-std
+          ref: ${{ inputs.std_ref }}
+          path: stdlib-source
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Download the accepted candidate pair
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: bootstrap-bundle
+          path: candidate
+          merge-multiple: true
+      - name: Download the Bootstrap CLI candidate
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: bootstrap-cli-linux
+          path: candidate
+          merge-multiple: true
+      - name: Materialize the runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundle_archive="$(find candidate -maxdepth 2 -name 'marqdo-stdlib-*.tar.gz' -print -quit)"
+          cli_binary="$(find candidate -maxdepth 3 -path '*/bin/marqdo' -print -quit)"
+          test -n "$bundle_archive"; test -n "$cli_binary"
+          chmod +x "$cli_binary"
+          mkdir -p "$RUNNER_TEMP/bundle"
+          tar -xzf "$bundle_archive" -C "$RUNNER_TEMP/bundle"
+          echo "MARQDO_BIN=$(realpath "$cli_binary")" >> "$GITHUB_ENV"
+          echo "MARQDO_STDLIB_DIR=$RUNNER_TEMP/bundle" >> "$GITHUB_ENV"
+      - name: Run every active stdlib component suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$MARQDO_CI_OUT/evidence"
+          ran=0
+          for component in stdlib-source/*/; do
+            name="$(basename "$component")"
+            [ -f "$component/scripts/test.sh" ] || continue
+            echo "::group::std component $name"
+            ( cd "$component" && bash scripts/test.sh ) | tee "$MARQDO_CI_OUT/evidence/std-$name.log"
+            ran=$((ran + 1))
+            echo "::endgroup::"
+          done
+          test "$ran" -ge 6 || { echo "expected at least 6 active std component suites, ran $ran" >&2; exit 1; }
+          echo "std component suites executed: $ran" | tee "$MARQDO_CI_OUT/evidence/std-count.txt"
+      - name: Cross-component composition fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/fixture"
+          cat > "$RUNNER_TEMP/fixture/cross.mq.md" <<'MQ'
+          ---
+          import:
+            json: "std:data/json"
+            table_lib: "std:collections/table"
+          ---
+
+          # @exec main
+
+          ## main
+
+          **数据 = 表(["名称", "分数"], [["甲", 87], ["乙", 92]])**
+
+          **筛选 = table_lib.过滤数值大于(数据, 1, 80)**
+
+          **`解析 = json.解析("[1, 2, 3]")`**
+
+          `return [筛选, 解析]`
+          MQ
+          "$MARQDO_BIN" check "$RUNNER_TEMP/fixture/cross.mq.md"
+          "$MARQDO_BIN" run "$RUNNER_TEMP/fixture/cross.mq.md"
+          echo "cross-component composition PASS"
+      - name: Upload runtime acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: bootstrap-runtime-acceptance
+          path: ${{ env.MARQDO_CI_OUT }}
+          if-no-files-found: error
+          retention-days: 7
+
+  components:
+    name: ${{ matrix.component }} candidate against the Bootstrap pair
+    needs: [plan, bundle, cli]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      MARQDO_CI_OUT: ${{ github.workspace }}/ci-out
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - name: Checkout the governed contract
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Checkout the frozen component source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: cflmy/${{ matrix.repository }}
+          ref: ${{ matrix.repo_ref }}
+          path: source
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Verify frozen component identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C source rev-parse HEAD)" = "${{ matrix.repo_ref }}"
+      - name: Download the Bootstrap Bundle
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: bootstrap-bundle
+          path: candidate
+          merge-multiple: true
+      - name: Download the Bootstrap CLI
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: bootstrap-cli-linux
+          path: candidate
+          merge-multiple: true
+      - name: Materialize the runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$MARQDO_CI_OUT/evidence"
+          if [ "${{ matrix.requires_bundle }}" = "true" ]; then
+            bundle_archive="$(find candidate -maxdepth 2 -name 'marqdo-stdlib-*.tar.gz' -print -quit)"
+            test -n "$bundle_archive"
+            mkdir -p "$RUNNER_TEMP/bundle"
+            tar -xzf "$bundle_archive" -C "$RUNNER_TEMP/bundle"
+            echo "MARQDO_STDLIB_DIR=$RUNNER_TEMP/bundle" >> "$GITHUB_ENV"
+            echo "MARQDO_TEST_STDLIB_BUNDLE=$RUNNER_TEMP/bundle" >> "$GITHUB_ENV"
+          fi
+          if [ "${{ matrix.requires_cli }}" = "true" ]; then
+            cli_binary="$(find candidate -maxdepth 3 -path '*/bin/marqdo' -print -quit)"
+            test -n "$cli_binary"
+            chmod +x "$cli_binary"
+            echo "MARQDO_BIN=$(realpath "$cli_binary")" >> "$GITHUB_ENV"
+          fi
+      - name: Set up Rust toolchain
+        if: contains(fromJSON('["web-design","web-preview","view","knowledge","lint","prove"]'), matrix.component)
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+      - name: Rust cache
+        if: contains(fromJSON('["web-design","web-preview","view","knowledge","lint","prove"]'), matrix.component)
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          workspaces: source
+      - name: Set up Node.js
+        if: contains(fromJSON('["web-design","web-preview","view","knowledge"]'), matrix.component)
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.22.3
+      - name: Run the component's own acceptance entry
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "source/${{ matrix.path }}"
+          bash "${{ matrix.entry }}" 2>&1 | tee "$MARQDO_CI_OUT/evidence/component.log"
+      - name: Record candidate evidence
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "component=${{ matrix.component }}"
+            echo "repository=${{ matrix.repository }}"
+            echo "source_ref=${{ matrix.repo_ref }}"
+            echo "entry=${{ matrix.entry }}"
+            echo "requires_cli=${{ matrix.requires_cli }}"
+            echo "requires_bundle=${{ matrix.requires_bundle }}"
+            echo "bundle_archive_sha256=${{ needs.bundle.outputs.archive_sha256 }}"
+            echo "cli_binary_sha256=${{ needs.cli.outputs.binary_sha256 }}"
+            echo "run_id=${GITHUB_RUN_ID}"
+            echo "run_attempt=${GITHUB_RUN_ATTEMPT}"
+            echo "result=see job conclusion"
+          } > "$MARQDO_CI_OUT/evidence/ci-identity.txt"
+      - name: Upload candidate evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: bootstrap-component-${{ matrix.component }}
+          path: ${{ env.MARQDO_CI_OUT }}
+          if-no-files-found: warn
+          retention-days: 7
+
+  accept:
+    name: assemble Bootstrap evidence and enforce the approval gate
+    needs: [bundle, cli, runtime-acceptance, components]
+    runs-on: ubuntu-24.04
+    environment: bootstrap-acceptance
+    env:
+      BUNDLE_ARCHIVE: ${{ needs.bundle.outputs.archive }}
+      BUNDLE_ARCHIVE_SHA256: ${{ needs.bundle.outputs.archive_sha256 }}
+      BUNDLE_TREE_DIGEST: ${{ needs.bundle.outputs.tree_digest }}
+      CLI_BINARY_SHA256: ${{ needs.cli.outputs.binary_sha256 }}
+      CLI_WORKER_SHA256: ${{ needs.cli.outputs.worker_sha256 }}
+    steps:
+      - name: Checkout the governed contract
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Download all candidate evidence
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: bootstrap-*
+          path: evidence
+          merge-multiple: true
+      - name: Assemble the Bootstrap evidence record
+        shell: bash
+        env:
+          APPROVE_PAIR: ${{ inputs.approve_pair }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os
+          approve = os.environ["APPROVE_PAIR"].strip().lower() == "true"
+          evidence = {
+              "schema": "marqdo.bootstrap-evidence",
+              "schema_version": 1,
+              "version": os.environ["VERSION"],
+              "root_ref": os.environ["ROOT_REF"],
+              "pair_state": "accepted" if approve else "candidate",
+              "approved_by_input": approve,
+              "inputs": {
+                  "std_ref": os.environ["STD_REF"],
+                  "cli_ref": os.environ["CLI_REF"],
+                  "ext_ref": os.environ["EXT_REF"],
+                  "tool_ref": os.environ["TOOL_REF"],
+                  "app_ref": os.environ["APP_REF"],
+              },
+              "bundle": {
+                  "archive": os.environ["BUNDLE_ARCHIVE"],
+                  "archive_sha256": os.environ["BUNDLE_ARCHIVE_SHA256"],
+                  "tree_digest": os.environ["BUNDLE_TREE_DIGEST"],
+              },
+              "cli": {
+                  "platform": "ubuntu-24.04",
+                  "binary_sha256": os.environ["CLI_BINARY_SHA256"],
+                  "worker_sha256": os.environ["CLI_WORKER_SHA256"],
+              },
+              "workflow": {
+                  "name": os.environ["GITHUB_WORKFLOW"],
+                  "run_id": os.environ["GITHUB_RUN_ID"],
+                  "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+                  "run_url": (os.environ["GITHUB_SERVER_URL"] + "/"
+                              + os.environ["GITHUB_REPOSITORY"] + "/actions/runs/"
+                              + os.environ["GITHUB_RUN_ID"]),
+                  "head_sha": os.environ["GITHUB_SHA"],
+              },
+              "deferred": {
+                  "app-harness": "MQDH Tauri/pnpm install acceptance belongs to the M5 App lane",
+                  "windows": "Windows/macOS CLI native builds belong to the release-candidate lane",
+              },
+          }
+          pair_material = (evidence["cli"]["binary_sha256"] + "\n"
+                           + evidence["bundle"]["archive_sha256"]).encode()
+          evidence["pair_id"] = "pair-" + hashlib.sha256(pair_material).hexdigest()[:24]
+          os.makedirs("dist", exist_ok=True)
+          open("dist/bootstrap-evidence.json", "w", encoding="utf-8").write(
+              json.dumps(evidence, ensure_ascii=False, indent=2) + "\n")
+          if approve:
+              record = {
+                  "pair_id": evidence["pair_id"],
+                  "version": evidence["version"],
+                  "channel": "beta",
+                  "state": "accepted",
+                  "source": "bootstrap",
+                  "cli": {
+                      "assets": [{
+                          "platform": "ubuntu-24.04",
+                          "url": "",
+                          "sha256": evidence["cli"]["binary_sha256"],
+                          "note": "Bootstrap candidate binary; replace with the public Release asset URL once 3.1.0-beta.1 is published.",
+                      }]
+                  },
+                  "bundle": {
+                      "url": "",
+                      "sha256": evidence["bundle"]["archive_sha256"],
+                      "tree_digest": evidence["bundle"]["tree_digest"],
+                      "note": "Bootstrap candidate Bundle; replace with the public Release asset URL once 3.1.0-beta.1 is published.",
+                  },
+                  "evidence": {
+                      "run_id": os.environ["GITHUB_RUN_ID"],
+                      "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+                      "workflow": os.environ["GITHUB_WORKFLOW"],
+                  },
+              }
+              open("dist/approved-runtime-record.json", "w", encoding="utf-8").write(
+                  json.dumps(record, ensure_ascii=False, indent=2) + "\n")
+          print(json.dumps(evidence, ensure_ascii=False, indent=2))
+          PY
+      - name: Enforce the approval gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          state="$(python3 -c "import json;print(json.load(open('dist/bootstrap-evidence.json'))['pair_state'])")"
+          echo "bootstrap pair state: $state"
+          if [ "$state" != "accepted" ]; then
+            echo "bootstrap: candidate evidence assembled, but approve_pair=false so the pair is NOT accepted" >&2
+            exit 1
+          fi
+      - name: Upload Bootstrap evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: bootstrap-evidence
+          path: dist
+          if-no-files-found: error
+          retention-days: 30

@@ -53,6 +53,7 @@
 | 2026-12-03 | 维护者批准 `marqdo-app-harness#31`：Tauri 2 为 MQDH 唯一桌面封装，三平台主产物 deb/NSIS/DMG | `accepted`（架构决定） |
 | 2026-12-03 | MQDH Tauri Linux `.deb` 候选（范围化 Beta） | 以组件 Release、根接受记录与投影 revision 为准 |
 | 2026-12-04 | marqdo#114：内部领域聚合重组、公共源码投影、GitHub Actions 唯一构建、GitHub/Gitee 双源发行迁移 | 进行中；本次迁移完成前旧 Gitea Release/接受记录仍是历史发行事实，新发行必须走 GitHub Actions 与公共投影 |
+| 2026-12-04 | marqdo#119 / marqdo#120：版本冻结为 `3.1.0-beta.1`，根 tag `v3.1.0-beta.1`，Bootstrap 解环与首个公共 GitHub Release + Gitee 同字节镜像 | 进行中；只有 G0–G9 全部门禁真实通过并完成双源匿名读回才能转为 `accepted`，冻结期间中间候选不创建 tag/Release |
 
 历史状态只通过 Gitea Release/评论追溯；不得据此再维护第二份“当前版本表”。
 

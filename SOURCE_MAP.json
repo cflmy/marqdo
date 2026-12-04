@@ -3,6 +3,10 @@
   "generated": [
     {
       "kind": "governed-workflow",
+      "path": ".github/workflows/bootstrap.yml"
+    },
+    {
+      "kind": "governed-workflow",
       "path": ".github/workflows/candidate.yml"
     },
     {
@@ -38,13 +42,13 @@
       "path": "PUBLIC_SOURCE_MAP.json"
     }
   ],
-  "projected_tree_digest": "sha256:604ff4706414fe650a0d0be7872159e0b750898a44bd2b3ef5e7822871c6c1e6",
-  "projection_policy_digest": "sha256:8504168219967d31872114b321fe6e44d7043d666d1fea3c9e256d8e705841e3",
+  "projected_tree_digest": "sha256:e0880ca7e8e771a5388ba09ff7439f152f0ea317a2b706ef7bfcabd435855366",
+  "projection_policy_digest": "sha256:28ebe15dd554e45b224ddd4972a42daa97f2711c86c093efc59c9bc7dfbc2d52",
   "public_repository": "marqdo",
   "schema": "marqdo.public-source-map",
   "schema_version": 1,
   "source": {
-    "root_sha": "98473f7e36b94e036dfd6b42504df4f5da5f339e"
+    "root_sha": "a3034d643b2074a67d88ffd7418090e19835f1f9"
   },
   "transforms": [
     {
@@ -67,9 +71,9 @@
     },
     {
       "path": "docs/RELEASE-POLICY.md",
-      "projected_digest": "sha256:156635a41b438e8f06a0ff211ed5a68a5ee35962caeb04aac46753edfa75fd25",
+      "projected_digest": "sha256:c67b633748e8133cd141aafb590e7a3dec0e8d5f4128005c13e65f0e03a28015",
       "replacements": 1,
-      "source_digest": "sha256:e7e9817c26158ac693cd2cf426af288615933c0bb738925c4b1655877f4f582c"
+      "source_digest": "sha256:b1830116e6a415007ca587d0c0401635827b2b55b32057a950ed6fa72f75623a"
     },
     {
       "path": "docs/REPOSITORY-CONVENTIONS.md",

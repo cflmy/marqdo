@@ -88,4 +88,9 @@ jobs:
       commands_json: ${{ toJSON(matrix.commands) }}
       requires_cli: ${{ matrix.requires.cli }}
       requires_bundle: ${{ matrix.requires.bundle }}
+      cli_url: ${{ matrix.cli_url }}
+      cli_sha256: ${{ matrix.cli_sha256 }}
+      bundle_url: ${{ matrix.bundle_url }}
+      bundle_sha256: ${{ matrix.bundle_sha256 }}
+      runtime_pair_id: ${{ matrix.runtime_pair_id }}
       run_plan_artifact: ci-plan
