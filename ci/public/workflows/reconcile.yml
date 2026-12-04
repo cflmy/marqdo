@@ -24,7 +24,9 @@ jobs:
         shell: bash
         env:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
-          MARQDO_GITHUB_TOKEN: ${{ secrets.PUBLIC_READ_TOKEN }}
+          # Read-only public reads use the run token: an optional read PAT
+          # secret leaves the API anonymous and rate-limited (marqdo#126).
+          MARQDO_GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           python3 scripts/public/reconcile-public.py \
