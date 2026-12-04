@@ -180,6 +180,8 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo-dir", required=True)
     parser.add_argument("--source-map", default="SOURCE_MAP.json")
+    parser.add_argument("--expected-root-sha")
+    parser.add_argument("--expected-repository")
     args = parser.parse_args(argv)
     repo_dir = Path(args.repo_dir).resolve()
     source_map = Path(args.source_map)
@@ -187,6 +189,10 @@ def main(argv: list[str]) -> int:
         source_map = repo_dir / source_map
     try:
         summary = verify(repo_dir, source_map)
+        if args.expected_root_sha and summary["source"]["root_sha"] != args.expected_root_sha:
+            raise Failure(f"projection does not belong to frozen internal root {args.expected_root_sha}")
+        if args.expected_repository and summary["repository"] != args.expected_repository:
+            raise Failure(f"expected projection for {args.expected_repository}, got {summary['repository']}")
     except Failure as error:
         print(f"verify-source-map: FAIL: {error}", file=sys.stderr)
         return 1

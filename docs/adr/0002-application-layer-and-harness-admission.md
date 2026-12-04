@@ -18,7 +18,7 @@
 
 - 只允许出现在根治理层（`depth == 0`），不允许登记在领域聚合仓库内。
 - ID 固定为 `app-<name>`，路径固定为 `apps/<name>`，权威远端固定为
-  `https://github.com/cflmy/marqdo-<id>.git`（即 `marqdo-app-harness.git`）。
+  `https://github.com/cflmy>.git`（即 `marqdo-app-harness.git`）。
 - `release = "optional"`：应用不属于 CLI 基础发行，不进入 `base` 装配。
 - 应用是根 leaf：仓库自身不得再登记 `components.toml`、`.gitmodules` 或任何
   gitlink。父仓只固定其提交，不读取其内部子模块。
@@ -32,7 +32,7 @@
 
 - 应用仓库为 `cflmy/marqdo-app-harness`，路径 `apps/harness`。
 - 保留 DSH 的 Git 历史、MIT `LICENSE` 与第三方声明；`origin` 为 Gitea 权威远端，
-  `upstream` 为 `https://github.com/cflmy/deepseek-harness.git`（DSH 权威镜像）。
+  `upstream` 为 `https://github.com/cflmy`（DSH 权威镜像）。
   GitHub 官方仓库只作为审计与回馈来源，不进入父仓 `.gitmodules`。
 - 发布名、包名（`@marqdo/*`）、命令（`mqdh`）、应用标识和发行地址与 DeepSeek 官方
   DSH 完全分离；不得复用官方上传工作流或凭证。
