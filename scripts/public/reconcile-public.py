@@ -37,9 +37,15 @@ def request_json(url: str, headers: dict | None = None, allow_missing: bool = Fa
     # Large release listings (the root repository has many releases with long
     # notes) can exceed a megabyte; a dropped chunk must be retried, never
     # silently reported as a structural failure.
-    request = urllib.request.Request(
-        url, headers=headers or {"User-Agent": "marqdo-reconcile/1",
-                                 "Accept": "application/vnd.github+json"})
+    if headers is None:
+        headers = {"User-Agent": "marqdo-reconcile/1",
+                   "Accept": "application/vnd.github+json"}
+        # Authenticate API reads: a shared runner's anonymous quota is quickly
+        # exhausted and would be reported as six broken repositories.
+        token = os.environ.get("MARQDO_GITHUB_TOKEN")
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+    request = urllib.request.Request(url, headers=headers)
     last_error: Exception | None = None
     for attempt in range(attempts):
         try:
@@ -95,7 +101,8 @@ def github_releases(repo: str) -> list[dict]:
 
 
 def gitee_release(repo: str, tag: str) -> dict | None:
-    token = os.environ.get("MARQDO_GITEE_TOKEN")
+    token = (os.environ.get("MARQDO_GITEE_TOKEN")
+             or os.environ.get("GITEE_TOKEN"))
     url = (f"{GITEE_API}/repos/{owner()}/{repo}/releases/tags/"
            f"{urllib.parse.quote(tag)}")
     if token:
