@@ -1,20 +1,93 @@
 # 迁移台账
 
+> **现行台账（2026-12-04，marqdo#114）**：以下“marqdo#114 领域重组迁移”一节是当前
+> 唯一现行台账。其后的历史章节（标准库源码归位、Web 领域接入、v2 历史索引等）是
+> 过程记录；与本节冲突时以本节、`components.toml`、各领域 catalog 与 Git tree 为准。
+> 被取代的记录保留用于历史追溯，不再并列维护第二套现行结论。
+
+## marqdo#114 领域重组迁移（现行）
+
+### 基线冻结
+
+| 对象 | 冻结身份 |
+| --- | --- |
+| 根内部提交 | `914ebd7a`（迁移前本地基线；Gitea `origin/main` 为 `0b319b19`） |
+| 迁移后根提交 | 以迁移 PR/提交与 Gitea `main` 为准（本节在合并时更新） |
+| CLI | `63562d8ff5b40334366761ff4d3644d0dd5b458d`（rc.7 之后的当前固定提交） |
+| 旧直属子模块 | 35 个（1 core、1 test、4 tool、9 std、18 ext、1 web domain、1 app） |
+| Gitea 仓库 | 44 个（含 site、vscode、feedback fixture 等独立产品） |
+
+### 目标治理树与迁移表
+
+| 旧路径/仓库 | 新父级 | 新路径/仓库 | 组件 ID | 状态 |
+| --- | --- | --- | --- | --- |
+| `cli/` / marqdo-cli | 根（直属） | `cli/` / marqdo-cli | cli | active |
+| `stdlib/*` 9 个直属 gitlink | `stdlib/` / marqdo-std（新） | `stdlib/<name>/` / marqdo-std-<name> | std-* | 6 active + 3 planned |
+| `extensions/*` 18 个直属 gitlink | `extensions/` / marqdo-ext（新） | `extensions/<name>/` / marqdo-ext-<name> | 各扩展 ID | 按原 catalog 状态 |
+| marqdo-web-design | `extensions/` / marqdo-ext | `extensions/web-design/` / marqdo-ext-web-design | web-design | active |
+| marqdo-web-preview | `extensions/` / marqdo-ext | `extensions/web-preview/` / marqdo-ext-web-preview | web-preview | active |
+| marqdo-ext-web（旧 Web 聚合） | 归档只读 | 合同迁至 marqdo-ext `domains/web/` | （不再是 domain） | archived |
+| marqdo-view | `tools/` / marqdo-tool（新） | `tools/view/` / marqdo-tool-view | view | active |
+| marqdo-knowledge | marqdo-tool | `tools/knowledge/` / marqdo-tool-knowledge | knowledge | active |
+| marqdo-prove | marqdo-tool | `tools/prove/` / marqdo-tool-prove | prove | active |
+| marqdo-lint | marqdo-tool | `tools/lint/` / marqdo-tool-lint | lint | active |
+| marqdo-extension-conformance | marqdo-tool | `tools/conformance/` / marqdo-tool-conformance | conformance | active（kind=test） |
+| marqdo-app-harness | `apps/` / marqdo-app（新） | `apps/harness/` / marqdo-app-harness | app-harness | active（kind=app） |
+
+- 重命名使用 Gitea 原仓改名（保留历史、Issue 与权限），没有复制后双仓开发。
+- 未建仓/未实现的 `std-core/encoding/net`、`web-components`、`hub`、`studio` 继续留在
+  本台账，不伪造空功能仓；领域 catalog 只登记真实 gitlink。
+- 独立产品 `marqdo-site`、`marqdo-vscode` 与内部 fixture `mqdh-feedback-e2e` 不进入
+  治理树；其归属按独立产品 ADR 处理（见 `docs/adr/0003-*`）。
+- 路径在叶级保持不变（`stdlib/text`、`extensions/http`、`tools/view`、`apps/harness`），
+  因此 Bundle 装配、组件 entry 与消费者脚本的物理路径不需重写。
+
+### 公共源码投影与双源发行
+
+| 公共仓 | 来源 | 同步 |
+| --- | --- | --- |
+| marqdo | 根治理文档、ADR、公共索引、可复用工作流、`scripts/public/*` | GitHub/Gitee 同一 commit |
+| marqdo-cli | cli 源码（无 gitlink） | 同上 |
+| marqdo-std | marqdo-std 聚合展开（9 个叶） | 同上 |
+| marqdo-ext | marqdo-ext 聚合展开（18 扩展 + web-design/web-preview + domains/web） | 同上 |
+| marqdo-tool | marqdo-tool 聚合展开（5 个叶） | 同上 |
+| marqdo-app | marqdo-app 聚合展开（harness） | 同上 |
+
+- 唯一投影器为 `scripts/project-source.py`，策略 `scripts/public-projection.toml`；
+  每个公共仓携带 `SOURCE_MAP.json`（不含自身 public SHA）。旧 `marqdo-view`、
+  `marqdo-lint`、`marqdo-app-harness` 等中间镜像仓在投影完成后删除，不作为活跃镜像。
+- 公共 Tag 使用组件前缀（`text-vX.Y.Z`、`bundle-vX.Y.Z`、`mview`/`view-vX.Y.Z`、
+  `mqdh-vX.Y.Z`）；领域仓不产生隐式领域版本。
+- Gitea push mirror 设置已删除，Gitee 只接收 GitHub Release 的原字节镜像，不构建。
+
+### 状态与证据
+
+| 项 | 状态 | 证据 |
+| --- | --- | --- |
+| 内部领域树与 catalog 切换 | 待合并候选（本地校验 PASS） | `scripts/check-layout.py --checkouts`、`check-repo-conventions.py`、`tests/integration` |
+| 公共投影器与策略 | 已实现，dry-run 内容确定 | `scripts/project-source.py`、`tests/integration/test_public_scripts.py` |
+| GitHub Actions 工作流 | 已生成，静态校验通过，**真实运行 UNVERIFIED** | `ci/public/**`；需维护者在 GitHub 上试运行 |
+| GitHub/Gitee 双源发行 | 脚本与工作流就绪，**真实发行 UNVERIFIED** | `scripts/public/mirror-gitee.py`、`mirror.yml` |
+| 安全/凭证/签名恢复门禁 | 本迁移未替代 M0 安全审计 | 需维护者按 marqdo#114 §11 复核 |
+
+其余历史章节保留为迁移过程记录。
+
+
 ## 权威盘点
 
-历史主分支最后提交为 `1c55baabd570e18b9da8f9057cef2f848e176690`，v2.9.1 的发布提交为 `ffe06d7afab7acaed87be5ff16edddc37da536a2`。自建 Git 已核验旧标签和主分支。旧实现、文档、示例、测试与工作流以历史提交为迁移资料。[历史主分支末尾](https://git.cflmy.cn/cflmy/marqdo/src/commit/1c55baabd570e18b9da8f9057cef2f848e176690)
+历史主分支最后提交为 `1c55baabd570e18b9da8f9057cef2f848e176690`，v2.9.1 的发布提交为 `ffe06d7afab7acaed87be5ff16edddc37da536a2`。自建 Git 已核验旧标签和主分支。旧实现、文档、示例、测试与工作流以历史提交为迁移资料。[历史主分支末尾](https://github.com/cflmy/marqdo/commit/1c55baabd570e18b9da8f9057cef2f848e176690)
 
 | 已有仓库 | 审计时默认分支 | 发行或证据 |
 | --- | --- | --- |
-| [marqdo-cli](https://git.cflmy.cn/cflmy/marqdo-cli) | `master` | v3.0.0-rc.7（当前接受；rc.6/rc.5 历史） |
-| [marqdo-extension-conformance](https://git.cflmy.cn/cflmy/marqdo-extension-conformance) | `main` | 有独立固定 fixture |
-| [marqdo-knowledge](https://git.cflmy.cn/cflmy/marqdo-knowledge) | `master` | v0.1.0-beta.3 |
-| [marqdo-lint](https://git.cflmy.cn/cflmy/marqdo-lint) | `main` | v0.2.0 |
-| [marqdo-prove](https://git.cflmy.cn/cflmy/marqdo-prove) | `master` | v0.1.0-beta.1 |
-| [marqdo-view](https://git.cflmy.cn/cflmy/marqdo-view) | `master` | v0.3.0 |
-| [marqdo-ext-web](https://git.cflmy.cn/cflmy/marqdo-ext-web) | `main` | Web 领域聚合，planned；唯一设计合同在 `docs/WEB-DESIGN.md` |
-| [marqdo-web-design](https://git.cflmy.cn/cflmy/marqdo-web-design) | `main` | Web Design 组件，planned；初始开发文档 |
-| [marqdo-web-preview](https://git.cflmy.cn/cflmy/marqdo-web-preview) | `main` | Web Preview 组件，planned；初始开发文档 |
+| [marqdo-cli](https://github.com/cflmy/marqdo-cli) | `master` | v3.0.0-rc.7（当前接受；rc.6/rc.5 历史） |
+| [marqdo-extension-conformance](https://github.com/cflmy/marqdo-extension-conformance) | `main` | 有独立固定 fixture |
+| [marqdo-knowledge](https://github.com/cflmy/marqdo-knowledge) | `master` | v0.1.0-beta.3 |
+| [marqdo-lint](https://github.com/cflmy/marqdo-lint) | `main` | v0.2.0 |
+| [marqdo-prove](https://github.com/cflmy/marqdo-prove) | `master` | v0.1.0-beta.1 |
+| [marqdo-view](https://github.com/cflmy/marqdo-view) | `master` | v0.3.0 |
+| [marqdo-ext-web](https://github.com/cflmy/marqdo-ext/tree/main/domains/web) | `main` | Web 领域聚合，planned；唯一设计合同在 `docs/WEB-DESIGN.md` |
+| [marqdo-web-design](https://github.com/cflmy/marqdo-ext/tree/main/web-design) | `main` | Web Design 组件，planned；初始开发文档 |
+| [marqdo-web-preview](https://github.com/cflmy/marqdo-ext/tree/main/web-preview) | `main` | Web Preview 组件，planned；初始开发文档 |
 
 CLI gitlink 的时间线为 rc.5（`c44b0f9`）→ rc.6（`6377673`）→ 当前接受的
 rc.7（`63562d8`，tag `v3.0.0-rc.7`）。rc.5 只作为早期冻结归档与迁移审计的输入；
@@ -25,11 +98,11 @@ rc.7（`63562d8`，tag `v3.0.0-rc.7`）。rc.5 只作为早期冻结归档与迁
 
 主仓库的 [标准库目录](../stdlib/README.md) 和 [扩展目录](../extensions/README.md) 通过 Git 子模块固定独立仓库的开发提交。Web Design 和 Preview 从 Web 领域聚合仓递归获取。是否参加发行验收以 [组件目录](../components.toml) 与该组件所在层的 catalog 为准。
 
-**标准库（planned，聚合仓库 marqdo-stdlib 尚未创建）** · [core](https://git.cflmy.cn/cflmy/marqdo-std-core) · [collections](https://git.cflmy.cn/cflmy/marqdo-std-collections) · [text](https://git.cflmy.cn/cflmy/marqdo-std-text) · [encoding](https://git.cflmy.cn/cflmy/marqdo-std-encoding) · [data](https://git.cflmy.cn/cflmy/marqdo-std-data) · [io](https://git.cflmy.cn/cflmy/marqdo-std-io) · [fs](https://git.cflmy.cn/cflmy/marqdo-std-fs) · [system](https://git.cflmy.cn/cflmy/marqdo-std-system) · [net](https://git.cflmy.cn/cflmy/marqdo-std-net)
+**标准库（planned，聚合仓库 marqdo-stdlib 尚未创建）** · [core](https://github.com/cflmy/marqdo-std/tree/main/core) · [collections](https://github.com/cflmy/marqdo-std/tree/main/collections) · [text](https://github.com/cflmy/marqdo-std/tree/main/text) · [encoding](https://github.com/cflmy/marqdo-std/tree/main/encoding) · [data](https://github.com/cflmy/marqdo-std/tree/main/data) · [io](https://github.com/cflmy/marqdo-std/tree/main/io) · [fs](https://github.com/cflmy/marqdo-std/tree/main/fs) · [system](https://github.com/cflmy/marqdo-std/tree/main/system) · [net](https://github.com/cflmy/marqdo-std/tree/main/net)
 
-**扩展（planned，独立组件）** · [math](https://git.cflmy.cn/cflmy/marqdo-ext-math) · [linalg](https://git.cflmy.cn/cflmy/marqdo-ext-linalg) · [quantum](https://git.cflmy.cn/cflmy/marqdo-ext-quantum) · [http](https://git.cflmy.cn/cflmy/marqdo-ext-http) · [websocket](https://git.cflmy.cn/cflmy/marqdo-ext-websocket) · [ai](https://git.cflmy.cn/cflmy/marqdo-ext-ai) · [mcp](https://git.cflmy.cn/cflmy/marqdo-ext-mcp) · [crypto](https://git.cflmy.cn/cflmy/marqdo-ext-crypto) · [database](https://git.cflmy.cn/cflmy/marqdo-ext-database) · [storage](https://git.cflmy.cn/cflmy/marqdo-ext-storage) · [cache](https://git.cflmy.cn/cflmy/marqdo-ext-cache) · [security](https://git.cflmy.cn/cflmy/marqdo-ext-security) · [browser](https://git.cflmy.cn/cflmy/marqdo-ext-browser) · [document](https://git.cflmy.cn/cflmy/marqdo-ext-document) · [archive](https://git.cflmy.cn/cflmy/marqdo-ext-archive) · [engineering](https://git.cflmy.cn/cflmy/marqdo-ext-engineering) · [regex](https://git.cflmy.cn/cflmy/marqdo-ext-regex) · [datetime](https://git.cflmy.cn/cflmy/marqdo-ext-datetime)
+**扩展（planned，独立组件）** · [math](https://github.com/cflmy/marqdo-ext/tree/main/math) · [linalg](https://github.com/cflmy/marqdo-ext/tree/main/linalg) · [quantum](https://github.com/cflmy/marqdo-ext/tree/main/quantum) · [http](https://github.com/cflmy/marqdo-ext/tree/main/http) · [websocket](https://github.com/cflmy/marqdo-ext/tree/main/websocket) · [ai](https://github.com/cflmy/marqdo-ext/tree/main/ai) · [mcp](https://github.com/cflmy/marqdo-ext/tree/main/mcp) · [crypto](https://github.com/cflmy/marqdo-ext/tree/main/crypto) · [database](https://github.com/cflmy/marqdo-ext/tree/main/database) · [storage](https://github.com/cflmy/marqdo-ext/tree/main/storage) · [cache](https://github.com/cflmy/marqdo-ext/tree/main/cache) · [security](https://github.com/cflmy/marqdo-ext/tree/main/security) · [browser](https://github.com/cflmy/marqdo-ext/tree/main/browser) · [document](https://github.com/cflmy/marqdo-ext/tree/main/document) · [archive](https://github.com/cflmy/marqdo-ext/tree/main/archive) · [engineering](https://github.com/cflmy/marqdo-ext/tree/main/engineering) · [regex](https://github.com/cflmy/marqdo-ext/tree/main/regex) · [datetime](https://github.com/cflmy/marqdo-ext/tree/main/datetime)
 
-**Web 领域（active domain，WEB-05 起）** · 聚合 [marqdo-ext-web](https://git.cflmy.cn/cflmy/marqdo-ext-web)（唯一合同 `docs/WEB-DESIGN.md`）· 子组件 [marqdo-web-design](https://git.cflmy.cn/cflmy/marqdo-web-design) · [marqdo-web-preview](https://git.cflmy.cn/cflmy/marqdo-web-preview)
+**Web 领域（active domain，WEB-05 起）** · 聚合 [marqdo-ext-web](https://github.com/cflmy/marqdo-ext/tree/main/domains/web)（唯一合同 `docs/WEB-DESIGN.md`）· 子组件 [marqdo-web-design](https://github.com/cflmy/marqdo-ext/tree/main/web-design) · [marqdo-web-preview](https://github.com/cflmy/marqdo-ext/tree/main/web-preview)
 
 ## 分层治理与领域聚合（2026-11-26 起）
 
@@ -47,15 +120,15 @@ rc.7（`63562d8`，tag `v3.0.0-rc.7`）。rc.5 只作为早期冻结归档与迁
 
 | 原分支 | 独立仓库与迁移状态 |
 | --- | --- |
-| `gh-pages` | 官网架构、v2.9.1 源内容和部署快照均已迁入 marqdo-site；生产入口已于 2026-12-02 切换到 `marqdo.com`（EdgeOne Pages），历史内容仅保留在 `legacy-source-v2.9.1`/`legacy-pages-v2.9.1` 标签。[托管切换工单](https://git.cflmy.cn/cflmy/marqdo-site/issues/1) 已关闭。 |
-| `vscode-extension` | 扩展目录历史归档到 marqdo-vscode 的 `legacy-v2.8.0`。现行 CLI 适配和新版 VSIX 由扩展仓独立开发和验收。[首版实现工单](https://git.cflmy.cn/cflmy/marqdo-vscode/issues/1) |
+| `gh-pages` | 官网架构、v2.9.1 源内容和部署快照均已迁入 marqdo-site；生产入口已于 2026-12-02 切换到 `marqdo.com`（EdgeOne Pages），历史内容仅保留在 `legacy-source-v2.9.1`/`legacy-pages-v2.9.1` 标签。[托管切换工单](https://github.com/cflmy/marqdo-site/issues/1) 已关闭。 |
+| `vscode-extension` | 扩展目录历史归档到 marqdo-vscode 的 `legacy-v2.8.0`。现行 CLI 适配和新版 VSIX 由扩展仓独立开发和验收。[首版实现工单](https://github.com/cflmy/marqdo-vscode/issues/1) |
 
 | 阶段 | 当前范围 | 后续验收 |
 | --- | --- | --- |
 | M0 盘点 | 自建 Git、历史标签、已有六组件和新仓位 | 通过真实远端候选持续维护台账 |
 | M1 集成骨架 | 六个 active gitlink，另固定 28 个直属和 2 个 Web 子级的 planned 开发提交 | 查看候选 Woodpecker 运行及各组件独立 CI |
-| M2 标准库切换 | **已切换基础发行**：当前为 CLI/Worker + Bundle 0.3.0（rc.7 归档）；rc.5 是历史输入；HTTP/Regex/Archive 已验证 | [CLI 外部 Bundle](https://git.cflmy.cn/cflmy/marqdo-cli/issues/11) 与 [九组件切换](https://git.cflmy.cn/cflmy/marqdo/issues/2) 完成；strict/perf 门禁限制见当前接受记录 |
-| M3 跨仓闭环 | 工单、人工候选、同 SHA 门禁 | [跨仓库 CI](https://git.cflmy.cn/cflmy/marqdo/issues/3) 跟踪真实缺陷闭环、候选通知鉴权、去重和影响分析 |
+| M2 标准库切换 | **已切换基础发行**：当前为 CLI/Worker + Bundle 0.3.0（rc.7 归档）；rc.5 是历史输入；HTTP/Regex/Archive 已验证 | [CLI 外部 Bundle](https://github.com/cflmy/marqdo-cli/issues) 与 [九组件切换](https://github.com/cflmy/marqdo/issues) 完成；strict/perf 门禁限制见当前接受记录 |
+| M3 跨仓闭环 | 工单、人工候选、同 SHA 门禁 | [跨仓库 CI](https://github.com/cflmy/marqdo/issues) 跟踪真实缺陷闭环、候选通知鉴权、去重和影响分析 |
 | M4 领域接入 | Web 领域 active：WEB-00..04 完成，领域 catalog/gitlink 固定 Design/Preview；根 catalog 激活与 gitlink 一次切换 | 根 `check-layout --checkouts`、领域组件入口、`web` Tool 冷安装与既有消费者同候选证据；Stdlib 聚合按 STD-01..04 独立推进 |
 | 后续领域 | 空仓和预期职责 | 逐组件开展最小真实功能、独立 CI、制品与接入 |
 
@@ -68,7 +141,7 @@ rc.7（`63562d8`，tag `v3.0.0-rc.7`）。rc.5 只作为早期冻结归档与迁
 
 ## 标准库源码归位迁移（marqdo#9，2026-11-26 M0 冻结）
 
-本节是标准库迁出的**唯一现行台账**，取代此前按未来目录规划起草的路径表（如 `system/clock.mq.md`、`io/index.mq.md`）；旧路径方案会改变公开 `std:` 路径，与“迁移不改语言/库语义”冲突，已作废。详细实施与验收见父仓工单 [marqdo#9](https://git.cflmy.cn/cflmy/marqdo/issues/9)，各接收仓子工单在对应仓库 issue #1。
+本节是标准库迁出的**唯一现行台账**，取代此前按未来目录规划起草的路径表（如 `system/clock.mq.md`、`io/index.mq.md`）；旧路径方案会改变公开 `std:` 路径，与“迁移不改语言/库语义”冲突，已作废。详细实施与验收见父仓工单 [marqdo#9](https://github.com/cflmy/marqdo/issues)，各接收仓子工单在对应仓库 issue #1。
 
 ### 基线与身份（M0）
 
@@ -78,7 +151,7 @@ rc.7（`63562d8`，tag `v3.0.0-rc.7`）。rc.5 只作为早期冻结归档与迁
 | CLI 标准库源 | `cflmy/marqdo-cli@452e9a32bd9e40dba427d4180691c58bab74449e`（RC.4 发行组合；`stdlib/` 自 `4bbefc9` 起未变） |
 | 迁移前 Bundle | `marqdo-stdlib@0.1.0`，tree digest `sha256:5407d3665ba2fe105820d0f1af5efaafa10c277a69eb819c3225719813c8c713`（含 `tests/`） |
 | 公开函数台账 | 20 个模块、151 个 H2 函数，由基线 Bundle 上 `marqdo inspect --signature` 生成并记入各接收仓工单 |
-| CLI 显式 Bundle 输入 | [marqdo-cli#11](https://git.cflmy.cn/cflmy/marqdo-cli/issues/11) Phase A（PR #12）已提供 `--stdlib-dir`/pin 校验；Phase B（删除仓内源树）以本台账根组合验收为前置 |
+| CLI 显式 Bundle 输入 | [marqdo-cli#11](https://github.com/cflmy/marqdo-cli/issues) Phase A（PR #12）已提供 `--stdlib-dir`/pin 校验；Phase B（删除仓内源树）以本台账根组合验收为前置 |
 
 ### 模块归属与冻结发布路径
 
@@ -86,25 +159,25 @@ rc.7（`63562d8`，tag `v3.0.0-rc.7`）。rc.5 只作为早期冻结归档与迁
 
 | 原 CLI 路径（相对 `stdlib/`） | 接收仓 / 工单 | 冻结发布路径（Bundle 根相对） | 公开函数 |
 | --- | --- | --- | --- |
-| `clock.mq.md` | [std-system#1](https://git.cflmy.cn/cflmy/marqdo-std-system/issues/1) | `clock.mq.md` | 1 |
-| `datetime.mq.md` | [std-system#1](https://git.cflmy.cn/cflmy/marqdo-std-system/issues/1) | `datetime.mq.md` | 14 |
-| `env.mq.md` | [std-system#1](https://git.cflmy.cn/cflmy/marqdo-std-system/issues/1) | `env.mq.md` | 2 |
-| `process.mq.md` | [std-system#1](https://git.cflmy.cn/cflmy/marqdo-std-system/issues/1) | `process.mq.md` | 1 |
-| `random.mq.md` | [std-system#1](https://git.cflmy.cn/cflmy/marqdo-std-system/issues/1) | `random.mq.md` | 2 |
-| `format.mq.md` | [std-io#1](https://git.cflmy.cn/cflmy/marqdo-std-io/issues/1) | `format.mq.md` | 8 |
-| `io.mq.md` | [std-io#1](https://git.cflmy.cn/cflmy/marqdo-std-io/issues/1) | `io.mq.md` | 5 |
-| `io/console.mq.md` | [std-io#1](https://git.cflmy.cn/cflmy/marqdo-std-io/issues/1) | `io/console.mq.md` | 4 |
-| `io/stream.mq.md` | [std-io#1](https://git.cflmy.cn/cflmy/marqdo-std-io/issues/1) | `io/stream.mq.md` | 3 |
-| `data/json.mq.md` | [std-data#1](https://git.cflmy.cn/cflmy/marqdo-std-data/issues/1) | `data/json.mq.md` | 22 |
-| `data/csv.mq.md` | [std-data#1](https://git.cflmy.cn/cflmy/marqdo-std-data/issues/1) | `data/csv.mq.md` | 7 |
-| `data/table.mq.md` | [std-collections#1](https://git.cflmy.cn/cflmy/marqdo-std-collections/issues/1) / [std-data#1](https://git.cflmy.cn/cflmy/marqdo-std-data/issues/1) | `collections/table.mq.md`（8 个值操作）/ `data/table.mq.md`（4 个序列化） | 12 |
-| `fs/file.mq.md` | [std-fs#1](https://git.cflmy.cn/cflmy/marqdo-std-fs/issues/1) | `fs/file.mq.md` | 14 |
-| `path.mq.md` | [std-fs#1](https://git.cflmy.cn/cflmy/marqdo-std-fs/issues/1) | `path.mq.md` | 8 |
-| `text.mq.md` | [std-text#1](https://git.cflmy.cn/cflmy/marqdo-std-text/issues/1) | `text.mq.md`（`utf8编码` 薄封装） | 1 |
-| `text/utf8.mq.md` | [std-text#1](https://git.cflmy.cn/cflmy/marqdo-std-text/issues/1) | `text/utf8.mq.md`（唯一编解码实现） | 10 |
-| `net/http.mq.md` | [ext-http#1](https://git.cflmy.cn/cflmy/marqdo-ext-http/issues/1) | 显式 Package 入口 `index.mq.md`，**不进入默认 Bundle**，不再是 `std:` | 11 |
-| `regex.mq.md` | [ext-regex#1](https://git.cflmy.cn/cflmy/marqdo-ext-regex/issues/1) | 显式 Package 入口 `index.mq.md`，**不进入默认 Bundle**，不再是 `std:` | 22 |
-| `compress.mq.md` | [ext-archive#1](https://git.cflmy.cn/cflmy/marqdo-ext-archive/issues/1) | 显式 Package 入口 `index.mq.md`，**不进入默认 Bundle**，不再是 `std:` | 2 |
+| `clock.mq.md` | [std-system#1](https://github.com/cflmy/marqdo-std/issues) | `clock.mq.md` | 1 |
+| `datetime.mq.md` | [std-system#1](https://github.com/cflmy/marqdo-std/issues) | `datetime.mq.md` | 14 |
+| `env.mq.md` | [std-system#1](https://github.com/cflmy/marqdo-std/issues) | `env.mq.md` | 2 |
+| `process.mq.md` | [std-system#1](https://github.com/cflmy/marqdo-std/issues) | `process.mq.md` | 1 |
+| `random.mq.md` | [std-system#1](https://github.com/cflmy/marqdo-std/issues) | `random.mq.md` | 2 |
+| `format.mq.md` | [std-io#1](https://github.com/cflmy/marqdo-std/issues) | `format.mq.md` | 8 |
+| `io.mq.md` | [std-io#1](https://github.com/cflmy/marqdo-std/issues) | `io.mq.md` | 5 |
+| `io/console.mq.md` | [std-io#1](https://github.com/cflmy/marqdo-std/issues) | `io/console.mq.md` | 4 |
+| `io/stream.mq.md` | [std-io#1](https://github.com/cflmy/marqdo-std/issues) | `io/stream.mq.md` | 3 |
+| `data/json.mq.md` | [std-data#1](https://github.com/cflmy/marqdo-std/issues) | `data/json.mq.md` | 22 |
+| `data/csv.mq.md` | [std-data#1](https://github.com/cflmy/marqdo-std/issues) | `data/csv.mq.md` | 7 |
+| `data/table.mq.md` | [std-collections#1](https://github.com/cflmy/marqdo-std/issues) / [std-data#1](https://github.com/cflmy/marqdo-std/issues) | `collections/table.mq.md`（8 个值操作）/ `data/table.mq.md`（4 个序列化） | 12 |
+| `fs/file.mq.md` | [std-fs#1](https://github.com/cflmy/marqdo-std/issues) | `fs/file.mq.md` | 14 |
+| `path.mq.md` | [std-fs#1](https://github.com/cflmy/marqdo-std/issues) | `path.mq.md` | 8 |
+| `text.mq.md` | [std-text#1](https://github.com/cflmy/marqdo-std/issues) | `text.mq.md`（`utf8编码` 薄封装） | 1 |
+| `text/utf8.mq.md` | [std-text#1](https://github.com/cflmy/marqdo-std/issues) | `text/utf8.mq.md`（唯一编解码实现） | 10 |
+| `net/http.mq.md` | [ext-http#1](https://github.com/cflmy/marqdo-ext/issues) | 显式 Package 入口 `index.mq.md`，**不进入默认 Bundle**，不再是 `std:` | 11 |
+| `regex.mq.md` | [ext-regex#1](https://github.com/cflmy/marqdo-ext/issues) | 显式 Package 入口 `index.mq.md`，**不进入默认 Bundle**，不再是 `std:` | 22 |
+| `compress.mq.md` | [ext-archive#1](https://github.com/cflmy/marqdo-ext/issues) | 显式 Package 入口 `index.mq.md`，**不进入默认 Bundle**，不再是 `std:` | 2 |
 | `demo.mq.md` | 不设接收仓；根 Bundle 组合 fixture | 不作为公开安装模块 | 2 |
 
 `std-core`、`std-encoding`、`std-net` 没有与之对应的旧模块：本轮不发空工单、不激活、不要求补齐未来规划；若已实现模块被本期 Bundle 实际依赖，再按真实依赖补充工单。
@@ -143,14 +216,14 @@ rc.7（`63562d8`，tag `v3.0.0-rc.7`）。rc.5 只作为早期冻结归档与迁
 
 | 项 | 状态 | 证据 |
 | --- | --- | --- |
-| M0 盘点与派单 | 完成 | 本节、9 个接收仓 issue #1、[marqdo#9](https://git.cflmy.cn/cflmy/marqdo/issues/9) 评论 |
-| 组件接收（源码+断言） | 候选已推送（6 个 std 仓，同候选配对） | [std-text PR #2](https://git.cflmy.cn/cflmy/marqdo-std-text/pulls/2)、[std-system PR #2](https://git.cflmy.cn/cflmy/marqdo-std-system/pulls/2)、[std-io PR #2](https://git.cflmy.cn/cflmy/marqdo-std-io/pulls/2)、[std-fs PR #2](https://git.cflmy.cn/cflmy/marqdo-std-fs/pulls/2)、[std-data PR #2](https://git.cflmy.cn/cflmy/marqdo-std-data/pulls/2)、[std-collections PR #2](https://git.cflmy.cn/cflmy/marqdo-std-collections/pulls/2) |
-| 领域模块（http/regex/archive） | 候选已合并为显式 Package | [ext-http PR #2](https://git.cflmy.cn/cflmy/marqdo-ext-http/pulls/2)、[ext-regex PR #2](https://git.cflmy.cn/cflmy/marqdo-ext-regex/pulls/2)、[ext-archive PR #2](https://git.cflmy.cn/cflmy/marqdo-ext-archive/pulls/2) |
+| M0 盘点与派单 | 完成 | 本节、9 个接收仓 issue #1、[marqdo#9](https://github.com/cflmy/marqdo/issues) 评论 |
+| 组件接收（源码+断言） | 候选已推送（6 个 std 仓，同候选配对） | [std-text PR #2](https://github.com/cflmy/marqdo-std/issues)、[std-system PR #2](https://github.com/cflmy/marqdo-std/issues)、[std-io PR #2](https://github.com/cflmy/marqdo-std/issues)、[std-fs PR #2](https://github.com/cflmy/marqdo-std/issues)、[std-data PR #2](https://github.com/cflmy/marqdo-std/issues)、[std-collections PR #2](https://github.com/cflmy/marqdo-std/issues) |
+| 领域模块（http/regex/archive） | 候选已合并为显式 Package | [ext-http PR #2](https://github.com/cflmy/marqdo-ext/issues)、[ext-regex PR #2](https://github.com/cflmy/marqdo-ext/issues)、[ext-archive PR #2](https://github.com/cflmy/marqdo-ext/issues) |
 | Bundle 唯一生产者 | 已实现，M2 候选真实构建两次逐字节一致 | `scripts/build-stdlib.py`、`scripts/stdlib-bundle.json`、`tests/integration/test_build_stdlib.py` |
-| 组合验收入口 | M2 候选 PASS（组件 entry + 跨仓组合 + 负例 + 相邻离线安装 + CLI 确定性打包） | `scripts/acceptance-stdlib.py`、[M2 候选证据](evidence/2026-11-26-stdlib-m2-candidate.md)、[根 PR #11](https://git.cflmy.cn/cflmy/marqdo/pulls/11) |
-| CLI 旧源树删除 | 候选完成：CLI 仓已无 `stdlib/` 源树、无编译期 fallback，pin 指向生态 Bundle | [marqdo-cli#11](https://git.cflmy.cn/cflmy/marqdo-cli/issues/11)、[CLI PR #17](https://git.cflmy.cn/cflmy/marqdo-cli/pulls/17)、[Phase B 证据](https://git.cflmy.cn/cflmy/marqdo-cli/src/branch/migration/cli-stdlib-phase-b/docs/evidence/2026-11-27-issue-11-phase-b.md) |
-| 统一 CLI/Worker/Bundle 制品输入（ECO-02 核心） | 已落地：integration.sh 由同一根候选派生全部输入，不再使用 View 冻结制品 | 根 `scripts/integration.sh`、[marqdo#7](https://git.cflmy.cn/cflmy/marqdo/issues/7) |
-| 根组合与切换 | **已晋升**：`main` = `f4e292e`，固定 CLI Phase B `deadf6e` 与六个 std/三个 ext 组件；根生态 CI（pipeline 38）PASS | [M3 证据](evidence/2026-11-27-stdlib-m3-candidate.md)、[根 PR #12](https://git.cflmy.cn/cflmy/marqdo/pulls/12) |
+| 组合验收入口 | M2 候选 PASS（组件 entry + 跨仓组合 + 负例 + 相邻离线安装 + CLI 确定性打包） | `scripts/acceptance-stdlib.py`、[M2 候选证据](evidence/2026-11-26-stdlib-m2-candidate.md)、[根 PR #11](https://github.com/cflmy/marqdo/issues) |
+| CLI 旧源树删除 | 候选完成：CLI 仓已无 `stdlib/` 源树、无编译期 fallback，pin 指向生态 Bundle | [marqdo-cli#11](https://github.com/cflmy/marqdo-cli/issues)、[CLI PR #17](https://github.com/cflmy/marqdo-cli/issues)、[Phase B 证据](https://github.com/cflmy/marqdo-cli/blob/migration/cli-stdlib-phase-b/docs/evidence/2026-11-27-issue-11-phase-b.md) |
+| 统一 CLI/Worker/Bundle 制品输入（ECO-02 核心） | 已落地：integration.sh 由同一根候选派生全部输入，不再使用 View 冻结制品 | 根 `scripts/integration.sh`、[marqdo#7](https://github.com/cflmy/marqdo/issues) |
+| 根组合与切换 | **已晋升**：`main` = `f4e292e`，固定 CLI Phase B `deadf6e` 与六个 std/三个 ext 组件；根生态 CI（pipeline 38）PASS | [M3 证据](evidence/2026-11-27-stdlib-m3-candidate.md)、[根 PR #12](https://github.com/cflmy/marqdo/issues) |
 | M4 发行级验收 | 离线冷安装 PASS（`ubuntu:24.04 --network none`，归档 `sha256:377d2787...`）；多平台不在本线支持矩阵 | [M3 证据的晋升章节](evidence/2026-11-27-stdlib-m3-candidate.md#晋升与-m4-验收) |
 
 ## v2 功能历史索引

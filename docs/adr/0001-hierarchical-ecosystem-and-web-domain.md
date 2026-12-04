@@ -286,15 +286,15 @@ release = "optional"
 
 ```bash
 # 领域仓库：先建立实际子模块并锁定已推送提交
- git submodule add https://git.cflmy.cn/cflmy/marqdo-web-design.git design
+ git submodule add https://github.com/cflmy/marqdo-ext/blob/main/web-design/.git design
  git -C design checkout --detach "$DESIGN_SHA"
- git submodule add https://git.cflmy.cn/cflmy/marqdo-web-preview.git preview
+ git submodule add https://github.com/cflmy/marqdo-ext/blob/main/web-preview/.git preview
  git -C preview checkout --detach "$PREVIEW_SHA"
  git add .gitmodules components.toml design preview
  # 通过本领域测试后 commit、push，获得 WEB_SHA
 
 # 根候选：使用真实领域提交
- git submodule add https://git.cflmy.cn/cflmy/marqdo-ext-web.git extensions/web
+ git submodule add https://github.com/cflmy/marqdo-ext/blob/main/domains/web/.git extensions/web
  git -C extensions/web checkout --detach "$WEB_SHA"
  # 更新根 catalog，先验证嵌套 URL 再检出
  git add .gitmodules components.toml extensions/web

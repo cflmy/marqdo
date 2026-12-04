@@ -1,0 +1,259 @@
+{
+  "schema": "marqdo.public-source-index",
+  "schema_version": 1,
+  "source_root_sha": "d430373b154393271ea3ad5e4908d78e5f6bb3e3",
+  "projection_policy_digest": "sha256:8504168219967d31872114b321fe6e44d7043d666d1fea3c9e256d8e705841e3",
+  "repositories": [
+    {
+      "name": "marqdo-cli",
+      "kind": "component",
+      "branch": "master",
+      "components": [
+        {
+          "id": "cli",
+          "repository": "marqdo-cli",
+          "source_sha": "63562d8ff5b40334366761ff4d3644d0dd5b458d",
+          "public_path": ""
+        }
+      ]
+    },
+    {
+      "name": "marqdo-std",
+      "kind": "domain",
+      "branch": "main",
+      "components": [
+        {
+          "id": "std-core",
+          "repository": "marqdo-std-core",
+          "source_sha": "997a970f9e28ac7ada1384a9f0498d9826c63e77",
+          "public_path": "core"
+        },
+        {
+          "id": "std-collections",
+          "repository": "marqdo-std-collections",
+          "source_sha": "3c93856bf5c5c2a051edc6ab786f484fd0291237",
+          "public_path": "collections"
+        },
+        {
+          "id": "std-text",
+          "repository": "marqdo-std-text",
+          "source_sha": "cf359b9aa0e8a07e13224cf0858d0bc32fbc45ce",
+          "public_path": "text"
+        },
+        {
+          "id": "std-encoding",
+          "repository": "marqdo-std-encoding",
+          "source_sha": "1aab705e5b25445ff03b13dae6c867323d5b9028",
+          "public_path": "encoding"
+        },
+        {
+          "id": "std-data",
+          "repository": "marqdo-std-data",
+          "source_sha": "bcaa3b38a2ea9c17409a20d54fd1ea3832444c04",
+          "public_path": "data"
+        },
+        {
+          "id": "std-io",
+          "repository": "marqdo-std-io",
+          "source_sha": "eb6432f563bf8cb71f885021bdd926b763b45bd9",
+          "public_path": "io"
+        },
+        {
+          "id": "std-fs",
+          "repository": "marqdo-std-fs",
+          "source_sha": "91a4f8ea3a8e6b34c62383fc82a7dffc0b2fd691",
+          "public_path": "fs"
+        },
+        {
+          "id": "std-system",
+          "repository": "marqdo-std-system",
+          "source_sha": "a202a89ef4a4505254d54a9275dd3eb3289a209b",
+          "public_path": "system"
+        },
+        {
+          "id": "std-net",
+          "repository": "marqdo-std-net",
+          "source_sha": "8aad76d87f8b0ab5f563376da12713fb30a5a394",
+          "public_path": "net"
+        }
+      ]
+    },
+    {
+      "name": "marqdo-ext",
+      "kind": "domain",
+      "branch": "main",
+      "components": [
+        {
+          "id": "math",
+          "repository": "marqdo-ext-math",
+          "source_sha": "f7ef25014ae805740a5778914abe8cdb10a5d5b1",
+          "public_path": "math"
+        },
+        {
+          "id": "linalg",
+          "repository": "marqdo-ext-linalg",
+          "source_sha": "773ba9ef2e5dc2f62c984c1702a34a4754519b30",
+          "public_path": "linalg"
+        },
+        {
+          "id": "quantum",
+          "repository": "marqdo-ext-quantum",
+          "source_sha": "33f4780e9e9a9d591c93bb783186f5885ffc9739",
+          "public_path": "quantum"
+        },
+        {
+          "id": "http",
+          "repository": "marqdo-ext-http",
+          "source_sha": "8f8ad5c605888b1aea32996a4c0d2724c06a277b",
+          "public_path": "http"
+        },
+        {
+          "id": "websocket",
+          "repository": "marqdo-ext-websocket",
+          "source_sha": "e79f2e78fa24257202daccd68f6135528c39a417",
+          "public_path": "websocket"
+        },
+        {
+          "id": "ai",
+          "repository": "marqdo-ext-ai",
+          "source_sha": "b5d3803f1277bef879b7a2e88b894108e41a8e7f",
+          "public_path": "ai"
+        },
+        {
+          "id": "mcp",
+          "repository": "marqdo-ext-mcp",
+          "source_sha": "df477bceecf6807295087bab8413b20ffa991526",
+          "public_path": "mcp"
+        },
+        {
+          "id": "crypto",
+          "repository": "marqdo-ext-crypto",
+          "source_sha": "21529b8b25cffc50054897127675b68ded8da6e7",
+          "public_path": "crypto"
+        },
+        {
+          "id": "database",
+          "repository": "marqdo-ext-database",
+          "source_sha": "e86a397c8ebcd8c16049977f55fd320228eaddd8",
+          "public_path": "database"
+        },
+        {
+          "id": "storage",
+          "repository": "marqdo-ext-storage",
+          "source_sha": "6a798f099eaa9e826016bd1555d4e354113531f9",
+          "public_path": "storage"
+        },
+        {
+          "id": "cache",
+          "repository": "marqdo-ext-cache",
+          "source_sha": "0357907e1decf0f4cb3057505a96077cacbe98b1",
+          "public_path": "cache"
+        },
+        {
+          "id": "security",
+          "repository": "marqdo-ext-security",
+          "source_sha": "693901824947422bac4a5f89f2af41b349dbc579",
+          "public_path": "security"
+        },
+        {
+          "id": "browser",
+          "repository": "marqdo-ext-browser",
+          "source_sha": "35c1a75fd00281e82d81f5dea5cdc853c93e9871",
+          "public_path": "browser"
+        },
+        {
+          "id": "document",
+          "repository": "marqdo-ext-document",
+          "source_sha": "eb88be346aa16703877754d5239c4c98421260d2",
+          "public_path": "document"
+        },
+        {
+          "id": "archive",
+          "repository": "marqdo-ext-archive",
+          "source_sha": "6ce22eee809593e2f1390ad01cff7255e05bdd28",
+          "public_path": "archive"
+        },
+        {
+          "id": "engineering",
+          "repository": "marqdo-ext-engineering",
+          "source_sha": "b9f3ddba05f1f2a7df4163087d059aacc07fba79",
+          "public_path": "engineering"
+        },
+        {
+          "id": "regex",
+          "repository": "marqdo-ext-regex",
+          "source_sha": "d5694cdfb0f9a5c6b60d2ba8349d5f24e7f97d2b",
+          "public_path": "regex"
+        },
+        {
+          "id": "datetime",
+          "repository": "marqdo-ext-datetime",
+          "source_sha": "5e2e2a1b34455c123dd5023e4cb958e7c99eeb8b",
+          "public_path": "datetime"
+        },
+        {
+          "id": "web-design",
+          "repository": "marqdo-ext-web-design",
+          "source_sha": "957d6620ddc672f5c8f661b3b43ad2149eaad41a",
+          "public_path": "web-design"
+        },
+        {
+          "id": "web-preview",
+          "repository": "marqdo-ext-web-preview",
+          "source_sha": "37cb3c2916755a08cef34b488c21ff62c7c09160",
+          "public_path": "web-preview"
+        }
+      ]
+    },
+    {
+      "name": "marqdo-tool",
+      "kind": "domain",
+      "branch": "main",
+      "components": [
+        {
+          "id": "conformance",
+          "repository": "marqdo-tool-conformance",
+          "source_sha": "4a6f564ea5b76c7c29e5406e1697e81faa27ac0b",
+          "public_path": "conformance"
+        },
+        {
+          "id": "view",
+          "repository": "marqdo-tool-view",
+          "source_sha": "1749302b4508abc08ac12a49a8ab65a522ff072d",
+          "public_path": "view"
+        },
+        {
+          "id": "knowledge",
+          "repository": "marqdo-tool-knowledge",
+          "source_sha": "e95015e4fcfde49b10a3b822b089a083942ec354",
+          "public_path": "knowledge"
+        },
+        {
+          "id": "prove",
+          "repository": "marqdo-tool-prove",
+          "source_sha": "da39908447c6a176aa7eecaf555b9cb4d5efa70d",
+          "public_path": "prove"
+        },
+        {
+          "id": "lint",
+          "repository": "marqdo-tool-lint",
+          "source_sha": "9ae72667c706fe8e6c0e89f65f5b5bb210a94e15",
+          "public_path": "lint"
+        }
+      ]
+    },
+    {
+      "name": "marqdo-app",
+      "kind": "domain",
+      "branch": "main",
+      "components": [
+        {
+          "id": "app-harness",
+          "repository": "marqdo-app-harness",
+          "source_sha": "31da0f4bff4216e127a2786b0fe3ddc95b38a635",
+          "public_path": "harness"
+        }
+      ]
+    }
+  ]
+}

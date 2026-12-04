@@ -1,0 +1,131 @@
+{
+  "schema": "marqdo.public-ci-plan",
+  "schema_version": 1,
+  "components": {
+    "cli": {
+      "repository": "marqdo-cli",
+      "path": "",
+      "entry": "tools/release/smoke.py",
+      "platforms": ["ubuntu-24.04", "windows-2022", "macos-14"],
+      "commands": [
+        {"name": "format", "run": "cargo fmt --all -- --check"},
+        {"name": "clippy", "run": "cargo clippy --workspace --all-targets -- -D warnings"},
+        {"name": "build", "run": "cargo build --locked --release -p marqdo-cli -p marqdo-provider-worker"},
+        {"name": "test", "run": "cargo test --workspace --locked"}
+      ],
+      "requires": {"cli": false, "bundle": false}
+    },
+    "std-collections": {
+      "repository": "marqdo-std",
+      "path": "collections",
+      "entry": "scripts/test.sh",
+      "platforms": ["ubuntu-24.04"],
+      "commands": [{"name": "component-tests", "run": "bash scripts/test.sh"}],
+      "requires": {"cli": true, "bundle": false}
+    },
+    "std-data": {
+      "repository": "marqdo-std",
+      "path": "data",
+      "entry": "scripts/test.sh",
+      "platforms": ["ubuntu-24.04"],
+      "commands": [{"name": "component-tests", "run": "bash scripts/test.sh"}],
+      "requires": {"cli": true, "bundle": false}
+    },
+    "std-fs": {
+      "repository": "marqdo-std",
+      "path": "fs",
+      "entry": "scripts/test.sh",
+      "platforms": ["ubuntu-24.04"],
+      "commands": [{"name": "component-tests", "run": "bash scripts/test.sh"}],
+      "requires": {"cli": true, "bundle": false}
+    },
+    "std-io": {
+      "repository": "marqdo-std",
+      "path": "io",
+      "entry": "scripts/test.sh",
+      "platforms": ["ubuntu-24.04"],
+      "commands": [{"name": "component-tests", "run": "bash scripts/test.sh"}],
+      "requires": {"cli": true, "bundle": false}
+    },
+    "std-system": {
+      "repository": "marqdo-std",
+      "path": "system",
+      "entry": "scripts/test.sh",
+      "platforms": ["ubuntu-24.04"],
+      "commands": [{"name": "component-tests", "run": "bash scripts/test.sh"}],
+      "requires": {"cli": true, "bundle": false}
+    },
+    "std-text": {
+      "repository": "marqdo-std",
+      "path": "text",
+      "entry": "scripts/test.sh",
+      "platforms": ["ubuntu-24.04"],
+      "commands": [{"name": "component-tests", "run": "bash scripts/test.sh"}],
+      "requires": {"cli": true, "bundle": false}
+    },
+    "web-design": {
+      "repository": "marqdo-ext",
+      "path": "web-design",
+      "entry": "scripts/ci.sh",
+      "platforms": ["ubuntu-24.04"],
+      "commands": [{"name": "component-tests", "run": "bash scripts/ci.sh"}],
+      "requires": {"cli": true, "bundle": false}
+    },
+    "web-preview": {
+      "repository": "marqdo-ext",
+      "path": "web-preview",
+      "entry": "scripts/ci.sh",
+      "platforms": ["ubuntu-24.04"],
+      "commands": [{"name": "component-tests", "run": "bash scripts/ci.sh"}],
+      "requires": {"cli": true, "bundle": false}
+    },
+    "view": {
+      "repository": "marqdo-tool",
+      "path": "view",
+      "entry": "scripts/acceptance.sh",
+      "platforms": ["ubuntu-24.04"],
+      "commands": [{"name": "component-tests", "run": "bash scripts/acceptance.sh"}],
+      "requires": {"cli": true, "bundle": true}
+    },
+    "knowledge": {
+      "repository": "marqdo-tool",
+      "path": "knowledge",
+      "entry": "scripts/ci.sh",
+      "platforms": ["ubuntu-24.04"],
+      "commands": [{"name": "component-tests", "run": "bash scripts/ci.sh"}],
+      "requires": {"cli": true, "bundle": false}
+    },
+    "prove": {
+      "repository": "marqdo-tool",
+      "path": "prove",
+      "entry": "scripts/package-tool.sh",
+      "platforms": ["ubuntu-24.04"],
+      "commands": [{"name": "component-tests", "run": "bash scripts/package-tool.sh"}],
+      "requires": {"cli": true, "bundle": false}
+    },
+    "lint": {
+      "repository": "marqdo-tool",
+      "path": "lint",
+      "entry": "scripts/package-tool.sh",
+      "platforms": ["ubuntu-24.04"],
+      "commands": [{"name": "component-tests", "run": "bash scripts/package-tool.sh"}],
+      "requires": {"cli": true, "bundle": false}
+    },
+    "conformance": {
+      "repository": "marqdo-tool",
+      "path": "conformance",
+      "entry": "scripts/build_all.sh",
+      "platforms": ["ubuntu-24.04"],
+      "commands": [{"name": "component-tests", "run": "bash scripts/build_all.sh"}],
+      "requires": {"cli": true, "bundle": false}
+    },
+    "app-harness": {
+      "repository": "marqdo-app",
+      "path": "harness",
+      "entry": "scripts/ci.sh",
+      "platforms": ["ubuntu-24.04", "windows-2022", "macos-14"],
+      "commands": [{"name": "component-tests", "run": "bash scripts/ci.sh"}],
+      "requires": {"cli": false, "bundle": false}
+    }
+  }
+}

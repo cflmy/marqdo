@@ -1,0 +1,191 @@
+# Reusable platform build contract (issue #114 section 7).
+#
+# Runs the governed build commands on a real native runner and publishes the
+# build outputs of this run as artifacts. It does not create releases; release
+# assets are frozen only by release.yml after evidence review.
+name: platform-build
+
+on:
+  workflow_call:
+    inputs:
+      root_ref:
+        required: true
+        type: string
+      repository_name:
+        required: true
+        type: string
+      component_id:
+        required: true
+        type: string
+      component_path:
+        required: true
+        type: string
+      entry:
+        required: true
+        type: string
+      platform:
+        required: true
+        type: string
+      commands_json:
+        required: true
+        type: string
+      requires_cli:
+        required: false
+        default: false
+        type: boolean
+      requires_bundle:
+        required: false
+        default: false
+        type: boolean
+      cli_url:
+        required: false
+        default: ""
+        type: string
+      cli_sha256:
+        required: false
+        default: ""
+        type: string
+      bundle_url:
+        required: false
+        default: ""
+        type: string
+      bundle_sha256:
+        required: false
+        default: ""
+        type: string
+      version:
+        required: false
+        default: ""
+        type: string
+      artifact_name:
+        required: false
+        default: build-assets
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ inputs.component_id }} ${{ inputs.version }} on ${{ inputs.platform }}
+    runs-on: ${{ inputs.platform }}
+    timeout-minutes: 360
+    env:
+      MARQDO_CI_OUT: ${{ github.workspace }}/ci-out
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Checkout candidate source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Checkout the governed contract
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: cflmy/marqdo
+          ref: ${{ inputs.root_ref }}
+          path: .contract
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Validate dispatch identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s' "$VERSION" | grep -Eq '^[0-9A-Za-z.-]+$'
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Materialize the approved plan
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          commands = json.loads('''${{ inputs.commands_json }}''')
+          plan = {
+              "schema": "marqdo.ci-plan",
+              "schema_version": 1,
+              "repository": "${{ inputs.repository_name }}",
+              "jobs": [{
+                  "component": "${{ inputs.component_id }}",
+                  "repository": "${{ inputs.repository_name }}",
+                  "path": "${{ inputs.component_path }}",
+                  "entry": "${{ inputs.entry }}",
+                  "platform": "${{ inputs.platform }}",
+                  "commands": commands,
+                  "requires": {
+                      "cli": ${{ inputs.requires_cli }},
+                      "bundle": ${{ inputs.requires_bundle }},
+                  },
+              }],
+          }
+          with open("ci-plan.json", "w", encoding="utf-8") as handle:
+              json.dump(plan, handle, indent=2)
+          PY
+      - name: Fetch approved CLI runtime
+        if: inputs.cli_url != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .contract/scripts/public/fetch-runtime.py \
+            --url "${{ inputs.cli_url }}" \
+            --sha256 "${{ inputs.cli_sha256 }}" \
+            --out "$RUNNER_TEMP/cli-runtime"
+          mkdir -p "$RUNNER_TEMP/cli"
+          case "$(basename "${{ inputs.cli_url }}")" in
+            *.tar.gz|*.tgz) tar -xzf "$RUNNER_TEMP/cli-runtime" -C "$RUNNER_TEMP/cli" ;;
+            *.zip) unzip -q "$RUNNER_TEMP/cli-runtime" -d "$RUNNER_TEMP/cli" ;;
+            *) cp "$RUNNER_TEMP/cli-runtime" "$RUNNER_TEMP/cli/marqdo" ;;
+          esac
+          chmod +x "$RUNNER_TEMP/cli/marqdo" 2>/dev/null || true
+          echo "MARQDO_BIN=$RUNNER_TEMP/cli/marqdo" >> "$GITHUB_ENV"
+      - name: Fetch approved stdlib Bundle
+        if: inputs.bundle_url != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .contract/scripts/public/fetch-runtime.py \
+            --url "${{ inputs.bundle_url }}" \
+            --sha256 "${{ inputs.bundle_sha256 }}" \
+            --out "$RUNNER_TEMP/bundle.zip"
+          mkdir -p "$RUNNER_TEMP/bundle"
+          unzip -q "$RUNNER_TEMP/bundle.zip" -d "$RUNNER_TEMP/bundle"
+          echo "MARQDO_STDLIB_DIR=$RUNNER_TEMP/bundle" >> "$GITHUB_ENV"
+      - name: Set up Rust toolchain
+        if: inputs.component_id == 'cli' || inputs.component_id == 'app-harness' || inputs.component_id == 'view' || inputs.component_id == 'lint' || inputs.component_id == 'prove' || inputs.component_id == 'knowledge'
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+      - name: Rust cache
+        if: inputs.component_id == 'cli' || inputs.component_id == 'app-harness'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - name: Set up Node.js for MQDH
+        if: inputs.component_id == 'app-harness'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.22.3
+      - name: Run governed plan
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .contract/scripts/public/run-plan.py --plan ci-plan.json \
+            --work-dir "$GITHUB_WORKSPACE"
+      - name: Freeze build identity
+        shell: bash
+        run: |
+          mkdir -p "$MARQDO_CI_OUT"
+          {
+            echo "component=${{ inputs.component_id }}"
+            echo "version=$VERSION"
+            echo "platform=${{ inputs.platform }}"
+            echo "source_sha=$(git rev-parse HEAD)"
+            echo "runner_image=${{ inputs.platform }}"
+            echo "run_id=${GITHUB_RUN_ID}"
+            echo "run_attempt=${GITHUB_RUN_ATTEMPT}"
+          } > "$MARQDO_CI_OUT/build-identity.txt"
+      - name: Upload build assets
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ inputs.artifact_name }}
+          path: |
+            ${{ env.MARQDO_CI_OUT }}
+            dist
+          if-no-files-found: error
+          retention-days: 7
+          include-hidden-files: true

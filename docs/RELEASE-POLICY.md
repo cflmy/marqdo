@@ -1,7 +1,7 @@
 # 公开发行政策：按产品、平台与能力范围接受
 
 本文是 Marqdo 主仓库唯一现行的**公共预发布（Beta/RC）与公开发行数据**政策。
-它落实 [marqdo#85](https://git.cflmy.cn/cflmy/marqdo/issues/85) 的范围化发行决定，
+它落实 [marqdo#85](https://github.com/cflmy/marqdo/issues) 的范围化发行决定，
 并取代此前把“全部平台、全部 active 组件、全部 Stable 门禁”同时列为公共 Beta
 共同前置条件的表述。长期多平台目标、Stable/LTS 义务和真实证据标准不变。
 
@@ -35,7 +35,7 @@
 | RC | 面向明确正式版范围的候选 | `-rc.N` | 按拟发布 Stable 的门禁验收，不借 RC 规避门禁 |
 | Stable | 稳定发行 | 无预发布后缀 | 全部公开支持范围完成正式验收与维护承诺 |
 
-- 渠道由真实版本字符串决定，并与 Gitea Release 的 prerelease 标记一致。
+- 渠道由真实版本字符串决定，并与 GitHub Release 的 prerelease 标记一致；Gitee 镜像沿用同一 tag 与标记。
   已存在的合格 Beta/RC 按原渠道展示；需要新发行时创建新的不可变版本并重新验收。
 - 版本号由责任组件仓库决定，主仓库不另建全生态版本权威，也不手工维护“最新版本表”。
 - 应用（app）产品的发行 tag 为 `mqdh-v<version>`；接受记录中的应用组件可以声明一个与产品版本不同的运行时发行版本（例如 MQDH beta 固定已接受的 `marqdo-cli` RC）。
@@ -52,6 +52,7 @@
 | 2026-12-02 | 根投影 `v3.0.0-beta.2`（revision 1）与官网 `/data/` 生产接入 | `superseded`，官网已前进到后续 revision |
 | 2026-12-03 | 维护者批准 `marqdo-app-harness#31`：Tauri 2 为 MQDH 唯一桌面封装，三平台主产物 deb/NSIS/DMG | `accepted`（架构决定） |
 | 2026-12-03 | MQDH Tauri Linux `.deb` 候选（范围化 Beta） | 以组件 Release、根接受记录与投影 revision 为准 |
+| 2026-12-04 | marqdo#114：内部领域聚合重组、公共源码投影、GitHub Actions 唯一构建、GitHub/Gitee 双源发行迁移 | 进行中；本次迁移完成前旧 Gitea Release/接受记录仍是历史发行事实，新发行必须走 GitHub Actions 与公共投影 |
 
 历史状态只通过 Gitea Release/评论追溯；不得据此再维护第二份“当前版本表”。
 
@@ -72,11 +73,11 @@ MQDH 是一个产品 × 平台 × 版本 × 能力范围的应用发行，桌面
   `build-verified` 或 `UNVERIFIED`。
 - 安装器与 portable 归档共用同一 `mqdh-release.json` / `release-evidence.json`
   合同；安装器以追加 `installers` 字段登记，不建立第二套版本表。
-- MQDH 应用的 CI/CD 由 GitHub Actions 第二远程执行（`marqdo-app-harness#33`）：
-  源码/工单/tag/Release/接受仍以 Gitea 为唯一权威；GitHub 只构建同一 Gitea
-  源 SHA 并回传最终字节。证据必须包含 `ci.provider=github-actions`、workflow、
-  run_id/run_url 与 `head_sha`；`reconcile-releases.py` 校验 run success、
-  `head_sha` 等于权威源 SHA 与 run-name 中的源 SHA，无 success 时保持 blocked。
+- MQDH 应用发行由公共 `marqdo-app` 仓的 GitHub Actions 工作流执行（三平台原生矩阵）：
+  内部源 SHA → 公共投影 SHA → Actions 实际 checkout → 最终安装器字节链路必须可核验。
+  证据包含 workflow、run_id/run_attempt/run_url、实际 checkout SHA、平台、资产
+  size/sha256；发布由 `release.yml` 在受保护环境创建 GitHub Release，Gitee 由
+  `mirror.yml` 镜像同一 tag 与原始字节。无真实 run/匿名回读时保持 `blocked`。
 - Windows 安装器签名、SmartScreen 状态与 macOS 公证状态必须真实记录；无凭据时如实
   `unsigned`，不得伪造可信标识。
 
@@ -100,7 +101,7 @@ MQDH 是一个产品 × 平台 × 版本 × 能力范围的应用发行，桌面
 
 | 编号 | 要求 | 最低证据 |
 | --- | --- | --- |
-| B0-01 | 发布来源可信，tag 与实际源提交一致 | Gitea tag→SHA、同 SHA CI（组件用 Woodpecker，MQDH 应用用 GitHub Actions 且 `head_sha`=源 SHA） |
+| B0-01 | 发布来源可信，tag 与实际源提交一致 | GitHub tag→公开提交 SHA、GitHub Actions run/job、实际 checkout 与 `SOURCE_MAP.json` 映射；Gitee 同 tag/commit |
 | B0-02 | 资产完整，发布字节与验收字节一致 | 资产名/大小/SHA256，下载回读 |
 | B0-03 | 无已知未控制的严重安全风险 | 安全相关检查与已知问题审查 |
 | B0-04 | 无已知严重数据损坏/不可恢复升级风险 | 真实使用路径测试；升级时给出恢复方案 |
@@ -174,7 +175,7 @@ Bundle 记录的每个组件源 SHA = 根 gitlink；资产与 `release-evidence.
 接受记录（`--acceptance` 可重复），把各产品的 offer 合并进同一不可变快照与
 当前指针，避免官网为不同产品读取不同数据源。它从以下真实输入派生：
 
-1. `scripts/reconcile-releases.py --plan --report-out` 的已核验发布事实；
+1. GitHub Release/镜像与 `SOURCE_MAP.json` 的已核验发布事实（`scripts/public/reconcile-public.py` 报告）；
 2. `docs/release-acceptance/` 中通过上述校验的接受记录；
 3. 固定根提交的递归组件目录（`components.toml` + gitlink + `.gitmodules`）。
 
@@ -199,10 +200,11 @@ Bundle 记录的每个组件源 SHA = 根 gitlink；资产与 `release-evidence.
 
 ## 8. CI 与权限边界
 
-- 源码、Issue、Release 与真实资产由 Gitea 托管；**CI/CD 只有一套实现**：生态/组件与根对账使用 Woodpecker，MQDH 应用使用 GitHub Actions 第二远程（`marqdo-app-harness#33`，逐字节镜像同一 Gitea 提交、`head_sha`=源 SHA）。不新增 Gitea Actions 或第二套产品构建实现。
+- 内部源码、Issue 与合并权威仍在自建 Gitea；**公共源码、官方 Release 与 CI/CD 只有一套实现**：GitHub Actions 是唯一构建/测试/打包/发布平台，GitHub 是原始 Release 渠道，Gitee 是同一字节的国内镜像。Woodpecker、Gitea Actions、Gitee Go 与任何第二远程构建均退出生产与候选验收。公共 runner 不持有 Gitea 凭证。
 - Reconcile 只读核验并协调追踪 Issue，不合并、不推送、不扩大权限。
-- 发布权限、签名密钥与真实模型 Secret 只在受保护流水线/维护者处；本政策不授予
-  任何自动化发版权限。tag/Release 需要维护者在冻结 SHA 上明确批准。
+- 发布权限、签名密钥与真实模型 Secret 只在受保护的 GitHub environment/维护者处；本政策不授予
+  任何自动化发版权限。tag/Release 需要维护者在冻结 SHA 上明确批准；PR/fork 工作流
+  不接触 secrets，不执行外部 PR 代码。
 - 修复与发布失败保留真实日志，用新候选重试；已发布 tag/资产不可变。
 
 ## 9. 当前范围
@@ -217,7 +219,7 @@ Bundle 记录的每个组件源 SHA = 根 gitlink；资产与 `release-evidence.
 | View / Lint / Knowledge / Prove 正式发行 | 独立跟踪，不阻塞 `marqdo` 基础发行 |
 | `mqdh` 应用发行 / Linux x86_64 (glibc ≥2.39) | 纳入公共 Beta（`0.1.0-beta.1`，Beta 渠道，便携工作台归档 + 用户级安装；原生桌面壳与自动安装为延期项），管理运行时固定 `marqdo-cli v3.0.0-rc.7` |
 | MQDH / AI 真实模型 | MQDH 发布范围不包含真实模型对话的门禁声明；该能力独立跟踪 |
-| 官网生产数据接入 | 已完成：根 Release `v3.0.0-beta.2` 的 revision 1 投影由官网发布构建承载，`/data/` 与站点同次部署；下载入口只读消费已接受发行 |
+| 官网生产数据接入 | 已完成：根 Release `v3.0.0-beta.2` 的 revision 1 投影由官网发布构建承载，`/data/` 与站点同次部署；marqdo#114 迁移后官网改读 GitHub 原始 Release 与 Gitee 镜像状态（迁移验证前保持现有数据） |
 
 ## 10. 变更与回滚
 

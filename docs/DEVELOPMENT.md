@@ -2,6 +2,8 @@
 
 生态采用**逐层候选晋升**：功能仓库修实现，领域聚合仓库固定组合并做领域验收，主仓库固定整个递归树并做生态验收。任何一层失败都停在该层，不让未验证组合进入受保护的分支；回退根 gitlink 即可复现上一个已接受组合，不重写子仓库历史。
 
+**CI 权威只有 GitHub Actions**：内部 Gitea 保留源码、工单与合并权威；公共候选由唯一投影器 `scripts/project-source.py` 生成到 GitHub 公共仓后触发 Actions。内部候选状态核对 GitHub run/job 与公开映射，不使用 Woodpecker（已退出）或第二套构建平台。
+
 ## 责任仓库与工单
 
 1. 先确定唯一责任仓库：功能行为在功能仓库；领域合同、示例与组合在领域聚合仓库；gitlink、跨领域集成、发行组合与治理在主仓库。拿不准时按“第一个违反公开合同的所有者”定责，而不是按错误最后显示的仓库。
@@ -37,7 +39,7 @@ bash scripts/integration.sh                # 生态候选：真实 CLI 制品 + 
 - 未知的 active 入口、未声明的 gitlink、目录与 catalog 不一致都必须让候选失败。`planned` 不进入验收计数。
 - `python3 scripts/check-layout.py --active-entries` 从已验证的根与领域 checkout 输出验收计划。根集成按依赖顺序使用同一次安装的 CLI 和 Bundle 执行计划，领域验收晚于其 active 子组件。通用入口接收 `MARQDO_BIN`、`MARQDO_STDLIB_DIR` 和 `MARQDO_CI_OUT`，已有公共契约、真实 Tool 冷安装等组合门禁继续使用各自的现有入口。
 - 根 Web 组合检查对该次构建的 Preview Tool 执行冷安装、`check`、`preview` 和 `handoff`。生产浏览器验收由 Web 聚合仓已有的 `scripts/domain-acceptance.sh` 负责。
-- 根 `eco` 在 PR、`main` 推送和显式手动运行时执行。PR 始终保留 `layout` 状态。仅改动根 `README.md` 或 `docs/evidence/` 下的 Markdown 记录时，自动运行只执行轻量结构校验和脚本测试。混合改动、其他路径、缺失变更列表和手动运行都执行递归检出及完整生态验收。
+- 内部合并前的结构门禁在本仓执行：`check-layout.py --checkouts`、`check-repo-conventions.py`、`tests/integration`。完整生态验收由根公共仓的可复用 `integration.yml` 在 GitHub Actions 上用固定公开 CLI/Bundle 制品执行；内部 Gitea PR 的状态核对 Actions 结果与精确公开映射。根仓不再有推送式全仓构建。
 
 ## 三层验收
 
@@ -56,6 +58,14 @@ bash scripts/integration.sh                # 生态候选：真实 CLI 制品 + 
 - 组合验收入口是根仓库的 `scripts/acceptance-stdlib.py`：只接受显式 `--cli` 与 `--bundle`（或按根 gitlink 构建），运行各 active 组件的 `entry`、跨仓组合 fixture（别名、Table 切分、默认 Bundle smoke）和必须失败的负例；提供 `--pack-tool` 时用 CLI 自己的打包器做两次确定性打包并核对摘要。CLI 自身打包请使用 Phase A 之后的 `--stdlib-dir` 输入，不再默认读取 CLI 源码树。
 - 统一制品输入已落地（ECO-02 核心）：`scripts/integration.sh` 不再从 View 的冻结脚本取 CLI 制品，而是由同一根候选派生全部输入——根唯一生产者 `scripts/build-stdlib.py` 按固定 gitlink 生成 Bundle；`cli/` 固定提交构建 CLI 与 Worker；`cli/tools/release/package.py --stdlib-dir <Bundle>` 生成发行归档；随后 Conformance、View、Knowledge、Prove、Lint 与根 `acceptance-stdlib.py` 全部使用同一安装后二进制与相邻 Bundle。任何消费者都不能决定 CLI 版本，也不再有浮动或隐式制品。
 - 组件验收只读取传入制品，不自行下载未知版本；开发目录覆盖入口（如 `MARQDO_STDLIB_DIR`）不得当作发行行为。缺失、摘要不符或平台不符必须拒绝。
+
+## 公共源码投影与候选回写
+
+1. 维护者批准内部候选后，用 `python3 scripts/project-source.py --repo <public> --root-revision <frozen-sha>` 生成公共源码；工具只读冻结 Git 对象，展开领域 gitlink、扫描凭证/私有路径/危险链接、生成 `SOURCE_MAP.json` 并创建一次公开提交，同一 commit 推送到 GitHub 与 Gitee。
+2. CLI 公共仓先投影；根公共仓的 `PUBLIC_SOURCE_MAP.json` 记录已发布的 CLI 公共 ref；四个领域公共仓的薄入口工作流再以**精确根公共 commit SHA** 调用根可复用工作流。
+3. GitHub Actions 的 candidate/component/platform-build 产生构建与测试证据；只有真实 run/job 成功且 `head_sha`、实际 checkout、`SOURCE_MAP.json` 与冻结候选精确对应时才可回写内部候选状态。`run-name` 或分支名不构成身份证据。
+4. 投影候选通过后推进公共 main；未通过的候选不得作为正式 Release 或推荐下载。Gitee 只同步已批准 public ref 与已核验 Release 字节，不构建。
+5. 公共仓的社区 PR 只运行无秘密检查，结果不能直接作为内部批准；批准补丁回流内部责任仓后重新走同一 CI 与投影。
 
 ## 影响范围与调度
 
@@ -82,9 +92,9 @@ bash scripts/integration.sh                # 生态候选：真实 CLI 制品 + 
 
 经过授权的 webhook 入口由根 `scripts/webhook-adapter.py` 实现：先以仓库 webhook secret 校验 `X-Gitea-Signature`（HMAC-SHA256）原始 body，再只接受 `push`（非删除）与 `pull_request`（opened/synchronized/reopened）事件；仓库必须来自 accepted 根图的远端允许列表，base 使用 accepted 图当前固定 SHA（payload base 只作 hint），CI 聚合要求至少一个状态且全部 success、URL 为允许 CI 主机上的 https。校验通过后交给同一 `candidate-notify.py` 做可达性/去重/重放/基线重验与影响分析，输出计划（不合并、不推送、不建 PR）。通知丢失的恢复由同一脚本 `--reconcile` 承担：扫描允许列表仓库的开放 PR 与 head statuses，对未入账的成功候选执行同一验证（幂等状态文件，重复运行只报 duplicate）；API transient 错误有限退避重试，401/403 立即失败，不把触发成功当作下游已处理。外部不可信 PR、未批准 gitlink 或脚本不得在拥有跨仓库写权限/发版密钥的 runner 中运行；区分只读 checkout/test token、受限 issue/PR token、受保护发布权限。日志不得输出凭证、完整 Analysis 或生产 API key。
 
-正式发布对账使用 `python3 scripts/reconcile-releases.py --plan --published-after <ISO-8601 时间>`。从固定根及领域 tree 解析受管仓库，核对 Gitea tag、组件 `release-evidence.json`（应用额外核对 `mqdh-release.json` 与运行时依赖）、同 SHA 组件 CI（Woodpecker，或证据声明 `ci.provider=github-actions` 时按 GitHub Actions API 校验 `head_sha`=源 SHA 与 run success）和资产字节摘要。根 `reconcile` 工作流从当前受保护的 `main` 串行运行，只检出领域聚合仓，使用 `gitea_reconcile_token` 以专用非管理员账号写追踪工单。`historical-baseline` 表示已登记历史输入，`blocked` 表示发布验证未通过，`tracked` 表示已记录经验证的发布。扫描完整且追踪写入成功时，已报告的发布阻塞保留为 `blocked`，工作流仍成功结束。消费者验收和父级接受均需各自的 CI 与 PR 证据。
+公开发行事实由 GitHub Actions 产生：`release.yml` 在受保护 environment 中创建 GitHub Release 并匿名回读资产；`mirror.yml` 把同一 tag 与原字节上传 Gitee 并匿名回读；`reconcile.yml` 每日只读核对六个公共仓的 ref/SOURCE_MAP/Release/镜像状态并输出报告。任何镜像 pending/failed 只影响可用性记录，不改变已验收字节身份，也不能据此宣称双源成功。`historical-baseline` 表示已登记历史输入，`blocked` 表示验证未通过，`tracked` 表示已记录经验证的发布。扫描完整但存在阻塞时工作流仍成功结束并保留真实状态。消费者验收和父级接受均需各自的 CI 与 PR 证据。
 
-消费者通过已接受 Git 树里的 `.woodpecker/upstream.yml` 接入派发。根只在该消费者的受保护默认分支精确匹配 gitlink 时触发，发送本仓任务编号和幂等键。Woodpecker 原生触发要求项目级 push 权限，该角色同时可以管理该项目的 CI secret。仅把这一角色授予专用非管理员 `marqdo-reconcile` 在已接入的消费者仓，并通过 Woodpecker 登录为该账号生成 token。根仓 `woodpecker_reconcile_token` 限于受保护 `main` 的 manual/cron 配置，部署时核对账号和具体仓权限。触发凭据只在根协调步骤使用，消费者测试无需该凭据。根报告通过已存在的同任务 Woodpecker 流水线识别重复或失联的触发结果。派发身份未配置或权限未就绪时，报告记录 `dispatch_status=unavailable` 和 `dispatch_error`，扫描与发布追踪仍完成且不被该基础设施限制判失败；权限阻塞单独登记，不能据此伪造已派发。
+消费者回归由根公共仓 `integration.yml` 与受影响组件的公共工作流执行，输入是已冻结的公开 CLI/Bundle 制品摘要；不再有 `.woodpecker/upstream.yml` 派发、Woodpecker token 或第二套触发通道。缺少批准制品时明确 `UNVERIFIED`，不伪造已派发或已通过。
 
 对已验证的发布，`--plan` 计算直接 active 消费者的输入摘要。受保护 `--apply` 按发布和消费者登记一条任务，基线变化时在原任务中记录新输入。输入附精确资产、依赖、消费者基线和根追踪编号。下游独立 CI 及批准后的晋升基于各自的真实结果。
 
@@ -92,11 +102,11 @@ bash scripts/integration.sh                # 生态候选：真实 CLI 制品 + 
 
 公共 Beta/RC 按 [公开发行政策](RELEASE-POLICY.md) 的“产品 × 平台 × 版本 × 能力范围”接受；Stable/正式全生态发行仍执行全部 active 组件与完整测试，范围化政策不放宽 Stable 门禁。以下链路把一次真实发行送到用户，四个事实分别记录、互不推导：
 
-1. **组件发行**：CLI/标准库/Tool 使用各自的 `release-evidence.json`；应用（app）使用 `mqdh-release.json` + 应用 `release-evidence.json`，记录 `app.source_sha`、平台、归档 size/sha256 与已测试运行时依赖 SHA。`reconcile-releases.py` 对两类发行走同一核验路径（tag→完整 SHA、同 SHA 且 `head_sha`=源 SHA 的 CI、资产匿名逐字节回读、依赖与根 gitlink 一致），不为应用另建协议。
-2. **根接受**：`docs/release-acceptance/<product>-<platform>-<version>.json` 记录产品、平台、版本、渠道、能力范围、组件发行身份、运行时/Bundle 依赖、门禁与 deferred；应用可以固定一个与产品版本不同的运行时发行版本。
-3. **公开投影**：`scripts/project-release.py` 可重复传入多份接受记录，合并为一个不可变快照并生成多个 product offer；只有 `decision=accepted` 且资产、依赖与目录 DAG 全部核验通过的发行才能进入推荐。
+1. **组件发行**：CLI/标准库/Tool/应用使用各自现行的 `release-evidence.json`（应用另加 `mqdh-release.json`），记录源码 SHA、构建 run/job、平台、资产 size/sha256 与已测试运行时依赖。`release.yml` 校验冻结资产并在 GitHub 创建原始 Release；`mirror.yml` 把同一字节与 tag 镜像到 Gitee，两者都做匿名回读。
+2. **根接受**：`docs/release-acceptance/<product>-<platform>-<version>.json` 记录产品、平台、版本、渠道、能力范围、组件发行身份、GitHub Actions 证据、运行时/Bundle 依赖、门禁与 deferred；应用可以固定一个与产品版本不同的运行时发行版本。
+3. **公开投影**：`scripts/project-release.py` 可重复传入多份接受记录，合并为一个不可变快照并生成多个 product offer；只有 `decision=accepted`、GitHub Release 与 Gitee 同一字节可用、资产/依赖/目录 DAG 全部核验通过的发行才能进入推荐。
 4. **官网**：只读消费根 Release 携带的 `current.json` 与不可变快照。生产构建 `npm run build:release` 用 `MARQDO_DATA_ROOT_SHA` 固定根提交、从 `MARQDO_DATA_RELEASE`（根 Release 资产基址）读取投影，并把同一份 `current.json`/快照随站点部署到 `/data/`；manual 生产触发必须提供这两个流水线变量，缺失时 fail-closed。Preview 与普通构建不含 `/data/`、保持 `noindex`。
-5. **证据唯一**：发行身份以 Gitea Release、接受记录与根 Release 资产为准；`docs/evidence/` 只记录当次执行的可复现细节，被后续发行取代时在文首标注 `superseded` 并链接现行权威。进度与一次性结论写 Issue/PR 评论，不写入仓库文档。
+5. **证据唯一**：发行身份以 GitHub Release（原始）、Gitee 同字节镜像、接受记录与根投影为准；`docs/evidence/` 只记录当次执行的可复现细节，被后续发行取代时在文首标注 `superseded` 并链接现行权威。进度与一次性结论写 Issue/PR 评论，不写入仓库文档。
 
 ## 发行与回滚
 

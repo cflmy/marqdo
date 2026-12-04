@@ -1,30 +1,57 @@
 # 架构与所有权
 
-自建 Git `git.cflmy.cn/cflmy` 是代码、工单和合并的权威，`ci.cflmy.cn` 是 CI 权威，GitHub 仅作镜像或分发渠道。主仓库维护生态组件关系、精确组合、跨组件验收、发行与责任治理；领域聚合仓库维护本领域的合同与组合验收；功能仓库拥有唯一实现、测试和缺陷修复。
+Marqdo 的**内部源码权威**是自建 Git `git.cflmy.cn/cflmy`；**唯一权威 CI/CD 与官方制品生产平台**是 GitHub Actions；**公共源码与发行分发**由 GitHub（国际）与 Gitee（国内镜像）承担。Woodpecker 已退出生产与候选验收流程。本文定义三种粒度彼此独立：
+
+- **开发治理粒度**：内部多仓，每个组件拥有唯一实现、测试与缺陷责任。
+- **公共源码粒度**：领域聚合快照，用户无需内部 Gitea 凭证即可获取完整可构建源码。
+- **发行粒度**：每个可发行组件独立的 SemVer、Tag 前缀、证据与制品；GitHub 原始 Release，Gitee 同字节镜像。
 
 ## 三种关系，不得混用
 
 | 关系 | 表达载体 | 用途 | 约束 |
 | --- | --- | --- | --- |
-| 治理树 | `.gitmodules` + Git tree gitlink + 每层 `components.toml` | 源码归属、父级与提交身份 | 每个组件只有一个父级；全局 ID 与权威远端唯一；Gitlink 是提交身份唯一权威，`.gitmodules` 是权威远端唯一记录 |
+| 治理树 | 根/领域 `.gitmodules` + Git tree gitlink + 每层 `components.toml` | 源码归属、父级与提交身份 | 每个组件只有一个父级；全局 ID 与权威远端唯一；Gitlink 是提交身份唯一权威，`.gitmodules` 是权威远端唯一记录 |
 | 构建/制品依赖 DAG | `requires` 与真实 package/Cargo/Tool/Bundle 依赖 | 编译、打包、发行装配顺序 | 可以跨治理树；必须有向无环；聚合节点不是可被程序 import 的包 |
 | 协同验收关系 | `checks_with` | 跨组件测试与消费者回归 | 不是安装依赖；允许互相测试；调度固定点必须去重且不得互相等待形成死锁 |
 
 组件关系不能由目录物理位置推导，也不能把兄弟仓库的源码路径当作公开依赖。`requires` 只表达真实直接构建或制品依赖，禁止把计划假想写成实际依赖。
 
-## 治理树与分层
+## 内部治理树（最多两级 Gitlink）
 
-治理树最多两级 Gitlink：**根仓库 → 领域聚合仓库 → 功能仓库**（主仓库→领域→功能，深度 2）。新增三级 gitlink 需要生态 ADR 和真实跨仓维护收益，默认拒绝。目录层级不等于运行时依赖层级。
+```text
+marqdo                          # 根：治理 / 发行索引 / 公共投影 / 工作流合同
+├── cli/                        # marqdo-cli，直属核心功能仓（core，release=base）
+├── stdlib/                     # marqdo-std 领域聚合（domain，release=base）
+│   └── core/ collections/ data/ text/ encoding/ io/ fs/ net/ system/
+├── extensions/                 # marqdo-ext 领域聚合（domain，release=none）
+│   ├── math/ linalg/ quantum/ http/ websocket/ ai/ mcp/ crypto/ ...
+│   ├── web-design/ web-preview/         # 原 Web 领域功能仓，直接归属 Ext
+│   └── domains/web/                     # Web 作者合同与组合验收（逻辑子域，不是 gitlink）
+├── tools/                      # marqdo-tool 领域聚合（domain，release=none）
+│   └── view/ knowledge/ prove/ lint/ conformance/
+└── apps/                       # marqdo-app 领域聚合（domain，release=none）
+    └── harness/                # marqdo-app-harness，kind=app，release=optional
+```
 
+- **根**只登记 `cli` 与四个领域聚合；领域后代只在领域仓库自己的 `components.toml` 登记。根不再直接登记标准库、扩展、Tool 或应用叶。
 - **领域（`kind = "domain"`）**：工程治理角色，不是语言层也不是运行协议。领域仓库只登记直属子组件，可拥有 `components.toml`、`.gitmodules`、领域公共规范、跨组件集成测试、综合示例、发布装配脚本、ADR 与维护指南；禁止在其中建立 renderer、解析器、数据库驱动等生产实现，也禁止把子仓库源码复制进普通目录。领域 `requires = []`，`release` 为 `none`（普通领域）或 `base`（Stdlib Bundle 聚合）。
 - **功能组件**：`kind` 仍为 `core/stdlib/extension/tool/test`，在责任仓库独立实现、测试和发版；`release` 与 `kind` 的对应关系不变（base/optional/none）。
-- **应用（`kind = "app"`）**：根层产品消费者，ID 为 `app-<name>`、路径为 `apps/<name>`、`release = "optional"`。应用是根 leaf，只依赖 active 的 `core/stdlib/extension/tool` 叶组件，不得被其它组件依赖，也不得登记在领域内。当前唯一应用为 `app-harness`（`apps/harness`）。
+- **应用（`kind = "app"`）**：ID 为 `app-<name>`、路径为 app 领域内的 `<name>`、`release = "optional"`。应用是产品消费者叶，只依赖 active 的 `core/stdlib/extension/tool` 叶组件，不得被其它组件依赖，也不进入基础发行。
 - **唯一归属**：一个功能只有一个权威实现，一个组件只有一个治理归属，一个公共边界只有一套现行合同。已有仓库直接复用，不能因为命名不符创建重复实现。
 - **`planned` 纪律**：已有仓库可以通过 gitlink 固定已发布的开发提交。尚无提交的仓库登记在 [迁移台账](MIGRATION.md)。组件通过联合验收后才晋升为 `active` 并登记实际 `entry`。将直属组件迁入领域时，在同一根候选转移清单和 gitlink，保证一个组件只有一个父级。
 - **聚合准入**：功能拆分须至少有一种独立价值（独立维护责任、显著不同依赖/安全/平台边界、独立版本与制品、可重复独立验收）。若两个仓库几乎每个 PR 都必须一起改动且接口未稳定，应先收敛合同或合并，不能无限拆分。
-- **工具目录**（`tools/`）暂不聚合，现有四个 Tool 保持原路径。
 
-**当前状态**（以 [components.toml](../components.toml) 与 [迁移台账](MIGRATION.md) 为准）：根仓库有六个核心/工具 active 组件（`cli`、`conformance`、`view`、`knowledge`、`prove`、`lint`）和六个已交付源码的 active 标准库组件（`std-collections/data/fs/io/system/text`）。`std-core/encoding/net` 与十八个独立扩展仍是根层 planned 子模块。`extensions/web` 是 **active 领域**：Design/Preview 在其领域 catalog 激活并登记真实入口，`web-components` 仍 planned。`marqdo-stdlib` 聚合仍在计划中。根层 `app-harness` 是 active 应用：它组合 CLI、Bundle、Tool 与私人知识，不进入 CLI 基础发行，也不被任何组件依赖。
+**当前状态**（以 [components.toml](../components.toml) 与 [迁移台账](MIGRATION.md) 为准）：根有 `cli` 与 `std`、`ext`、`tool`、`app` 四个 active 领域。Std 有六个已交付源码的 active 组件（collections/data/fs/io/system/text）与三个 planned（core/encoding/net）；Ext 有 18 个扩展叶（http/regex/archive 为已交付源码的显式 Package）与 active 的 Web Design/Preview；Tool 的 view/knowledge/prove/lint/conformance 为 active；App 的 app-harness 为 active 产品叶。
+
+## 公共源码投影
+
+公共仓库共六个：`marqdo`（生态入口与公共索引）、`marqdo-cli`、`marqdo-std`、`marqdo-ext`、`marqdo-tool`、`marqdo-app`。**不为每个内部功能叶单独建立公共镜像仓。**
+
+- 唯一实现：根仓库 `scripts/project-source.py` + 策略 `scripts/public-projection.toml`。它只从冻结 Git 对象读取，展开领域 gitlink 为普通目录，拒绝路径穿越、大小写/NFC 冲突、危险符号链接、超限文件、LFS 指针与凭证；转换仅限批准的内部 URL → 公共路径重写与受治理工作流生成，并记录转换摘要。
+- 每个公共仓包含 `SOURCE_MAP.json`：内部组件仓库、源 SHA、路径、源 tree 摘要、投影 tree 摘要与转换摘要。**公开 commit SHA 不写入该提交自己的 `SOURCE_MAP.json`**，由外部投影状态与发行证据绑定，避免循环哈希。
+- GitHub 与 Gitee 推送同一个公开 commit 对象（相同 SHA/tree）；Gitee 不构建、不重新打包、不单独递增版本。
+- 根公共仓不要求递归克隆全部领域；`PUBLIC_SOURCE_MAP.json` 给出各公共仓与内部来源映射、当前公共 ref。普通用户从公共仓或 Release 获取源码与制品，不依赖内部 Gitea。
+- 旧 `marqdo-ext-web` 聚合仓归档只读；Web 合同迁移为 `marqdo-ext` 的 `domains/web/` 逻辑子域，不再有活动 gitlink 或第二个权威合同。
 
 ## 语言与产品层（不因仓库变多而改变）
 
@@ -47,8 +74,10 @@
 | `.gitmodules`（每层） | 直属子组件权威远端 |
 | Git tree gitlink | 精确提交身份 |
 | Cargo.lock / `marqdo.lock` / 现行 Bundle manifest | 相应依赖与制品身份 |
+| 公共仓 `SOURCE_MAP.json` | 内部源身份 → 公共投影内容的可审计映射（派生视图，不是新的锁） |
+| GitHub Actions run/job 与 Release 证据 | 唯一权威构建、测试与发布事实 |
 
-主仓库 `scripts/check-layout.py` 校验 catalog、gitlink、远端与文件白名单。`--checkouts` 递归读取每个已挂载领域的固定提交，逐层验证 gitlink、远端、工作树和活跃入口，并检查全局 ID、依赖边界和无环性。CI 用 `--domain-paths` 在检出子组件前校验领域远端。 [开发流程](DEVELOPMENT.md)
+主仓库 `scripts/check-layout.py` 校验 catalog、gitlink、远端与文件白名单。`--checkouts` 递归读取每个已挂载领域的固定提交，逐层验证 gitlink、远端、工作树和活跃入口，并检查全局 ID、依赖边界和无环性。CI 用 `--domain-paths` 在检出子组件前校验领域远端。[开发流程](DEVELOPMENT.md)
 
 ## 各领域排他边界
 
@@ -56,7 +85,7 @@
 | --- | --- | --- |
 | Stdlib/Core、Collections、Text、Encoding、Data、IO、FS、System、Net | 默认安装的通用低层能力及薄封装 | 专业计算、外部服务、HTTP 协议 |
 | Ext-Net（HTTP/WebSocket） | URL、HTTP 客户端/服务端协议、SSE、Cookie、Multipart、WebSocket 帧与生命周期 | Web 页面模型、应用实时协作状态 |
-| Web 领域 | 设计模型、快速预览、交付清单与组件复用 | 生产级前端框架、HTTP/DB/认证协议、AI 调度 |
+| Web 逻辑子域 | 设计模型、快速预览、交付清单与组件复用 | 生产级前端框架、HTTP/DB/认证协议、AI 调度 |
 | Browser | 将来可选的真实浏览器执行宿主与平台桥 | 本期 Web 原型必需依赖、第二套解释器 |
 | AI / MCP | 模型访问、流式结果、工具调用数据；MCP 发现/调用/传输 | 全量 Agent 调度、HTTP 实现、Agent 框架 |
 | Database / Storage / Cache / Auth | 参数化查询与事务、存储接口、TTL 缓存、OIDC/会话/RBAC | Web 后台页面、文件系统原语、替代 Capability Host |
@@ -68,18 +97,25 @@
 
 ## Web 领域
 
-Web 领域的产品定义是**文档原生、可交互的前端设计原型及工程交付**，不是新的通用前端框架。GFM 表描述组件关系，普通 Markdown 描述内容与意图，链接表达精确的组件引用与设计依赖，有限场景表达交互原型；生产级前端由成熟框架完成。HTTP、数据库、认证、浏览器运行时仍是独立通用能力，不是原型工具的强制依赖。
+Web 的产品定义是**文档原生、可交互的前端设计原型及工程交付**，不是新的通用前端框架。GFM 表描述组件关系，普通 Markdown 描述内容与意图，链接表达精确的组件引用与设计依赖，有限场景表达交互原型；生产级前端由成熟框架完成。HTTP、数据库、认证、浏览器运行时仍是独立通用能力，不是原型工具的强制依赖。
 
-- **唯一作者合同**：[marqdo-ext-web 的 WEB-DESIGN](https://git.cflmy.cn/cflmy/marqdo-ext-web/src/branch/main/docs/WEB-DESIGN.md)。主仓库、组件仓库和作者文档都引用它，不并列维护第二份现行合同；合同变更在该领域走 ADR 并与 Design/Preview 同候选验证。
-- **领域聚合** `marqdo-ext-web`（planned）：治理、合同、示例、组合验收；无运行时入口，不实现 renderer/parser。
-- **Web Design** `marqdo-web-design`（planned）：独立 Rust library，唯一解释作者合同、消费真实 CLI Analysis、产出设计模型/诊断/handoff；不启动服务、不渲染 DOM、不复制 CLI parser。
-- **Web Preview** `marqdo-web-preview`（planned）：独立 executable + `tool.json`，注册唯一 `web` 命令；消费 Design 公开 API，生成离线安全预览与有限状态交互；不自行解释表格、不写任务专用 JS、不启动生产服务器。
+- **唯一作者合同**：`marqdo-ext` 公共仓 `domains/web/docs/WEB-DESIGN.md`（内部为 `marqdo-ext` 仓同名路径）。主仓库、组件仓库和作者文档都引用它，不并列维护第二份现行合同；合同变更在该领域走 ADR 并与 Design/Preview 同候选验证。
+- **领域验收**：作为 `marqdo-ext` 的逻辑检查组（`domains/web/scripts/domain-acceptance.sh`），不是新增仓库嵌套层级。
+- **Web Design** `marqdo-ext-web-design`：独立 Rust library，唯一解释作者合同、消费真实 CLI Analysis、产出设计模型/诊断/handoff；不启动服务、不渲染 DOM、不复制 CLI parser。
+- **Web Preview** `marqdo-ext-web-preview`：独立 executable + `tool.json`，注册唯一 `web` 命令；消费 Design 公开 API，生成离线安全预览与有限状态交互；不自行解释表格、不写任务专用 JS、不启动生产服务器。
 - **组件模板** `web-components`：候选，只有至少两个独立真实复用模板及稳定合同后才准入，不阻塞首版。
-- **边界**：首版不迁移 WASM、不重新实现语言、不要求旧 plugin 回调，不新增 CLI Web 关键字或 `@component` 语义；复杂视觉、真实登录/支付/数据库/网络和任意状态管理交给生产实现。Web 领域已通过 gitlink 固定开发提交，状态为 `planned`。 [开发流程](DEVELOPMENT.md)
+
+## GitHub Actions 唯一权威
+
+- 根公共仓维护可复用工作流（`candidate`、`component-ci`、`platform-build`、`integration`、`release`、`mirror`、`project-release`、`reconcile`）；CLI/领域/应用公共仓只放薄入口，调用根工作流的**精确完整 SHA**。
+- 公开源码候选触发的构建只使用公开源码与公开依赖；runner 不持有 Gitea 凭证，不连接私有网络。内部状态回写由受控工具主动查询 GitHub 公共结果完成。
+- 构建 job 无发行/签名权限；发布 job 在受保护 environment 中运行并通过批准；镜像 job 只读取已核验 GitHub Release 的原始字节写入 Gitee 指定仓库。
+- 动作固定完整 commit SHA；不使用 `*-latest` runner 标签；PR/fork 不接触 secrets；不执行外部 PR 代码。真实 YAML 须经 actionlint/等价检查与试运行演练；在真实运行证据出现前一律标 `UNVERIFIED`。
+- 测试通过与发行授权相互独立；测试 success 不会被自动升级为发版权限。组件版本 × 平台 × 制品角色只有一组不可变字节，GitHub 与 Gitee 下载 SHA-256 必须相同。
 
 ## 新增能力与公共边界
 
-先复用职责匹配的组件。需要独立维护、依赖、安全或发行边界时，为新仓库发起评审；加入标准库须证明基础发行默认需要、至少三个领域真实复用、依赖闭包受控，并说明错误、授权和预算语义。
+先复用职责匹配的组件。需要独立维护、依赖、安全或发行边界时，为新仓库发起评审；加入标准库须证明基础发行默认需要、至少三个领域真实复用、依赖闭包受控，并说明错误、授权和预算语义。新功能仓只需进入正确内部领域、登记稳定 ID/公开策略、真实依赖和验收入口；公共域投影自动展开，**禁止为普通功能叶默认新建 GitHub/Gitee 仓库、单独 CI 或版本索引**。
 
 需要新增 builtin、HostOp、值类型、语法或公共协议字段时，在 CLI 提交 ADR，写明现有机制为何不足、最小复现、三个领域用例、替换及正负例。Web 专属需求不得进入 CLI 核心；设计领域能自己解释的内容留在 Web 合同。公开接口破坏性更新按同一候选组合切换产生者和消费者，保留单套现行协议；历史行为通过固定版本的历史发行复现。
 
@@ -91,9 +127,11 @@ Web 领域的产品定义是**文档原生、可交互的前端设计原型及�
 | 聚合纯度 | 根与领域聚合不含生产实现；新增文件须落在治理/集成/示例职责 | 根/领域 |
 | 深度 | 超过两级 Gitlink 拒绝，除非批准 ADR 先更新单一规则 | 根 |
 | 真实依赖 | active 不依赖 planned；requires DAG 无环；无父 checkout 或跨仓私有源码依赖 | 根/组件 |
+| 公开投影 | 公共 tree 无私有 gitlink、无凭证/私有路径、同一输入确定同一 tree；SOURCE_MAP 与内容摘要可核验 | 根 |
+| 平台诚实性 | 未在真实目标平台运行不得标 supported；构建成功不等于安装成功；UNVERIFIED 不得计 PASS | 组件/根 |
 | 标准库准入 | 基础发行默认必需、低层、至少三类真实消费者、依赖与授权有界；新功能默认 extension | Stdlib/根 |
 | 内核准入 | 新 builtin/HostOp/语法/协议字段须 ADR、最小复现、三个不相关领域用例；Web 专属需求不进入 CLI | CLI |
-| Web 作者面 | 不新增核心语法、重复表头方言、隐式解析普通文档、HTML 注入默认通道 | Ext-Web/Design |
+| Web 作者面 | 不新增核心语法、重复表头方言、隐式解析普通文档、HTML 注入默认通道 | Ext/Web |
 | 通用渲染 | 新普通组件由设计文档复用实现；不得新增任务/页面/业务专用 renderer 分支 | Preview |
 | 原型诚实性 | 模拟明确标注；无真实后端、无假执行、无伪造生产测试 | Web |
 | 独立产品 | 组件能独立构建；只有实际产品需要才创建新仓库 | 各级 |

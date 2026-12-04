@@ -2,23 +2,37 @@
 
 按仓库领取任务。标为 **大改** 的条目可涉及模块拆分、实现重写或发布切换。责任仓库应先限定本轮交付范围，涉及公共接口时与实际消费者一起验收。
 
-生态治理采用“根 → 领域聚合 → 功能组件”最多两级 Gitlink：功能仓库实现与修复、领域聚合仓库维护合同与组合验收、主仓库固定 gitlink、治理与发行。`planned` 组件可以挂载真实开发提交，实际入口随验收登记。当前 Web 领域为 active（聚合仓 `marqdo-ext-web`，子组件 `marqdo-web-design`/`marqdo-web-preview` 在其 catalog 激活并登记真实入口；`web-components` 仍 planned）。先推进 CLI 外部 Bundle、九个标准库，以及 HTTP、Regex、Archive 的迁出；这些改动在同一候选组合中验证后切换基础发行。官网和 VS Code 可独立推进。[迁移台账](MIGRATION.md) · [开发流程](DEVELOPMENT.md)
+生态治理采用“根 → 领域聚合 → 功能组件”最多两级 Gitlink：功能仓库实现与修复、领域聚合仓库维护合同与组合验收、主仓库固定 gitlink、公共投影、治理与发行。**marqdo#114 起**根只登记 `cli` 与四个领域聚合：`stdlib/`（marqdo-std）、`extensions/`（marqdo-ext，含 Web 逻辑子域 `domains/web/`）、`tools/`（marqdo-tool）、`apps/`（marqdo-app，含 kind=app 的 harness）。`planned` 组件可以挂载真实开发提交，实际入口随验收登记。GitHub Actions 是唯一权威 CI/CD；公共源码由根唯一投影器生成；GitHub 原始 Release，Gitee 同字节镜像。[迁移台账](MIGRATION.md) · [开发流程](DEVELOPMENT.md) · [架构边界](ARCHITECTURE.md)
+
+## 现行责任仓库（marqdo#114 起）
+
+| 治理层 | 仓库 | 说明 |
+| --- | --- | --- |
+| 根 | `marqdo` | 治理、catalog、公共投影器/策略、GitHub Actions 合同、接受与公共索引 |
+| 根直属 | `marqdo-cli` | 语言核心、CLI/Worker、公开协议；公共仓 `marqdo-cli` |
+| Std 领域 | `marqdo-std` | 聚合治理；公有仓 `marqdo-std`；叶 `marqdo-std-*` |
+| Ext 领域 | `marqdo-ext` | 聚合治理 + `domains/web/` 合同；公共仓 `marqdo-ext`；叶 `marqdo-ext-*`、`marqdo-ext-web-design/preview` |
+| Tool 领域 | `marqdo-tool` | 聚合治理；公共仓 `marqdo-tool`；叶 `marqdo-tool-view/knowledge/prove/lint/conformance` |
+| App 领域 | `marqdo-app` | 聚合治理；公共仓 `marqdo-app`；叶 `marqdo-app-harness`（MQDH） |
+| 独立产品 | `marqdo-site`、`marqdo-vscode` | 不进入治理树，按独立产品 ADR/工单维护 |
+
+旧仓库名只作历史导航：`marqdo-view`→`marqdo-tool-view`，`marqdo-knowledge`→`marqdo-tool-knowledge`，`marqdo-prove`→`marqdo-tool-prove`，`marqdo-lint`→`marqdo-tool-lint`，`marqdo-extension-conformance`→`marqdo-tool-conformance`，`marqdo-web-design/preview`→`marqdo-ext-web-design/preview`；`marqdo-ext-web` 归档只读。
 
 ## 全生态架构工单（2026-11-30）
 
 两个 P0 架构工单在推进，跨仓子工单已按唯一责任仓库拆分（状态以 Gitea issue 为准，本节只做导航）：
 
-- [marqdo#55](https://git.cflmy.cn/cflmy/marqdo/issues/55) AI 可读文档架构：cli [#25](https://git.cflmy.cn/cflmy/marqdo-cli/issues/25)、lint [#13](https://git.cflmy.cn/cflmy/marqdo-lint/issues/13)、knowledge [#14](https://git.cflmy.cn/cflmy/marqdo-knowledge/issues/14)、ext-ai [#3](https://git.cflmy.cn/cflmy/marqdo-ext-ai/issues/3)、app-harness [#15](https://git.cflmy.cn/cflmy/marqdo-app-harness/issues/15)；View 阅读/审计展示沿用 [view#16](https://git.cflmy.cn/cflmy/marqdo-view/issues/16)/[#17](https://git.cflmy.cn/cflmy/marqdo-view/issues/17)/[#18](https://git.cflmy.cn/cflmy/marqdo-view/issues/18)。
-- [marqdo#56](https://git.cflmy.cn/cflmy/marqdo/issues/56) 多平台构建、发布、验收与用户反馈：cli [#26](https://git.cflmy.cn/cflmy/marqdo-cli/issues/26)、view [#19](https://git.cflmy.cn/cflmy/marqdo-view/issues/19)、lint [#14](https://git.cflmy.cn/cflmy/marqdo-lint/issues/14)、prove [#9](https://git.cflmy.cn/cflmy/marqdo-prove/issues/9)、knowledge [#13](https://git.cflmy.cn/cflmy/marqdo-knowledge/issues/13)、ext-ai [#4](https://git.cflmy.cn/cflmy/marqdo-ext-ai/issues/4)、app-harness [#16](https://git.cflmy.cn/cflmy/marqdo-app-harness/issues/16)、主仓库 [#57](https://git.cflmy.cn/cflmy/marqdo/issues/57)；MQDH 发行本体见 [app-harness#2](https://git.cflmy.cn/cflmy/marqdo-app-harness/issues/2)。
+- [marqdo#55](https://github.com/cflmy/marqdo/issues) AI 可读文档架构：cli [#25](https://github.com/cflmy/marqdo-cli/issues)、lint [#13](https://github.com/cflmy/marqdo-lint/issues/13)、knowledge [#14](https://github.com/cflmy/marqdo-knowledge/issues/14)、ext-ai [#3](https://github.com/cflmy/marqdo-ext/issues)、app-harness [#15](https://github.com/cflmy/marqdo-app/issues)；View 阅读/审计展示沿用 [view#16](https://github.com/cflmy/marqdo-view/issues/16)/[#17](https://github.com/cflmy/marqdo-view/issues/17)/[#18](https://github.com/cflmy/marqdo-view/issues/18)。
+- [marqdo#56](https://github.com/cflmy/marqdo/issues) 多平台构建、发布、验收与用户反馈：cli [#26](https://github.com/cflmy/marqdo-cli/issues)、view [#19](https://github.com/cflmy/marqdo-view/issues/19)、lint [#14](https://github.com/cflmy/marqdo-lint/issues/14)、prove [#9](https://github.com/cflmy/marqdo-prove/issues/9)、knowledge [#13](https://github.com/cflmy/marqdo-knowledge/issues/13)、ext-ai [#4](https://github.com/cflmy/marqdo-ext/issues)、app-harness [#16](https://github.com/cflmy/marqdo-app/issues)、主仓库 [#57](https://github.com/cflmy/marqdo/issues)；MQDH 发行本体见 [app-harness#2](https://github.com/cflmy/marqdo-app/issues)。
 
 标准库/扩展库的逐仓入口与平台兼容工单，在入口模板（cli#25）与 Lint 规则（lint#13）冻结后按仓建立；planned 仓不发空工单。本地开发凭据只在主仓库根目录的 git 忽略文件，子仓库不持有，见 [本地开发凭据](DEVELOPMENT-CREDENTIALS.md)。
 
 ## 公共 Beta 发行与 CI/CD 重构（2026-12-02）
 
-- [marqdo#90](https://git.cflmy.cn/cflmy/marqdo/issues/90) MQDH 正式产品发行闭环（epic，进行中）：
+- [marqdo#90](https://github.com/cflmy/marqdo/issues) MQDH 正式产品发行闭环（epic，进行中）：
   MQDH `0.1.0-beta.1`（Linux x86_64 便携工作台归档）已发布并由根接受；原生桌面壳、
   自动安装更新、发行签名、Windows/macOS 与真实模型门禁为后续里程碑。
-- [marqdo#91](https://git.cflmy.cn/cflmy/marqdo/issues/91) 生态 CI/CD 重构（epic，进行中）：
+- [marqdo#91](https://github.com/cflmy/marqdo/issues) 生态 CI/CD 重构（epic，进行中）：
   组件独立流水线、不可变制品复用与影响范围验收；本文件后续的构建/发布流程以其
   M1–M6 为准。旧 #10/#37 与 2026-11 的发行跟踪任务已收口或转入该 epic。
 - 当前公共范围、接受记录与投影时间线以 [公开发行政策](RELEASE-POLICY.md) 和根 Release
