@@ -46,6 +46,7 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--plan", required=True)
     parser.add_argument("--work-dir", default=".")
+    parser.add_argument("--bash", default="bash", help="Bash executable for the runner")
     parser.add_argument("--timeout", type=int, default=1800)
     parser.add_argument("--allow-missing", action="store_true",
                         help="print SKIP instead of failing when a runtime is missing")
@@ -75,9 +76,9 @@ def main(argv: list[str]) -> int:
             return 1
         for command in job["commands"]:
             print(f"::group::{job['component']}: {command.get('name', 'step')}")
-            print(f"+ {command['run']}")
+            print(f"+ {command['run']}", flush=True)
             result = subprocess.run(
-                ["bash", "-lc", command["run"]], cwd=cwd, env=dict(
+                [args.bash, "--noprofile", "--norc", "-c", command["run"]], cwd=cwd, env=dict(
                     env, CI_PLATFORM=job["platform"], MARQDO_COMPONENT=job["component"]),
                 timeout=args.timeout,
             )

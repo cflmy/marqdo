@@ -223,8 +223,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          plan_bash="$BASH"
+          if [ "$RUNNER_OS" = Windows ]; then plan_bash="$(cygpath -w "$plan_bash")"; fi
           python .contract/scripts/public/run-plan.py --plan ci-plan.json \
-            --work-dir "$GITHUB_WORKSPACE/source"
+            --work-dir "$GITHUB_WORKSPACE/source" --bash "$plan_bash"
       - name: Freeze build identity
         shell: bash
         run: |
