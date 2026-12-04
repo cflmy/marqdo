@@ -4,11 +4,19 @@
 
 **CI 权威只有 GitHub Actions**：内部 Gitea 保留源码、工单与合并权威；公共候选由唯一投影器 `scripts/project-source.py` 生成到 GitHub 公共仓后触发 Actions。内部候选状态核对 GitHub run/job 与公开映射，不使用 Woodpecker（已退出）或第二套构建平台。
 
-## 责任仓库与工单
+## 智能体领取与交付工单
 
-1. 先确定唯一责任仓库：功能行为在功能仓库；领域合同、示例与组合在领域聚合仓库；gitlink、跨领域集成、发行组合与治理在主仓库。拿不准时按“第一个违反公开合同的所有者”定责，而不是按错误最后显示的仓库。
-2. 在责任仓库找到或建立工单，按 `.gitea/ISSUE_TEMPLATE/change.md` 记录：责任组件与类型、影响消费者、根/领域/组件 SHA、CLI 与依赖制品摘要及平台、最小 fixture 与命令、实际与预期结果、权威合同链接、修复范围、验收命令。
-3. 跨仓库阻塞在上游仓库开工单，并在消费者工单记录回归条件；不同问题拆分，重复发现追加证据。任何维护者或 AI 都可以读其它仓库定位，但修改必须进入对应责任仓库的独立提交。
+1. 从工作目录的 `AGENTS.md` 起读沿途适用的指引，再看本仓 README、当前工单及较新的关联决策。用 [责任路由](REPOSITORY-TASKS.md) 和 catalog 确认第一个违反公开合同的所有者，核对当前工作树、分支和固定 SHA，保留已有修改。
+2. 按任务读取权威合同、最小复现、受影响实现和现有正反例；只有接口、依赖、安全、发布或现有证据无法解释现象时扩大阅读范围。文档链接用于定位，明确依赖由相应合同、清单或判定规则给出。
+3. 在责任仓复用或创建工单，按 内部变更模板 `.gitea/ISSUE_TEMPLATE/change.md` 写清候选身份、最小复现、期望、范围、验收和消费者。追到上游阻塞时，在上游记录最小缺口，并在消费者工单写入组合回归条件。
+4. 先复现，再做最小修改，执行本仓实际入口及受影响消费者验收。给出精确 SHA、制品摘要、平台、命令、退出码、日志定位和未验证项。修改意图、公开合同、实现或验收标准时，在 PR 中写清各自的变化与依据；需要变更验收标准时保留原标准与变更决定的追溯。
+5. 工单以批准的现行合同和对应候选的实际证据结算。已完成的注明证据后关闭；部分交付的先创建或复用责任仓的可验收后续单，双向挂链后关闭旧单；被后续决定替代的标注生效依据，保留历史结论。未交付且仍有效的条件继续跟踪。进展记录放 Issue/PR 评论；稳定决策和可复现验收入口更新到唯一权威文档。
+
+### 文稿与原生能力的开发约定
+
+- 通用仓库用 README、`AGENTS.md` 与真实验收入口导航。有公开 Marqdo 文稿入口时，从实际入口（多文稿项目可使用 `index.mq.md`）链接到最小权威文稿、示例和测试。入口正文说明职责、调用边界及验收方法，详细规则留在权威文稿；语言结构与可解析语义以 CLI 规范为准。
+- `@knowledge` 记录业务意图、原理、前提、来源和不变量，`@exec` 依据现行语言合同声明可执行逻辑。原生公开能力在实际文稿上记录参数、返回值、错误、权限和正反例。目录与索引引用或派生自真实定义；同一能力不另写一套原生 `SKILL.md`、函数图谱或手工签名。第三方 Agent Skills 兼容按对应外部合同维护。
+- 运行时使用精确文稿身份和可公开调用的入口，在局部上下文中查阅所需知识与批准的能力。知识检索命中只提供候选和证据定位，实际调用按现有执行器权限与预算受控；文稿说明与模型推断均不能授予权限。真实产品进展以责任仓的实现与验收为准。
 
 ## 分层候选流程
 
@@ -22,7 +30,7 @@
 
 - 子模块的 detached HEAD 只用于复现与集成；开发应在子仓库独立创建分支后推送，禁止 `git submodule update --remote` 在发布/验收中追踪浮动分支。
 - 同一份公共合同切换需要多个组件同步变化时，在一个候选组合中提交整组 gitlink，配对候选联调通过后再晋升；不允许主分支出现半套协议。
-- 领域激活（planned → active）的门禁：两个功能仓具备真实 `entry` 与候选提交，领域 `components.toml` 与 gitlink 一致，领域 CI 和根递归校验通过，Design/Preview 等有依赖关系的组件获得同候选证据。已发布的开发提交可先作为 `planned` 子模块固定。
+- 领域激活（planned → active）的门禁：参与激活的组件具备真实 `entry` 与候选提交，领域 `components.toml` 与 gitlink 一致，领域 CI 和根递归校验通过，Design/Preview 等有依赖关系的组件获得同候选证据。已发布的开发提交可先作为 `planned` 子模块固定。
 
 ## 递归校验与组合检查
 
@@ -78,9 +86,9 @@ bash scripts/integration.sh                # 生态候选：真实 CLI 制品 + 
 | Link 中 `not_loaded` 错误处理 | web-design；若 CLI candidate 违反公开 resolver 合同则 CLI |
 | 手机布局溢出、场景实例串扰 | web-preview |
 | 特定设计模板不符合合同 | web-components（激活后）或作者项目，不修改核心 renderer 迎合坏模板 |
-| Web 设计约定出现冲突 | marqdo-ext-web 协调，Design/Preview 各自提交 |
+| Web 设计约定出现冲突 | marqdo-ext 的 Web 逻辑子域 协调，Design/Preview 各自提交 |
 | 真实生产框架渲染/业务错误 | 目标应用仓库，不归 Web 原型 |
-| SSE 或网络传输错误 | Ext-Net 的 HTTP/WS 或 CLI Resource 真正责任方 |
+| SSE 或网络传输错误 | 按首个违约接口路由到 HTTP、WebSocket 或 CLI Resource |
 | 固定 SHA 组合构建失败 | 若各组件公开制品正确，由所属聚合/根修复装配，否则责任组件 |
 
 状态流：`open → triaged → in-progress / blocked → component-verified → integrated`。可用现有 Git 平台标签与关联链接，不设计新工单数据库；阻塞项不能以 mock PASS 关闭。组件 PR 合并后可关闭组件修复工单，但消费者/领域或生态集成任务保留到真实候选组合通过。
@@ -103,8 +111,8 @@ bash scripts/integration.sh                # 生态候选：真实 CLI 制品 + 
 
 1. **组件发行**：CLI/标准库/Tool/应用使用各自现行的 `release-evidence.json`（应用另加 `mqdh-release.json`），记录源码 SHA、构建 run/job、平台、资产 size/sha256 与已测试运行时依赖。`release.yml` 校验冻结资产并在 GitHub 创建原始 Release；`mirror.yml` 把同一字节与 tag 镜像到 Gitee，两者都做匿名回读。
 2. **根接受**：`docs/release-acceptance/<product>-<platform>-<version>.json` 记录产品、平台、版本、渠道、能力范围、组件发行身份、GitHub Actions 证据、运行时/Bundle 依赖、门禁与 deferred；应用可以固定一个与产品版本不同的运行时发行版本。
-3. **公开投影**：`scripts/project-release.py` 可重复传入多份接受记录，合并为一个不可变快照并生成多个 product offer；只有 `decision=accepted`、GitHub Release 与 Gitee 同一字节可用、资产/依赖/目录 DAG 全部核验通过的发行才能进入推荐。
-4. **官网**：只读消费根 Release 携带的 `current.json` 与不可变快照。生产构建 `npm run build:release` 用 `MARQDO_DATA_ROOT_SHA` 固定根提交、从 `MARQDO_DATA_RELEASE`（根 Release 资产基址）读取投影，并把同一份 `current.json`/快照随站点部署到 `/data/`；manual 生产触发必须提供这两个流水线变量，缺失时 fail-closed。Preview 与普通构建不含 `/data/`、保持 `noindex`。
+3. **公开投影**：`scripts/project-release.py` 可重复传入多份接受记录，合并为一个不可变快照。根接受和推荐门禁见 [发行政策](RELEASE-POLICY.md#6-接受记录)，镜像状态单独记录。
+4. **官网**：使用现有生产部署数据源，只读消费根生成的 `current.json` 与不可变快照，随站点同次部署到 `/data/`。部署数据源迁移需独立验收，见 [发行政策](RELEASE-POLICY.md#7-公开发行数据投影)。
 5. **证据唯一**：发行身份以 GitHub Release（原始）、Gitee 同字节镜像、接受记录与根投影为准；`docs/evidence/` 只记录当次执行的可复现细节，被后续发行取代时在文首标注 `superseded` 并链接现行权威。进度与一次性结论写 Issue/PR 评论，不写入仓库文档。
 
 ## 发行与回滚
@@ -117,8 +125,8 @@ bash scripts/integration.sh                # 生态候选：真实 CLI 制品 + 
 
 ## Web 领域开发约束
 
-- 唯一作者合同是 `marqdo-ext-web` 的 `docs/WEB-DESIGN.md`；Design 是唯一解释实现，Preview 不另加解析规则。合同变更在该领域走 ADR，并让 Design/Preview 以配对候选一次切换。
-- Design 只消费公开 CLI `check --emit` 的 Analysis 3，不复制 Markdown/语言解析器、不依赖 CLI 私有 Rust crate；Preview 只消费 Design 的公开 crate/固定 revision，`,...` 不通过 `../design` 长期路径依赖，最终发布以 `Cargo.lock` 固定真实依赖身份。
+- 唯一作者合同是 `marqdo-ext` 的 [WEB-DESIGN.md](https://github.com/cflmy/marqdo-ext/blob/main/domains/web/docs/WEB-DESIGN.md)；Design 是唯一解释实现，Preview 不另加解析规则。合同变更在该领域走 ADR，并让 Design/Preview 以配对候选一次切换。
+- Design 只消费公开 CLI `check --emit` 的 Analysis 3，不复制 Markdown/语言解析器、不依赖 CLI 私有 Rust crate；Preview 只消费 Design 的公开 crate/固定 revision，不通过 `../design` 长期路径依赖，最终发布以 `Cargo.lock` 固定真实依赖身份。
 - 首版不迁移 WASM、不新增 CLI 语义、不要求旧 plugin 回调；模拟状态、原型标识与“未实现真实功能”必须对作者可见。
 - 真实验收使用真实浏览器 `file://` 制品、真实 CLI 正负例与真实冷安装；原型测试 PASS 不能当作生产测试 PASS。
 
@@ -137,10 +145,10 @@ CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc \
 
 该输出是 Windows GNU ABI 的本地编译证据。官方 Windows MSVC 归档由 GitHub 的 Windows runner 构建并执行冷安装 smoke。
 
-根治理检查（`check-layout.py`、`check-repo-conventions.py`、`check-dev-secrets.py` 与 `tests/integration`）须在 Windows x86_64 + Python 3.12 上同样通过：文本按 UTF-8 读写，Windows 只读 Git 对象用可重试删除，symlink 权限不足时相关负例显式 skip 并留日志；`integration.sh`、组件 `entry` 与目标平台运行验收仍以 Linux 为准。现状证据见 2026-12-02 Windows 复核与 Beta 判定。
+根治理检查（`check-layout.py`、`check-repo-conventions.py`、`check-dev-secrets.py` 与 `tests/integration`）须在 Windows x86_64 + Python 3.12 上同样通过：文本按 UTF-8 读写，Windows 只读 Git 对象用可重试删除，symlink 权限不足时相关负例显式 skip 并留日志；`integration.sh`、组件 `entry` 与目标平台运行验收仍以 Linux 为准。现状证据见 内部 Windows 复核证据 `docs/evidence/2026-12-02-windows-governance-and-beta-readiness.md`。
 
-本地开发凭据（Git/CI/模型服务）只放在主仓库根目录的 git 忽略文件，子仓库不持有；加载方式、变量清单、真实模型 smoke 与防泄漏检查见 [本地开发凭据](DEVELOPMENT-CREDENTIALS.md)。提交或推送前运行 `python3 scripts/check-dev-secrets.py`。
+本地开发凭据（Git/CI/模型服务）只放在主仓库根目录的 git 忽略文件，子仓库不持有；加载方式、变量清单、真实模型 smoke 与防泄漏检查见 内部指南 `docs/DEVELOPMENT-CREDENTIALS.md`。提交或推送前运行 `python3 scripts/check-dev-secrets.py`。
 
 ## 迁移台账
 
-标准库和扩展的组件状态、历史归属与切换顺序见 [迁移台账](MIGRATION.md)。独立 Std Release 提供公开 Bundle，当前 active 组件和来源提交由其制品清单给出。
+标准库和扩展的组件状态、历史归属与切换顺序见 内部迁移台账 `docs/MIGRATION.md`。独立 Std Release 提供公开 Bundle，当前 active 组件和来源提交由其制品清单给出。

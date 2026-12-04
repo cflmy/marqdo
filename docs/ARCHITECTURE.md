@@ -38,10 +38,10 @@ marqdo                          # 根：治理 / 发行索引 / 公共投影 / �
 - **功能组件**：`kind` 仍为 `core/stdlib/extension/tool/test`，在责任仓库独立实现、测试和发版；`release` 与 `kind` 的对应关系不变（base/optional/none）。
 - **应用（`kind = "app"`）**：ID 为 `app-<name>`、路径为 app 领域内的 `<name>`、`release = "optional"`。应用是产品消费者叶，只依赖 active 的 `core/stdlib/extension/tool` 叶组件，不得被其它组件依赖，也不进入基础发行。
 - **唯一归属**：一个功能只有一个权威实现，一个组件只有一个治理归属，一个公共边界只有一套现行合同。已有仓库直接复用，不能因为命名不符创建重复实现。
-- **`planned` 纪律**：已有仓库可以通过 gitlink 固定已发布的开发提交。尚无提交的仓库登记在 [迁移台账](MIGRATION.md)。组件通过联合验收后才晋升为 `active` 并登记实际 `entry`。将直属组件迁入领域时，在同一根候选转移清单和 gitlink，保证一个组件只有一个父级。
+- **`planned` 纪律**：已有仓库可以通过 gitlink 固定已发布的开发提交。尚无提交的仓库登记在 内部迁移台账 `docs/MIGRATION.md`。组件通过联合验收后才晋升为 `active` 并登记实际 `entry`。将直属组件迁入领域时，在同一根候选转移清单和 gitlink，保证一个组件只有一个父级。
 - **聚合准入**：功能拆分须至少有一种独立价值（独立维护责任、显著不同依赖/安全/平台边界、独立版本与制品、可重复独立验收）。若两个仓库几乎每个 PR 都必须一起改动且接口未稳定，应先收敛合同或合并，不能无限拆分。
 
-**当前状态**（以 [components.toml](../components.toml) 与 [迁移台账](MIGRATION.md) 为准）：根有 `cli` 与 `std`、`ext`、`tool`、`app` 四个 active 领域。Std 有六个已交付源码的 active 组件（collections/data/fs/io/system/text）与三个 planned（core/encoding/net）；Ext 有 18 个扩展叶（http/regex/archive 为已交付源码的显式 Package）与 active 的 Web Design/Preview；Tool 的 view/knowledge/prove/lint/conformance 为 active；App 的 app-harness 为 active 产品叶。
+**当前状态**（以 内部根 catalog `components.toml` 与 内部迁移台账 `docs/MIGRATION.md` 为准）：根有 `cli` 与 `std`、`ext`、`tool`、`app` 四个 active 领域。Std 有六个已交付源码的 active 组件（collections/data/fs/io/system/text）与三个 planned（core/encoding/net）；Ext 有 18 个扩展叶（http/regex/archive 为已交付源码的显式 Package）与 active 的 Web Design/Preview；Tool 的 view/knowledge/prove/lint/conformance 为 active；App 的 app-harness 为 active 产品叶。
 
 ## 公共源码投影
 
@@ -79,6 +79,10 @@ marqdo                          # 根：治理 / 发行索引 / 公共投影 / �
 
 主仓库 `scripts/check-layout.py` 校验 catalog、gitlink、远端与文件白名单。`--checkouts` 递归读取每个已挂载领域的固定提交，逐层验证 gitlink、远端、工作树和活跃入口，并检查全局 ID、依赖边界和无环性。CI 用 `--domain-paths` 在检出子组件前校验领域远端。[开发流程](DEVELOPMENT.md)
 
+## 产品方向
+
+Marqdo 用同一份可读源文稿连接业务意图、领域知识、可执行方法与证据。知识与方法须可寻址、可复用、可验证，并能追溯源版本与执行结果。人确认业务规则、验收基线与授权；智能体读取局部权威上下文、提出修改并使用批准能力；执行器验证输入、执行权限检查并记录结果。知识组织与检索由 Knowledge 负责，核验与呈现分别使用 Prove、View 和 Lint，MQDH 通过公开接口组合能力。开发实践见 [文稿与原生能力约定](DEVELOPMENT.md#文稿与原生能力的开发约定)。
+
 ## 各领域排他边界
 
 | 领域 / 功能 | 应拥有 | 不应拥有 |
@@ -112,7 +116,7 @@ Web 的产品定义是**文档原生、可交互的前端设计原型及工程�
 | CLI | 自身 crate 与同源 Worker | Std/Bundle、Tool、Ext、App、根发行批准 |
 | Std | 已发布或固定的 CLI（运行测试） | Tool、Ext、App、根批准 |
 | Tool | CLI | 把 Std/Ext/App 作为自身构建或发行前置 |
-| Ext | CLI；可显式选装 Std | Tool、App、其它 Ext 的强制依赖 |
+| Ext | CLI；可显式选装 Std | Tool、App、其它 Ext 的强制依赖；已登记的 Web Design/Preview 配对按其公开接口验证 |
 | App | CLI/Std/Tool/Ext 的真实需要组合 | 环、反向依赖低层组件 |
 
 构建、运行、协同验收、产品装配与治理归属是五种独立关系；只有真实构建依赖进入构建图，`checks_with` 只调度回归测试。依赖图由 `scripts/check-layout.py`、`scripts/impact.py` 与公共 CI 计划共同校验，发现环或越界边即失败。
@@ -123,7 +127,7 @@ Web 的产品定义是**文档原生、可交互的前端设计原型及工程�
 - 公开源码候选触发的构建只使用公开源码与公开依赖；runner 不持有 Gitea 凭证，不连接私有网络。内部状态回写由受控工具主动查询 GitHub 公共结果完成。
 - 构建 job 无发行/签名权限；发布 job 在受保护 environment 中运行并通过批准；镜像 job 只读取已核验 GitHub Release 的原始字节写入 Gitee 指定仓库。
 - 动作固定完整 commit SHA；不使用 `*-latest` runner 标签；PR/fork 不接触 secrets；不执行外部 PR 代码。真实 YAML 须经 actionlint/等价检查与试运行演练；在真实运行证据出现前一律标 `UNVERIFIED`。
-- 测试通过与发行授权相互独立；测试 success 不会被自动升级为发版权限。组件版本 × 平台 × 制品角色只有一组不可变字节，GitHub 与 Gitee 下载 SHA-256 必须相同。
+- 测试通过与发行授权相互独立；测试 success 不会被自动升级为发版权限。组件版本 × 平台 × 制品角色只有一组不可变字节，镜像资产的 SHA-256 必须等于 GitHub 原始资产。
 
 ## 新增能力与公共边界
 

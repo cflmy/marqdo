@@ -46,44 +46,38 @@
       "path": "PUBLIC_SOURCE_MAP.json"
     }
   ],
-  "projected_tree_digest": "sha256:25dcf8ccf37cdec3e04c288df042dd06cc306af95d6232d2f84ce7a4398aaee4",
-  "projection_policy_digest": "sha256:54447e3d4a8ea3ccc88846f0ea05b3936f2b0845df4e39efeb4587d59aaaf115",
+  "projected_tree_digest": "sha256:88f19fbc5fbebce334b32509593a31b793a501fd12550be5f2c7d2429ea759e7",
+  "projection_policy_digest": "sha256:af2708d412d111dface1f763e9b971a3ec7b42f1037a9257e13c4adbfb0ee5e3",
   "public_repository": "marqdo",
   "schema": "marqdo.public-source-map",
   "schema_version": 1,
   "source": {
-    "root_sha": "3ede48db80ed42d9f5dbfb523e3e39828533a376"
+    "root_sha": "8c9d546cc24e5d2cb42c5b8465cf3cdcdf7070f7"
   },
   "transforms": [
     {
-      "path": "AGENTS.md",
-      "projected_digest": "sha256:890be5f859b8c362735deb155a65ed51f0c06913235bda2476a7ccbff7d68358",
-      "replacements": 1,
-      "source_digest": "sha256:d5868bff4d74b3938411e1afa4e8f6ad3f80fb9c92ac5a6e55650948c5849a9d"
-    },
-    {
       "path": "README.md",
-      "projected_digest": "sha256:7f2acf2f438e0f0de913eaba3e0a283656816508b086107f8037d8d6910d3d57",
+      "projected_digest": "sha256:cbb2650600af8861f985df7b76b775e3067d48634b5e67c9f580ac0ef8a61009",
       "replacements": 1,
-      "source_digest": "sha256:2a60bfa3cb0b42280a3a8a5f78f53fab88bc54383466333efa4194cad5810856"
-    },
-    {
-      "path": "docs/DEVELOPMENT.md",
-      "projected_digest": "sha256:ce27c125beb68b21eae717fb957dab2289edc606e67193baae0201d95fb6cab1",
-      "replacements": 1,
-      "source_digest": "sha256:93b4cc7c4fa8f223d0c7914495687cb1e7ff4d9a7924b7f7edd4246efbdd21cb"
+      "source_digest": "sha256:5ced57e3efed2687de1467f4d09375fccba8044c96110f96231c141bc55d126b"
     },
     {
       "path": "docs/RELEASE-POLICY.md",
-      "projected_digest": "sha256:96d6f135fcc9105e41ca9fad1afea40fd032d1bb858487d0fe85f5ce06dce92b",
-      "replacements": 1,
-      "source_digest": "sha256:09138cb7b30af361912891005d3eb8bc924220d9b4dc6f1bf6dc656c860db0aa"
+      "projected_digest": "sha256:df829a8b162bec69709edfdf1063b0db986e61219783a6e5763f1c120a527266",
+      "replacements": 2,
+      "source_digest": "sha256:9e706d164a6c04a3ac5d661236c6df61384a99483e39ac2cc45e950a18f861f5"
     },
     {
       "path": "docs/REPOSITORY-CONVENTIONS.md",
-      "projected_digest": "sha256:7eef0667e941d51ad866d5b6d2104c3a0d6f95a2ee6ada227b19a5fa9b0012ce",
+      "projected_digest": "sha256:e4d9d7cab39bfcc8d992f4837f13918183232760928040b5668fc8bdeeb84dd5",
       "replacements": 3,
-      "source_digest": "sha256:20179c473ef07618214e37e668ef286b4f5a435de23ef7f332ae8e05ebfb81ce"
+      "source_digest": "sha256:df441e42e9db7e92801b00feb40947e40211a9d02bfca6d026496105ef218191"
+    },
+    {
+      "path": "docs/REPOSITORY-TASKS.md",
+      "projected_digest": "sha256:4635bf18affcc1e8deedec562b1fab87d237a5ea09200c119bc7500d16cecac2",
+      "replacements": 1,
+      "source_digest": "sha256:65c87df7c73c0911e154d1e0c4100242d3f549e5caae1af65849307a882e9807"
     },
     {
       "path": "docs/adr/0001-hierarchical-ecosystem-and-web-domain.md",
@@ -99,9 +93,9 @@
     },
     {
       "path": "docs/adr/0003-public-projection-and-github-actions.md",
-      "projected_digest": "sha256:ca31268a686077c401a42a6643808aad30a6733c09c8f995c39502cc5a874a28",
-      "replacements": 1,
-      "source_digest": "sha256:8a344939b4784496616cd39b008fbbc98534411a4664a0e148dece2d0ad6638f"
+      "projected_digest": "sha256:6ea58f1b544201a2c2bd4ad5006a0bbf9588816c5649cb86f7d87a08d9d43c07",
+      "replacements": 2,
+      "source_digest": "sha256:46d94b20c5521883165420a2d306ee63301870d01a1aadfc463c5222eeb6c20e"
     },
     {
       "path": "scripts/project-release.py",

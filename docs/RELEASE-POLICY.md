@@ -1,30 +1,12 @@
 # 公开发行政策：按产品、平台与能力范围接受
 
-本文是 Marqdo 主仓库唯一现行的**公共预发布（Beta/RC）与公开发行数据**政策。
-它落实 [marqdo#85](https://github.com/cflmy/marqdo/issues) 的范围化发行决定，
-并取代此前把“全部平台、全部 active 组件、全部 Stable 门禁”同时列为公共 Beta
-共同前置条件的表述。长期多平台目标、Stable/LTS 义务和真实证据标准不变。
+本文件定义组件独立发行、根推荐和公开数据的范围与证据。范围化发行来自 [#85](https://github.com/cflmy/marqdo/issues)，逐组件、逐平台独立发行来自 [#126](https://github.com/cflmy/marqdo/issues)。
 
 ## 1. 发行单位
 
-一次公开发行只承诺**产品 × 平台 × 版本 × 实际能力范围**这一个四元组：
+公开资产按 **组件 ID × 组件版本 × 目标平台/架构 × 制品角色** 独立发布。Beta 的某个平台资产满足适用 B0/B1 后即可发布，其它平台失败或未运行时明确标出。组件依赖边界见 [架构依赖矩阵](ARCHITECTURE.md#生态构建依赖矩阵marqdo126)。协同验收、镜像、根接受和官网上线各自留证。
 
-- 产品：本政策覆盖 `marqdo` 基础发行（同源 CLI、必需的 Provider Worker
-  与单一官方 Stdlib Bundle）与 `mqdh` 应用发行（Marqdo Harness 工作台，
-  以应用归档为主资产，按声明兼容范围管理 Marqdo 运行时）。独立 Tool/Ext 与
-  知识资产按各自仓库和工单单独判断，不因本政策自动获得推荐资格。
-- 组合：一份投影快照可以包含多个产品的接受记录；不同产品的版本序列互相
-  独立（例如 `mqdh` beta 固定一个已接受的 `marqdo-cli` RC 运行时），同一
-  发行事实在快照中只登记一次。
-- 平台：只承诺该次发行真实验收过的目标（基础发行为 `x86_64-unknown-linux-gnu`，
-  最低 glibc 2.39；MQDH 应用为安装器平台，见 §2.2）。未纳入本次范围的其他平台
-  保留真实状态，不得标为 supported。
-- 版本：各自仓库现行版本序列中的真实预发布版本；不得把 Beta/RC tag 标成 Stable，
-  不得移动或重写已发布 tag，不得用同版本号发布不同字节。
-- 能力范围：该版本公开承诺的能力与明确关闭/未经验证的可选能力必须同时列出。
-
-以下事实**相互独立、互不推导**：组件 CI 通过、组件真实发布、消费者/根仓集成
-验收通过、根仓接受为推荐发行、公开数据投影发布。
+根推荐按 **产品 × 平台 × 版本 × 实际能力范围** 接受。基础产品组合固定独立 CLI、同源 Worker 和已验证的 Std Bundle；MQDH 固定应用与声明的运行时组合。组件版本、产品版本和 Bundle 版本分别取自各自的发行。一次接受只覆盖实际测试的平台、依赖和能力。
 
 ## 2. 渠道与版本
 
@@ -32,7 +14,7 @@
 | --- | --- | --- | --- |
 | Alpha | 研发/架构验证 | `-alpha.N` | 仅说明实验目的，不作为普通用户推荐 |
 | Beta | 公共测试与反馈 | `-beta.N` | 声明范围内可安装并完成核心操作，公开已知限制 |
-| RC | 面向明确正式版范围的候选 | `-rc.N` | 按拟发布 Stable 的门禁验收，不借 RC 规避门禁 |
+| RC | 面向明确正式版范围的候选 | `-rc.N` | 执行明确范围的候选验收，记录转 Stable 前仍需满足的补充门禁 |
 | Stable | 稳定发行 | 无预发布后缀 | 全部公开支持范围完成正式验收与维护承诺 |
 
 - 渠道由真实版本字符串决定，并与 GitHub Release 的 prerelease 标记一致；Gitee 镜像沿用同一 tag 与标记。
@@ -42,35 +24,24 @@
 - 一份接受记录只对应精确版本、平台、依赖组合、发行资产与验收证据；依赖或版本
   变化后必须重新接受。
 
-### 2.1 时间线（唯一现行状态）
+### 2.1 Tag 与渐进发布
 
-| 时间 | 事件 | 状态 |
-| --- | --- | --- |
-| 2026-12-01 | 根 `v3.0.0-beta.1` 过渡公共 Beta 快照（CLI rc.6） | `superseded`，不再推荐 |
-| 2026-12-02 | CLI `v3.0.0-rc.7` 接受并发布（根 `7d29fa20…`） | `accepted`，RC 渠道 |
-| 2026-12-02 | MQDH `v0.1.0-beta.1` 发布并由根接受（根 `228ce405…`） | `accepted`，Beta 渠道 |
-| 2026-12-02 | 根投影 `v3.0.0-beta.2`（revision 1）与官网 `/data/` 生产接入 | `superseded`，官网已前进到后续 revision |
-| 2026-12-03 | 维护者批准 `marqdo-app-harness#31`：Tauri 2 为 MQDH 唯一桌面封装，三平台主产物 deb/NSIS/DMG | `accepted`（架构决定） |
-| 2026-12-03 | MQDH Tauri Linux `.deb` 候选（范围化 Beta） | 以组件 Release、根接受记录与投影 revision 为准 |
-| 2026-12-04 | marqdo#114：内部领域聚合重组、公共源码投影、GitHub Actions 唯一构建、GitHub/Gitee 双源发行迁移 | 进行中；本次迁移完成前旧 Gitea Release/接受记录仍是历史发行事实，新发行必须走 GitHub Actions 与公共投影 |
-| 2026-12-04 | marqdo#119 / marqdo#120：版本冻结为 `3.1.0-beta.1`，根 tag `v3.1.0-beta.1`，Bootstrap 解环与首个公共 GitHub Release + Gitee 同字节镜像 | 进行中；只有 G0–G9 全部门禁真实通过并完成双源匿名读回才能转为 `accepted`，冻结期间中间候选不创建 tag/Release |
-| 2026-12-04 | marqdo#126：废止“全生态/全平台一起发”的冻结门禁。CLI 为零生态依赖构建/运行/发行单元；Std 只依赖 CLI；Tool 只依赖 CLI；Ext 可显式选装 Std；App 按需组合且无环。按组件×平台独立发行，Beta 只要求当前资产自身门禁 | `accepted`（维护者架构决定）；#119/#120 中与本文冲突的门禁作废 |
+CLI 使用 `v<semver>`；官方 Bundle 使用 `stdlib-v<semver>`；MQDH 使用 `mqdh-v<semver>`；其它叶组件按各自工作流的 `<component>-v<semver>` 规则。确切身份由 GitHub tag 和证据决定。
 
-历史状态只通过 Gitea Release/评论追溯；不得据此再维护第二份“当前版本表”。
+可以在既有 tag 上补发尚未发布的平台或制品角色。补发证据必须绑定同一冻结源码和实际通过的目标平台 job。需要改变源码或替换已有字节时使用新版本；已有 tag、平台附件和摘要保持不可变。
 
-### 2.2 MQDH 应用安装器范围
+### 2.2 MQDH 应用安装器合同
 
 MQDH 是一个产品 × 平台 × 版本 × 能力范围的应用发行，桌面封装以 `marqdo-app-harness#31`
 为唯一标准：
 
-| 平台 | 主产物 | 最低范围 | 当前状态 |
+| 平台 | 主产物 | 最低范围 | 验证环境 |
 | --- | --- | --- | --- |
-| Linux x86_64 | `.deb`（Tauri，内置 Node） | glibc ≥ 2.39 / Ubuntu 24.04、Debian 12 | 可构建；接受取决于同 SHA 证据与真实安装记录 |
-| Windows x86_64 | NSIS `.exe` | Windows 10 22H2 / 11 x64 | GitHub Actions `windows-2022` 原生构建；接受取决于同 SHA 证据与真实安装记录 |
-| macOS Apple Silicon | `.dmg` | macOS 11+ | GitHub Actions Apple Silicon 原生构建；无 Developer ID 时如实 unsigned，接受取决于同 SHA 证据与真实安装记录 |
+| Linux x86_64 | `.deb`（Tauri，内置 Node） | glibc ≥ 2.39 / Ubuntu 24.04、Debian 12 | Linux 目标环境真实安装与运行 |
+| Windows x86_64 | NSIS `.exe` | Windows 10 22H2 / 11 x64 | GitHub Actions `windows-2022` 原生 CI + 真实安装 |
+| macOS Apple Silicon | `.dmg` | macOS 11+ | GitHub Actions Apple Silicon 原生 CI + 真实安装 |
 
-- 一次完整三平台发行要求三个平台的真实原生构建与安装证据；缺少 agent 时只允许
-  维护者明确批准的范围化发行，必须在 Release body、接受记录与投影中标注缺失平台。
+- 每个平台独立签发安装验收证据。Release 说明和接受记录标明当前验证范围、失败和延期。
 - 不接受 Wine、交叉编译或模拟窗口作为 Windows/macOS 的 `supported` 证据；只可记为
   `build-verified` 或 `UNVERIFIED`。
 - 安装器与 portable 归档共用同一 `mqdh-release.json` / `release-evidence.json`
@@ -79,7 +50,7 @@ MQDH 是一个产品 × 平台 × 版本 × 能力范围的应用发行，桌面
   内部源 SHA → 公共投影 SHA → Actions 实际 checkout → 最终安装器字节链路必须可核验。
   证据包含 workflow、run_id/run_attempt/run_url、实际 checkout SHA、平台、资产
   size/sha256；发布由 `release.yml` 在受保护环境创建 GitHub Release，Gitee 由
-  `mirror.yml` 镜像同一 tag 与原始字节。无真实 run/匿名回读时保持 `blocked`。
+  `mirror.yml` 镜像同一 tag 与原始字节。GitHub 官方资产无真实 run 或匿名回读证据时保持 `blocked`。
 - Windows 安装器签名、SmartScreen 状态与 macOS 公证状态必须真实记录；无凭据时如实
   `unsigned`，不得伪造可信标识。
 
@@ -99,18 +70,13 @@ MQDH 是一个产品 × 平台 × 版本 × 能力范围的应用发行，桌面
 
 ## 4. 门禁分级
 
-### 4.0 依赖矩阵与独立发行（marqdo#126，优先于本节后续历史条款）
-
-- 允许的硬依赖：Std → CLI；Tool → CLI；Ext → CLI、可选显式 Std；App → CLI/Std/Tool/Ext，但依赖图必须无环。CLI 不依赖任何 Marqdo 生态组件（不读 Bundle pin、不取 Bundle、不等待根批准）。
-- 发行单元是“组件 ID × 组件版本 × 目标平台/架构 × 制品角色”。一个平台构建并完成该资产的必要检查即可发布；其他平台未完成/失败不阻塞，也不得把未运行说成通过。
-- Beta 只要求当前资产满足 B0 底线与 B1 的相应项；全部组件、全部平台、双源镜像、官网生产部署与真实用户反馈都不是 Beta 的前置条件。
-- 跨组件组合测试记录为组合验收（`checks_with`），不得转成构建 `needs` 或“先有对方 Release”的等待条件。
+公共 Beta 按当前资产适用的 B0/B1 判定。其他平台、其它组件、国内镜像、官网发布与真实用户反馈各自跟踪。Stable 额外履行 §4 的 S 门禁。
 
 ### B0：公共发行底线（不得延期）
 
 | 编号 | 要求 | 最低证据 |
 | --- | --- | --- |
-| B0-01 | 发布来源可信，tag 与实际源提交一致 | GitHub tag→公开提交 SHA、GitHub Actions run/job、实际 checkout 与 `SOURCE_MAP.json` 映射；Gitee 同 tag/commit |
+| B0-01 | 发布来源可信，tag 与实际源提交一致 | GitHub tag→公开提交 SHA、GitHub Actions run/job、实际 checkout 与 `SOURCE_MAP.json` 映射 |
 | B0-02 | 资产完整，发布字节与验收字节一致 | 资产名/大小/SHA256，下载回读 |
 | B0-03 | 无已知未控制的严重安全风险 | 安全相关检查与已知问题审查 |
 | B0-04 | 无已知严重数据损坏/不可恢复升级风险 | 真实使用路径测试；升级时给出恢复方案 |
@@ -184,8 +150,8 @@ Bundle 记录的每个组件源 SHA = 根 gitlink；资产与 `release-evidence.
 接受记录（`--acceptance` 可重复），把各产品的 offer 合并进同一不可变快照与
 当前指针，避免官网为不同产品读取不同数据源。它从以下真实输入派生：
 
-1. GitHub Release/镜像与 `SOURCE_MAP.json` 的已核验发布事实（`scripts/public/reconcile-public.py` 报告）；
-2. `docs/release-acceptance/` 中通过上述校验的接受记录；
+1. 已核验的发布事实及资产身份，公共 Release 与镜像使用 `scripts/public/reconcile-public.py` 核对；已部署的历史快照保留其原始输入和证据。
+2. `docs/release-acceptance/` 中通过上述校验的接受记录。
 3. 固定根提交的递归组件目录（`components.toml` + gitlink + `.gitmodules`）。
 
 输出遵循官网既有契约：
@@ -195,8 +161,7 @@ Bundle 记录的每个组件源 SHA = 根 gitlink；资产与 `release-evidence.
 /data/snapshots/<sha256>.json      # 不可变快照：组件、发行、资产、offer、推荐、撤回
 ```
 
-根 Release 携带上述两份文件；官网发布构建从根 Release 读取、校验根提交身份与快照摘要，
-并把同一份文件随站点部署到生产 `/data/`。仓库文档不另存一份“当前发行数据”。
+官网只读消费根生成的指针与快照，校验根提交与摘要，随站点同次发布。现有生产数据源与部署流程继续使用；已独立发布的 GitHub 资产可先从 Release 获取。迁移生产数据源须另立工单，验证部署环境匿名访问、下载时延、完整性与回滚后再切换。现网状态以实际 [下载入口](https://marqdo.com/download/) 与 [/data/current.json](https://marqdo.com/data/current.json) 为准。
 
 规则：
 
@@ -216,19 +181,13 @@ Bundle 记录的每个组件源 SHA = 根 gitlink；资产与 `release-evidence.
   不接触 secrets，不执行外部 PR 代码。
 - 修复与发布失败保留真实日志，用新候选重试；已发布 tag/资产不可变。
 
-## 9. 当前范围
+## 9. 发行与镜像的事实来源
 
-| 项 | 真实状态 |
-| --- | --- |
-| `marqdo` 基础发行 / Linux x86_64 (glibc ≥2.39) | 纳入首个公共预发布（`v3.0.0-rc.7`，RC 渠道），见 `docs/release-acceptance/` |
-| Windows x86_64 | `build-verified` + Wine 容器级运行 smoke；不提供公开下载，不是 supported |
-| macOS arm64 / x86_64 | `unsupported`（本预发布不承诺） |
-| Linux strict L1 | 本 RC 记为 `UNSUPPORTED`（同 SHA fail-closed 证据）；Stable/LTS 需一次性 VM PASS |
-| G4 性能 | 共享节点 `WARN`（维护者 RC 例外）；Stable/LTS 需专用固定节点 |
-| View / Lint / Knowledge / Prove 正式发行 | 独立跟踪，不阻塞 `marqdo` 基础发行 |
-| `mqdh` 应用发行 / Linux x86_64 (glibc ≥2.39) | 纳入公共 Beta（`0.1.0-beta.1`，Beta 渠道，便携工作台归档 + 用户级安装；原生桌面壳与自动安装为延期项），管理运行时固定 `marqdo-cli v3.0.0-rc.7` |
-| MQDH / AI 真实模型 | MQDH 发布范围不包含真实模型对话的门禁声明；该能力独立跟踪 |
-| 官网生产数据接入 | 已完成：根 Release `v3.0.0-beta.2` 的 revision 1 投影由官网发布构建承载，`/data/` 与站点同次部署；marqdo#114 迁移后官网改读 GitHub 原始 Release 与 Gitee 镜像状态（迁移验证前保持现有数据） |
+- 发布资产与 SHA-256 查 [GitHub 原始 Release](https://github.com/cflmy/marqdo/releases)、各组件发行和相应 Actions run。根接受查 `docs/release-acceptance/`；官网推荐查线上指针与快照。
+- Gitee 是同 tag、同原字节的国内镜像。配额限制时，已批准的对象存储或分卷可作为分发路径，必须记录公开清单、重组方式、原始体积与 SHA-256 核验证据。镜像缺失、部分完成和完整可用分别记录；镜像异常不使 GitHub 原始发行失效。
+- 早期 Gitea Release、Woodpecker 日志和范围化接受记录只用于复现当次历史交付。[^migration]
+
+[^migration]: [只读对账运行](https://github.com/cflmy/marqdo/actions/runs/47362254002) 与 [独立发行记录](https://github.com/cflmy/marqdo/releases/tag/v3.1.0-beta.1)。
 
 ## 10. 变更与回滚
 
