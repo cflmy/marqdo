@@ -9,7 +9,7 @@
       "platforms": [
         "ubuntu-24.04",
         "windows-2022",
-        "macos-14"
+        "macos-15"
       ],
       "commands": [
         {
@@ -31,7 +31,7 @@
       ],
       "requires": {
         "cli": false,
-        "bundle": true
+        "bundle": false
       }
     },
     "std-collections": {
@@ -49,8 +49,9 @@
       ],
       "requires": {
         "cli": true,
-        "bundle": true
-      }
+        "bundle": false
+      },
+      "build_bundle": true
     },
     "std-data": {
       "repository": "marqdo-std",
@@ -67,8 +68,9 @@
       ],
       "requires": {
         "cli": true,
-        "bundle": true
-      }
+        "bundle": false
+      },
+      "build_bundle": true
     },
     "std-fs": {
       "repository": "marqdo-std",
@@ -85,8 +87,9 @@
       ],
       "requires": {
         "cli": true,
-        "bundle": true
-      }
+        "bundle": false
+      },
+      "build_bundle": true
     },
     "std-io": {
       "repository": "marqdo-std",
@@ -103,8 +106,9 @@
       ],
       "requires": {
         "cli": true,
-        "bundle": true
-      }
+        "bundle": false
+      },
+      "build_bundle": true
     },
     "std-system": {
       "repository": "marqdo-std",
@@ -121,8 +125,9 @@
       ],
       "requires": {
         "cli": true,
-        "bundle": true
-      }
+        "bundle": false
+      },
+      "build_bundle": true
     },
     "std-text": {
       "repository": "marqdo-std",
@@ -139,8 +144,9 @@
       ],
       "requires": {
         "cli": true,
-        "bundle": true
-      }
+        "bundle": false
+      },
+      "build_bundle": true
     },
     "web-design": {
       "repository": "marqdo-ext",
@@ -275,7 +281,7 @@
       "platforms": [
         "ubuntu-24.04",
         "windows-2022",
-        "macos-14"
+        "macos-15"
       ],
       "commands": [
         {

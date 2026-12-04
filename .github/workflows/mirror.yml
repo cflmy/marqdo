@@ -49,8 +49,8 @@ jobs:
       - name: Mirror the exact release bytes to Gitee
         shell: bash
         env:
-          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
-          GITEE_USERNAME: ${{ secrets.GITEE_USERNAME }}
+          MARQDO_GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          MARQDO_GITEE_USERNAME: ${{ secrets.GITEE_USERNAME || 'cflmy' }}
           REPO: ${{ inputs.repo || github.event.client_payload.repo }}
           TAG: ${{ inputs.tag || github.event.client_payload.tag }}
         run: |

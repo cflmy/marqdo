@@ -88,6 +88,7 @@ jobs:
       commands_json: ${{ toJSON(matrix.commands) }}
       requires_cli: ${{ matrix.requires.cli }}
       requires_bundle: ${{ matrix.requires.bundle }}
+      build_bundle: ${{ matrix.build_bundle }}
       cli_url: ${{ matrix.cli_url }}
       cli_sha256: ${{ matrix.cli_sha256 }}
       bundle_url: ${{ matrix.bundle_url }}

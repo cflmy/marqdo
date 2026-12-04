@@ -15,7 +15,9 @@ import argparse
 import hashlib
 import json
 import os
+import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -56,8 +58,9 @@ def http_json(url: str, method: str = "GET", data: bytes | None = None,
         with urllib.request.urlopen(request, timeout=120) as response:
             return json.loads(response.read().decode() or "{}")
     except urllib.error.HTTPError as error:
-        body = error.read().decode(errors="replace")[:400]
-        raise MirrorError(f"HTTP {error.code} {method} {url}: {body}") from None
+        target = urllib.parse.urlsplit(url)
+        body = "" if target.query else error.read().decode(errors="replace")[:400]
+        raise MirrorError(f"HTTP {error.code} {method} {target.netloc}{target.path}: {body}") from None
 
 
 def download(url: str) -> tuple[bytes, str]:
@@ -151,13 +154,15 @@ def gitee_release(repo: str, tag: str) -> dict | None:
         raise
 
 
-def create_gitee_release(repo: str, tag: str, name: str, body: str) -> dict:
+def create_gitee_release(repo: str, tag: str, name: str, body: str,
+                         source_sha: str, prerelease: bool) -> dict:
     query = urllib.parse.urlencode({"access_token": gitee_token()})
     payload = json.dumps({
         "tag_name": tag,
         "name": name,
         "body": body,
-        "target_commitish": "main",
+        "target_commitish": source_sha,
+        "prerelease": prerelease,
     }).encode()
     return http_json(f"{GITEE_API}/repos/{gitee_owner()}/{repo}/releases?{query}",
                      method="POST", data=payload,
@@ -193,6 +198,49 @@ def anonymous_gitee_digest(repo: str, tag: str, name: str) -> tuple[int, str]:
     return len(data), digest
 
 
+def sync_tag(repo: str, gitee_repo: str, tag: str) -> str:
+    authority = gitee_owner()
+    github = f"https://github.com/{authority}/{repo}.git"
+    proxy = os.environ.get("MARQDO_GITHUB_GIT_PROXY", "").rstrip("/")
+    if proxy:
+        # Environments without direct github.com git access (marqdo#119 M3).
+        github = f"{proxy}/{github}"
+    gitee = f"https://gitee.com/{authority}/{gitee_repo}.git"
+    ref = f"refs/tags/{tag}"
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_CONFIG_COUNT="2",
+               GIT_CONFIG_KEY_0="credential.https://gitee.com.helper", GIT_CONFIG_VALUE_0="",
+               GIT_CONFIG_KEY_1="credential.https://gitee.com.helper",
+               GIT_CONFIG_VALUE_1=("!f() { if [ \"$1\" = get ]; then "
+                                   "printf 'username=%s\\npassword=%s\\n' "
+                                   '"$MARQDO_GITEE_USERNAME" "$MARQDO_GITEE_TOKEN"; fi; }; f'))
+    env["MARQDO_GITEE_USERNAME"] = authority
+    env["MARQDO_GITEE_TOKEN"] = gitee_token()
+    with tempfile.TemporaryDirectory(prefix="marqdo-mirror-tag-") as folder:
+        def git(*args: str) -> str:
+            result = subprocess.run(["git", *args], cwd=folder, env=env,
+                                    capture_output=True, text=True, timeout=180)
+            if result.returncode:
+                raise MirrorError(f"git {args[0]} failed: {result.stderr.strip()}")
+            return result.stdout.strip()
+
+        git("check-ref-format", ref)
+        git("init", "--quiet")
+        # Gitee rejects a shallow update, so the mirrored tag keeps its full
+        # ancestry. The public source repositories are small snapshots.
+        git("fetch", "--quiet", github, f"{ref}:{ref}")
+        object_sha = git("rev-parse", ref)
+        source_sha = git("rev-parse", f"{ref}^{{commit}}")
+        expected = f"{object_sha}\t{ref}"
+        existing = git("ls-remote", "--refs", gitee, ref)
+        if existing and existing != expected:
+            raise MirrorError(f"Gitee tag {tag} already refers to a different Git object")
+        if not existing:
+            git("push", "--quiet", gitee, f"{ref}:{ref}")
+        if git("ls-remote", "--refs", gitee, ref) != expected:
+            raise MirrorError(f"Gitee tag {tag} did not read back as {object_sha}")
+        return source_sha
+
+
 def mirror(repo: str, gitee_repo: str, tag: str, evidence_path: Path | None,
            dry_run: bool) -> dict:
     release = http_json(
@@ -222,10 +270,12 @@ def mirror(repo: str, gitee_repo: str, tag: str, evidence_path: Path | None,
         return report
     if dry_run:
         return report
+    report["source_sha"] = sync_tag(repo, gitee_repo, tag)
     if existing is None:
         existing = create_gitee_release(gitee_repo, tag,
                                         release.get("name") or tag,
-                                        release.get("body") or "")
+                                        release.get("body") or "",
+                                        report["source_sha"], bool(release.get("prerelease")))
     release_id = existing.get("id")
     if not release_id:
         raise MirrorError(f"cannot resolve Gitee release id for {gitee_repo}@{tag}")

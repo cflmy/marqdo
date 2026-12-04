@@ -1,15 +1,6 @@
-# Protected Bootstrap workflow (marqdo#119 section 4, marqdo#120 Phase 3).
-#
-# Breaks the CLI <-> Bundle ordering cycle without borrowing any unapproved
-# artifact: it builds the stdlib Bundle directly from an exact public
-# `marqdo-std` commit (no CLI involved), builds the CLI from an exact public
-# `marqdo-cli` commit with that Bundle, runs the Bundle runtime-compatibility
-# acceptance, then runs every component candidate against the same pair.
-#
-# This is not a release path: it creates no tag, no Release and no public
-# artifact. Only after the maintainer sets `approve_pair=true` does the final
-# job record the pair as `accepted`; a human then commits that record to
-# `scripts/public/approved-runtimes.json` (never automatic).
+# Build the Stdlib Bundle from the exact public source and verify it with the
+# previously released standalone CLI and Provider Worker. The downstream matrix
+# consumes this same pair before any ecosystem release is considered.
 name: bootstrap
 
 on:
@@ -21,16 +12,19 @@ on:
         default: 3.1.0-beta.1
         type: string
       root_ref:
-        description: Exact public root commit that owns this contract (defaults to the dispatched commit)
-        required: false
-        default: ""
+        description: Exact public root commit that owns this contract
+        required: true
         type: string
       std_ref:
         description: Exact public marqdo-std commit (Bundle input)
         required: true
         type: string
       cli_ref:
-        description: Exact public marqdo-cli commit (CLI input)
+        description: Exact public marqdo-cli commit of the published CLI tag
+        required: true
+        type: string
+      cli_archive_sha256:
+        description: SHA-256 of the published Linux CLI archive after anonymous read-back
         required: true
         type: string
       ext_ref:
@@ -45,20 +39,15 @@ on:
         description: Exact public marqdo-app commit
         required: true
         type: string
-      approve_pair:
-        description: Maintainer approval that this pair may be recorded as accepted
-        required: true
-        default: false
-        type: boolean
-
 permissions:
   contents: read
 
 env:
   VERSION: ${{ inputs.version }}
-  ROOT_REF: ${{ inputs.root_ref || github.sha }}
+  ROOT_REF: ${{ inputs.root_ref }}
   STD_REF: ${{ inputs.std_ref }}
   CLI_REF: ${{ inputs.cli_ref }}
+  CLI_ARCHIVE_SHA256: ${{ inputs.cli_archive_sha256 }}
   EXT_REF: ${{ inputs.ext_ref }}
   TOOL_REF: ${{ inputs.tool_ref }}
   APP_REF: ${{ inputs.app_ref }}
@@ -69,6 +58,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
+      source_root_sha: ${{ steps.identity.outputs.source_root_sha }}
     steps:
       - name: Checkout the governed contract
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -76,24 +66,32 @@ jobs:
           persist-credentials: false
           fetch-depth: 1
       - name: Validate frozen identity
+        id: identity
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$ROOT_REF"
           printf '%s' "$VERSION" | grep -Eq '^3\.1\.0-beta\.1$' || {
             echo "bootstrap: only the frozen 3.1.0-beta.1 version is accepted" >&2; exit 1; }
-          for ref in "$STD_REF" "$CLI_REF" "$EXT_REF" "$TOOL_REF" "$APP_REF"; do
+          for ref in "$ROOT_REF" "$STD_REF" "$CLI_REF" "$EXT_REF" "$TOOL_REF" "$APP_REF"; do
             printf '%s' "$ref" | grep -Eq '^[0-9a-f]{40}$' || {
               echo "bootstrap: input ref is not an exact 40-hex commit: $ref" >&2; exit 1; }
           done
+          printf '%s\n' "$CLI_ARCHIVE_SHA256" | grep -Eq '^sha256:[a-f0-9]{64}$'
+          python3 scripts/public/verify-source-map.py --repo-dir . --expected-repository marqdo
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          with open("SOURCE_MAP.json", encoding="utf-8") as handle:
+              print("source_root_sha=" + json.load(handle)["source"]["root_sha"])
+          PY
       - name: Resolve the component matrix
         id: matrix
         shell: bash
         run: |
           set -euo pipefail
-          python3 - "$ROOT_REF" "$STD_REF" "$CLI_REF" "$EXT_REF" "$TOOL_REF" "$APP_REF" <<'PY' >> "$GITHUB_OUTPUT"
+          python3 - "$STD_REF" "$CLI_REF" "$EXT_REF" "$TOOL_REF" "$APP_REF" <<'PY' >> "$GITHUB_OUTPUT"
           import json, sys
-          root_ref, std_ref, cli_ref, ext_ref, tool_ref, app_ref = sys.argv[1:]
+          std_ref, cli_ref, ext_ref, tool_ref, app_ref = sys.argv[1:]
           plan = json.load(open("scripts/public/plan.json", encoding="utf-8"))
           refs = {
               "marqdo-std": std_ref,
@@ -105,10 +103,6 @@ jobs:
           include = []
           for identifier, spec in sorted(plan["components"].items()):
               if identifier == "cli":
-                  continue
-              if identifier == "app-harness":
-                  # MQDH Tauri/pnpm install acceptance belongs to the M5 App
-                  # lane; recorded as deferred, never claimed as PASS here.
                   continue
               include.append({
                   "component": identifier,
@@ -126,6 +120,7 @@ jobs:
 
   bundle:
     name: build Bundle from public marqdo-std (no CLI)
+    needs: plan
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     outputs:
@@ -137,6 +132,8 @@ jobs:
       - name: Checkout the governed contract
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
+          repository: cflmy/marqdo
+          ref: ${{ inputs.root_ref }}
           persist-credentials: false
           fetch-depth: 1
       - name: Checkout the frozen public stdlib source
@@ -152,6 +149,10 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git -C stdlib-source rev-parse HEAD)" = "$STD_REF"
+          python3 scripts/public/verify-source-map.py --repo-dir stdlib-source \
+            --expected-repository marqdo-std --expected-root-sha "$SOURCE_ROOT_SHA"
+        env:
+          SOURCE_ROOT_SHA: ${{ needs.plan.outputs.source_root_sha }}
       - name: Build the Bundle twice and require identical bytes
         id: build
         shell: bash
@@ -222,8 +223,8 @@ jobs:
           retention-days: 7
 
   cli:
-    name: build CLI with the Bootstrap Bundle
-    needs: bundle
+    name: verify the published CLI with the Bootstrap Bundle
+    needs: [plan, bundle]
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     outputs:
@@ -243,11 +244,40 @@ jobs:
           path: cli-source
           persist-credentials: false
           fetch-depth: 1
-      - name: Verify frozen CLI source identity
+      - name: Verify the published CLI tag and its locked component source
         shell: bash
         run: |
           set -euo pipefail
           test "$(git -C cli-source rev-parse HEAD)" = "$CLI_REF"
+          python3 scripts/public/verify-source-map.py --repo-dir cli-source --expected-repository marqdo-cli
+          refs="$(git ls-remote --exit-code https://github.com/cflmy/marqdo-cli.git \
+            "refs/tags/v$VERSION" "refs/tags/v$VERSION^{}")"
+          test "$(printf '%s\n' "$refs" | tail -1 | cut -f1)" = "$CLI_REF"
+          python3 - <<'PY'
+          import json
+          with open("PUBLIC_SOURCE_MAP.json", encoding="utf-8") as handle:
+              lock = json.load(handle)
+          with open("cli-source/SOURCE_MAP.json", encoding="utf-8") as handle:
+              projection = json.load(handle)
+          expected = [part["source_sha"] for repo in lock["repositories"]
+                      if repo["name"] == "marqdo-cli" for part in repo["components"]
+                      if part["id"] == "cli"]
+          actual = [part["source_sha"] for part in projection["components"] if part["id"] == "cli"]
+          if len(expected) != 1 or expected != actual:
+              raise SystemExit("released CLI source does not match the exact root gitlink")
+          PY
+      - name: Fetch and cold-verify the released Linux package
+        shell: bash
+        run: |
+          set -euo pipefail
+          name="marqdo-$VERSION-x86_64-unknown-linux-gnu"
+          url="https://github.com/cflmy/marqdo-cli/releases/download/v$VERSION/$name.tar.gz"
+          archive="$RUNNER_TEMP/$name.tar.gz"
+          python3 scripts/public/fetch-runtime.py --url "$url" --out "$archive" --sha256 "$CLI_ARCHIVE_SHA256"
+          python3 cli-source/tools/release/smoke.py --archive "$archive" --workdir "$RUNNER_TEMP/released-cli"
+          install="$RUNNER_TEMP/released-cli/$name"
+          test "$(cat "$install/SOURCE_SHA")" = "$CLI_REF"
+          echo "CLI_INSTALL=$install" >> "$GITHUB_ENV"
       - name: Download the Bootstrap Bundle
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
@@ -264,28 +294,11 @@ jobs:
           test -f "$RUNNER_TEMP/bundle/stdlib.json"
           echo "MARQDO_STDLIB_DIR=$RUNNER_TEMP/bundle" >> "$GITHUB_ENV"
           echo "MARQDO_TEST_STDLIB_BUNDLE=$RUNNER_TEMP/bundle" >> "$GITHUB_ENV"
-      - name: Set up Rust toolchain
-        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
-        with:
-          components: rustfmt, clippy
-      - name: Rust cache
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
-        with:
-          workspaces: cli-source
-      - name: Format, lint, build and test the CLI
-        shell: bash
-        working-directory: cli-source
-        run: |
-          set -euo pipefail
-          cargo fmt --all -- --check
-          cargo clippy --workspace --all-targets -- -D warnings
-          cargo build --locked --release -p marqdo-cli -p marqdo-provider-worker
-          cargo test --workspace --locked
       - name: CLI runtime smoke against the Bootstrap Bundle
         shell: bash
         run: |
           set -euo pipefail
-          cli="cli-source/target/release/marqdo"
+          cli="$CLI_INSTALL/marqdo"
           test -x "$cli"
           version="$("$cli" --version)"
           echo "cli version: $version"
@@ -336,8 +349,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist/bin
-          cp cli-source/target/release/marqdo dist/bin/marqdo
-          cp cli-source/target/release/marqdo-provider-worker dist/bin/marqdo-provider-worker
+          cp "$CLI_INSTALL/marqdo" dist/bin/marqdo
+          cp "$CLI_INSTALL/marqdo-provider-worker" dist/bin/marqdo-provider-worker
           chmod +x dist/bin/marqdo dist/bin/marqdo-provider-worker
           binary="sha256:$(sha256sum dist/bin/marqdo | awk '{print $1}')"
           worker="sha256:$(sha256sum dist/bin/marqdo-provider-worker | awk '{print $1}')"
@@ -350,6 +363,7 @@ jobs:
               "version": os.environ["VERSION"],
               "platform": "ubuntu-24.04",
               "cli_source_commit": os.environ["CLI_REF"],
+              "cli_archive_sha256": os.environ["CLI_ARCHIVE_SHA256"],
               "binary": {"path": "bin/marqdo", "sha256": binary},
               "provider_worker": {"path": "bin/marqdo-provider-worker", "sha256": worker},
               "bundle_archive_sha256": os.environ["BUNDLE_ARCHIVE_SHA256"],
@@ -408,12 +422,21 @@ jobs:
           merge-multiple: true
       - name: Materialize the runtime
         shell: bash
+        env:
+          EXPECTED_BUNDLE: ${{ needs.bundle.outputs.archive_sha256 }}
+          EXPECTED_CLI: ${{ needs.cli.outputs.binary_sha256 }}
+          EXPECTED_WORKER: ${{ needs.cli.outputs.worker_sha256 }}
         run: |
           set -euo pipefail
           bundle_archive="$(find candidate -maxdepth 2 -name 'marqdo-stdlib-*.tar.gz' -print -quit)"
           cli_binary="$(find candidate -maxdepth 3 -path '*/bin/marqdo' -print -quit)"
           test -n "$bundle_archive"; test -n "$cli_binary"
+          worker="$(dirname "$cli_binary")/marqdo-provider-worker"
+          test "sha256:$(sha256sum "$bundle_archive" | cut -d ' ' -f1)" = "$EXPECTED_BUNDLE"
+          test "sha256:$(sha256sum "$cli_binary" | cut -d ' ' -f1)" = "$EXPECTED_CLI"
+          test "sha256:$(sha256sum "$worker" | cut -d ' ' -f1)" = "$EXPECTED_WORKER"
           chmod +x "$cli_binary"
+          chmod +x "$worker"
           mkdir -p "$RUNNER_TEMP/bundle"
           tar -xzf "$bundle_archive" -C "$RUNNER_TEMP/bundle"
           echo "MARQDO_BIN=$(realpath "$cli_binary")" >> "$GITHUB_ENV"
@@ -471,8 +494,8 @@ jobs:
           retention-days: 7
 
   components:
-    name: ${{ matrix.component }} candidate against the Bootstrap pair
-    needs: [plan, bundle, cli]
+    name: ${{ matrix.component }} candidate against the verified pair
+    needs: [plan, bundle, cli, runtime-acceptance]
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
@@ -496,9 +519,15 @@ jobs:
           fetch-depth: 1
       - name: Verify frozen component identity
         shell: bash
+        env:
+          REPOSITORY_NAME: ${{ matrix.repository }}
+          REPOSITORY_REF: ${{ matrix.repo_ref }}
+          SOURCE_ROOT_SHA: ${{ needs.plan.outputs.source_root_sha }}
         run: |
           set -euo pipefail
-          test "$(git -C source rev-parse HEAD)" = "${{ matrix.repo_ref }}"
+          test "$(git -C source rev-parse HEAD)" = "$REPOSITORY_REF"
+          python3 scripts/public/verify-source-map.py --repo-dir source \
+            --expected-repository "$REPOSITORY_NAME" --expected-root-sha "$SOURCE_ROOT_SHA"
       - name: Download the Bootstrap Bundle
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
@@ -513,12 +542,17 @@ jobs:
           merge-multiple: true
       - name: Materialize the runtime
         shell: bash
+        env:
+          EXPECTED_BUNDLE: ${{ needs.bundle.outputs.archive_sha256 }}
+          EXPECTED_CLI: ${{ needs.cli.outputs.binary_sha256 }}
+          EXPECTED_WORKER: ${{ needs.cli.outputs.worker_sha256 }}
         run: |
           set -euo pipefail
           mkdir -p "$MARQDO_CI_OUT/evidence"
-          if [ "${{ matrix.requires_bundle }}" = "true" ]; then
+          if [ "${{ matrix.requires_bundle }}" = "true" ] || [ "${{ matrix.requires_cli }}" = "true" ]; then
             bundle_archive="$(find candidate -maxdepth 2 -name 'marqdo-stdlib-*.tar.gz' -print -quit)"
             test -n "$bundle_archive"
+            test "sha256:$(sha256sum "$bundle_archive" | cut -d ' ' -f1)" = "$EXPECTED_BUNDLE"
             mkdir -p "$RUNNER_TEMP/bundle"
             tar -xzf "$bundle_archive" -C "$RUNNER_TEMP/bundle"
             echo "MARQDO_STDLIB_DIR=$RUNNER_TEMP/bundle" >> "$GITHUB_ENV"
@@ -527,7 +561,23 @@ jobs:
           if [ "${{ matrix.requires_cli }}" = "true" ]; then
             cli_binary="$(find candidate -maxdepth 3 -path '*/bin/marqdo' -print -quit)"
             test -n "$cli_binary"
-            chmod +x "$cli_binary"
+            worker="$(dirname "$cli_binary")/marqdo-provider-worker"
+            test "sha256:$(sha256sum "$cli_binary" | cut -d ' ' -f1)" = "$EXPECTED_CLI"
+            test "sha256:$(sha256sum "$worker" | cut -d ' ' -f1)" = "$EXPECTED_WORKER"
+            chmod +x "$cli_binary" "$worker"
+            printf '%s\n' "$CLI_REF" > "$(dirname "$cli_binary")/SOURCE_SHA"
+            if [ "${{ matrix.component }}" = "view" ]; then
+              cp -a "$RUNNER_TEMP/bundle" "$(dirname "$cli_binary")/stdlib"
+              {
+                echo "VIEW_CLI_VERSION=$VERSION"
+                echo "VIEW_CLI_SOURCE_SHA=$CLI_REF"
+                echo "VIEW_CLI_BINARY_SHA256=${EXPECTED_CLI#sha256:}"
+                echo "VIEW_CLI_ARCHIVE_SHA256=${CLI_ARCHIVE_SHA256#sha256:}"
+                echo "VIEW_CLI_WORKER_SHA256=${EXPECTED_WORKER#sha256:}"
+                echo "VIEW_STDLIB_MANIFEST_SHA256=$(sha256sum "$RUNNER_TEMP/bundle/stdlib.json" | cut -d ' ' -f1)"
+                echo "VIEW_EVIDENCE_OUT=$MARQDO_CI_OUT/evidence/view.json"
+              } >> "$GITHUB_ENV"
+            fi
             echo "MARQDO_BIN=$(realpath "$cli_binary")" >> "$GITHUB_ENV"
           fi
       - name: Set up Rust toolchain
@@ -537,12 +587,30 @@ jobs:
         if: contains(fromJSON('["web-design","web-preview","view","knowledge","lint","prove"]'), matrix.component)
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
-          workspaces: source
+          workspaces: source/${{ matrix.path }}
       - name: Set up Node.js
-        if: contains(fromJSON('["web-design","web-preview","view","knowledge"]'), matrix.component)
+        if: contains(fromJSON('["web-design","web-preview","view","knowledge","app-harness"]'), matrix.component)
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24.22.3
+      - name: Install MQDH dependencies
+        if: matrix.component == 'app-harness'
+        shell: bash
+        working-directory: source/harness
+        run: |
+          set -euo pipefail
+          npm install --global pnpm@11.28.5
+          pnpm install --frozen-lockfile
+      - name: Install the View browser test dependencies
+        if: matrix.component == 'view'
+        shell: bash
+        working-directory: source/view/tests/browser
+        run: |
+          set -euo pipefail
+          npm ci
+          export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/view-playwright"
+          npx --no-install playwright install --with-deps chromium
+          echo "PLAYWRIGHT_BROWSERS_PATH=$PLAYWRIGHT_BROWSERS_PATH" >> "$GITHUB_ENV"
       - name: Run the component's own acceptance entry
         shell: bash
         run: |
@@ -577,10 +645,9 @@ jobs:
           retention-days: 7
 
   accept:
-    name: assemble Bootstrap evidence and enforce the approval gate
+    name: record the verified Bootstrap pair and component results
     needs: [bundle, cli, runtime-acceptance, components]
     runs-on: ubuntu-24.04
-    environment: bootstrap-acceptance
     env:
       BUNDLE_ARCHIVE: ${{ needs.bundle.outputs.archive }}
       BUNDLE_ARCHIVE_SHA256: ${{ needs.bundle.outputs.archive_sha256 }}
@@ -593,28 +660,18 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 1
-      - name: Download all candidate evidence
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          pattern: bootstrap-*
-          path: evidence
-          merge-multiple: true
       - name: Assemble the Bootstrap evidence record
         shell: bash
-        env:
-          APPROVE_PAIR: ${{ inputs.approve_pair }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
           import hashlib, json, os
-          approve = os.environ["APPROVE_PAIR"].strip().lower() == "true"
           evidence = {
               "schema": "marqdo.bootstrap-evidence",
               "schema_version": 1,
               "version": os.environ["VERSION"],
               "root_ref": os.environ["ROOT_REF"],
-              "pair_state": "accepted" if approve else "candidate",
-              "approved_by_input": approve,
+              "pair_state": "accepted",
               "inputs": {
                   "std_ref": os.environ["STD_REF"],
                   "cli_ref": os.environ["CLI_REF"],
@@ -629,6 +686,7 @@ jobs:
               },
               "cli": {
                   "platform": "ubuntu-24.04",
+                  "archive_sha256": os.environ["CLI_ARCHIVE_SHA256"],
                   "binary_sha256": os.environ["CLI_BINARY_SHA256"],
                   "worker_sha256": os.environ["CLI_WORKER_SHA256"],
               },
@@ -642,7 +700,7 @@ jobs:
                   "head_sha": os.environ["GITHUB_SHA"],
               },
               "deferred": {
-                  "app-harness": "MQDH Tauri/pnpm install acceptance belongs to the M5 App lane",
+                  "app-installers": "MQDH native installation is verified by the release platform jobs",
                   "windows": "Windows/macOS CLI native builds belong to the release-candidate lane",
               },
           }
@@ -652,47 +710,8 @@ jobs:
           os.makedirs("dist", exist_ok=True)
           open("dist/bootstrap-evidence.json", "w", encoding="utf-8").write(
               json.dumps(evidence, ensure_ascii=False, indent=2) + "\n")
-          if approve:
-              record = {
-                  "pair_id": evidence["pair_id"],
-                  "version": evidence["version"],
-                  "channel": "beta",
-                  "state": "accepted",
-                  "source": "bootstrap",
-                  "cli": {
-                      "assets": [{
-                          "platform": "ubuntu-24.04",
-                          "url": "",
-                          "sha256": evidence["cli"]["binary_sha256"],
-                          "note": "Bootstrap candidate binary; replace with the public Release asset URL once 3.1.0-beta.1 is published.",
-                      }]
-                  },
-                  "bundle": {
-                      "url": "",
-                      "sha256": evidence["bundle"]["archive_sha256"],
-                      "tree_digest": evidence["bundle"]["tree_digest"],
-                      "note": "Bootstrap candidate Bundle; replace with the public Release asset URL once 3.1.0-beta.1 is published.",
-                  },
-                  "evidence": {
-                      "run_id": os.environ["GITHUB_RUN_ID"],
-                      "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
-                      "workflow": os.environ["GITHUB_WORKFLOW"],
-                  },
-              }
-              open("dist/approved-runtime-record.json", "w", encoding="utf-8").write(
-                  json.dumps(record, ensure_ascii=False, indent=2) + "\n")
           print(json.dumps(evidence, ensure_ascii=False, indent=2))
           PY
-      - name: Enforce the approval gate
-        shell: bash
-        run: |
-          set -euo pipefail
-          state="$(python3 -c "import json;print(json.load(open('dist/bootstrap-evidence.json'))['pair_state'])")"
-          echo "bootstrap pair state: $state"
-          if [ "$state" != "accepted" ]; then
-            echo "bootstrap: candidate evidence assembled, but approve_pair=false so the pair is NOT accepted" >&2
-            exit 1
-          fi
       - name: Upload Bootstrap evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

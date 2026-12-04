@@ -5,11 +5,14 @@ The plan itself (`scripts/public/plan.json`) is owned by the root repository and
 is the only approved source of build/test commands.  This script never invents
 commands and rejects unknown components or repositories.
 
-It also resolves the approved public runtime (CLI binary + stdlib Bundle).  The
-approved runtime registry (`scripts/public/approved-runtimes.json`) is written
-only after a Bootstrap pair or a published Release has been accepted; when it
-has no accepted record the runtime fields stay empty and the component job
-fails closed with ``UNVERIFIED`` instead of pretending to pass.
+It also resolves the published foundation runtime.  The CLI is the only
+prerequisite of the dependency graph and must stay consumable without any
+ecosystem component.  ``approved-runtimes.json`` therefore records the
+published CLI release.  Std lanes additionally declare ``build_bundle`` and
+produce their own Bundle from the candidate checkout, so component CI never
+waits for an accepted CLI/Bundle pair.  When the registry has no CLI asset for
+a platform, the component job fails closed with ``UNVERIFIED`` instead of
+pretending to pass.
 """
 from __future__ import annotations
 
@@ -179,6 +182,13 @@ def resolve(plan: dict, repository: str, component: str, platform: str | None,
         requires = spec.get("requires", {})
         if not isinstance(requires, dict):
             raise PlanError(f"{identifier}: requires must be an object")
+        build_bundle = spec.get("build_bundle", False)
+        if not isinstance(build_bundle, bool):
+            raise PlanError(f"{identifier}: build_bundle must be a boolean")
+        if build_bundle and requires.get("bundle"):
+            raise PlanError(
+                f"{identifier}: build_bundle lanes build their own Bundle and must "
+                "not consume an approved one")
         for label in (platform or platforms[0],):
             job = {
                 "component": identifier,
@@ -188,6 +198,7 @@ def resolve(plan: dict, repository: str, component: str, platform: str | None,
                 "platform": label,
                 "commands": commands,
                 "requires": requires,
+                "build_bundle": build_bundle,
             }
             job.update(runtime_fields(approved, label, requires))
             jobs.append(job)

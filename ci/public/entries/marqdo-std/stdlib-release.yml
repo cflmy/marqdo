@@ -1,0 +1,106 @@
+# Independent Stdlib Bundle release (marqdo#126 M2).
+#
+# Assembles the Bundle from the public marqdo-std checkout with the root-owned
+# deterministic producer. No CLI, no accepted pair and no other component is a
+# build input; the published Bundle is then consumed by the optional base
+# installation and by combination lanes.
+name: Stdlib release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Stdlib Bundle version (must match the governed bundle config)
+        required: true
+        type: string
+      publish:
+        description: Publish the GitHub Release after the Bundle is built
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.validate.outputs.tag }}
+      version: ${{ steps.validate.outputs.version }}
+    steps:
+      - name: Validate the dispatch inputs
+        id: validate
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=stdlib-v$VERSION" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      MARQDO_CI_OUT: ${{ github.workspace }}/ci-out
+    steps:
+      - name: Checkout the candidate source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Checkout the governed contract
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: cflmy/marqdo
+          ref: __PUBLIC_ROOT_REF__
+          path: .contract
+          persist-credentials: false
+      - name: Verify the public source map
+        shell: bash
+        run: python3 .contract/scripts/public/verify-source-map.py --repo-dir .
+      - name: Build the deterministic Bundle without a CLI
+        shell: bash
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          set -euo pipefail
+          config_version="$(python3 -c "import json;print(json.load(open('.contract/scripts/stdlib-bundle.json'))['version'])")"
+          if [ "$config_version" != "$VERSION" ]; then
+            echo "dispatch version $VERSION != governed bundle config $config_version" >&2
+            exit 1
+          fi
+          source="$RUNNER_TEMP/std-candidate"
+          git worktree add --quiet --detach "$source" HEAD
+          mkdir -p "$MARQDO_CI_OUT/dist"
+          python3 .contract/scripts/public/build-bootstrap-bundle.py \
+            --stdlib-repo "$source" \
+            --config .contract/scripts/stdlib-bundle.json \
+            --out "$RUNNER_TEMP/bundle" \
+            --archive-dir "$MARQDO_CI_OUT/dist" \
+            --reproduce \
+            --evidence "$MARQDO_CI_OUT/dist/bundle-evidence.json"
+          echo "source_sha=$(git rev-parse HEAD)" > "$MARQDO_CI_OUT/dist/release-identity.txt"
+          echo "version=$VERSION" >> "$MARQDO_CI_OUT/dist/release-identity.txt"
+      - name: Upload the candidate Bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stdlib-bundle
+          path: ${{ env.MARQDO_CI_OUT }}/dist
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: [validate, build]
+    if: inputs.publish
+    permissions:
+      contents: write
+    uses: cflmy/marqdo/.github/workflows/release.yml@__PUBLIC_ROOT_REF__
+    with:
+      tag: ${{ needs.validate.outputs.tag }}
+      version: ${{ needs.validate.outputs.version }}
+      component: std-bundle
+      artifact_pattern: stdlib-bundle
+      prerelease: true

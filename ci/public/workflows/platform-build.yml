@@ -14,6 +14,10 @@ on:
       repository_name:
         required: true
         type: string
+      source_ref:
+        description: Exact public projection to build when invoked by the root
+        type: string
+        default: ''
       component_id:
         required: true
         type: string
@@ -49,6 +53,10 @@ on:
         required: false
         default: ""
         type: string
+      bundle_artifact:
+        description: Verified Bundle artifact from the same workflow run
+        type: string
+        default: ''
       bundle_sha256:
         required: false
         default: ""
@@ -61,6 +69,9 @@ on:
         required: false
         default: build-assets
         type: string
+      archives_only:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -77,6 +88,9 @@ jobs:
       - name: Checkout candidate source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
+          repository: cflmy/${{ inputs.repository_name }}
+          ref: ${{ inputs.source_ref || github.sha }}
+          path: source
           persist-credentials: false
           fetch-depth: 1
       - name: Checkout the governed contract
@@ -89,10 +103,16 @@ jobs:
           fetch-depth: 1
       - name: Validate dispatch identity
         shell: bash
+        env:
+          EXPECTED_REF: ${{ inputs.source_ref || github.sha }}
+          EXPECTED_REPOSITORY: ${{ inputs.repository_name }}
         run: |
           set -euo pipefail
           printf '%s' "$VERSION" | grep -Eq '^[0-9A-Za-z.-]+$'
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C source rev-parse HEAD)" = "$EXPECTED_REF"
+          python .contract/scripts/public/verify-source-map.py --repo-dir source \
+            --expected-repository "$EXPECTED_REPOSITORY"
+          echo "MARQDO_BUILD_SOURCE_SHA=$EXPECTED_REF" >> "$GITHUB_ENV"
       - name: Materialize the approved plan
         shell: bash
         env:
@@ -166,12 +186,34 @@ jobs:
           test -f "$RUNNER_TEMP/bundle/stdlib.json"
           echo "MARQDO_STDLIB_DIR=$RUNNER_TEMP/bundle" >> "$GITHUB_ENV"
           echo "MARQDO_TEST_STDLIB_BUNDLE=$RUNNER_TEMP/bundle" >> "$GITHUB_ENV"
+      - name: Download verified stdlib Bundle from this run
+        if: inputs.bundle_artifact != ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: ${{ inputs.bundle_artifact }}
+          path: ${{ runner.temp }}/bootstrap-bundle
+      - name: Verify and install the Bundle from this run
+        if: inputs.bundle_artifact != ''
+        shell: bash
+        env:
+          BUNDLE_SHA256: ${{ inputs.bundle_sha256 }}
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/bootstrap-bundle/marqdo-stdlib-$VERSION.tar.gz"
+          test "sha256:$(sha256sum "$archive" | cut -d ' ' -f1)" = "$BUNDLE_SHA256"
+          mkdir -p "$RUNNER_TEMP/bundle"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/bundle"
+          test -f "$RUNNER_TEMP/bundle/stdlib.json"
+          echo "MARQDO_STDLIB_DIR=$RUNNER_TEMP/bundle" >> "$GITHUB_ENV"
+          echo "MARQDO_TEST_STDLIB_BUNDLE=$RUNNER_TEMP/bundle" >> "$GITHUB_ENV"
       - name: Set up Rust toolchain
         if: inputs.component_id == 'cli' || inputs.component_id == 'app-harness' || inputs.component_id == 'view' || inputs.component_id == 'lint' || inputs.component_id == 'prove' || inputs.component_id == 'knowledge'
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
       - name: Rust cache
         if: inputs.component_id == 'cli' || inputs.component_id == 'app-harness'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          workspaces: source/${{ inputs.component_path }}
       - name: Set up Node.js for MQDH
         if: inputs.component_id == 'app-harness'
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -181,8 +223,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 .contract/scripts/public/run-plan.py --plan ci-plan.json \
-            --work-dir "$GITHUB_WORKSPACE"
+          plan_bash="$BASH"
+          if [ "$RUNNER_OS" = Windows ]; then plan_bash="$(cygpath -w "$plan_bash")"; fi
+          python .contract/scripts/public/run-plan.py --plan ci-plan.json \
+            --work-dir "$GITHUB_WORKSPACE/source" --bash "$plan_bash"
       - name: Freeze build identity
         shell: bash
         run: |
@@ -191,18 +235,30 @@ jobs:
             echo "component=${{ inputs.component_id }}"
             echo "version=$VERSION"
             echo "platform=${{ inputs.platform }}"
-            echo "source_sha=$(git rev-parse HEAD)"
+            echo "source_sha=$(git -C source rev-parse HEAD)"
             echo "runner_image=${{ inputs.platform }}"
             echo "run_id=${GITHUB_RUN_ID}"
             echo "run_attempt=${GITHUB_RUN_ATTEMPT}"
           } > "$MARQDO_CI_OUT/build-identity.txt"
       - name: Upload build assets
+        if: '!inputs.archives_only'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ${{ inputs.artifact_name }}
           path: |
             ${{ env.MARQDO_CI_OUT }}
-            dist
+            source/dist
           if-no-files-found: error
           retention-days: 7
           include-hidden-files: true
+      - name: Upload the tested archives and SHA-256 files
+        if: inputs.archives_only
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ inputs.artifact_name }}
+          path: |
+            ${{ env.MARQDO_CI_OUT }}/dist/*.tar.gz
+            ${{ env.MARQDO_CI_OUT }}/dist/*.zip
+            ${{ env.MARQDO_CI_OUT }}/dist/*.sha256
+          if-no-files-found: error
+          retention-days: 7

@@ -46,7 +46,7 @@ from pathlib import Path
 import impact
 
 FORGE = "https://git.cflmy.cn"
-CI = "https://ci.cflmy.cn"
+CI = "https://github.com/cflmy/marqdo/actions"
 SNAPSHOT_SCHEMA_VERSION = 1
 POINTER_SCHEMA_VERSION = 1
 ACCEPTANCE_SCHEMA = "marqdo.release-acceptance"

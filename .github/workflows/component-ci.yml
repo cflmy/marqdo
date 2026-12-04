@@ -39,6 +39,11 @@ on:
         required: false
         default: false
         type: boolean
+      build_bundle:
+        description: Build the candidate's own stdlib Bundle instead of consuming an approved one
+        required: false
+        default: false
+        type: boolean
       cli_url:
         required: false
         default: ""
@@ -146,8 +151,33 @@ jobs:
             *.zip) unzip -q "$RUNNER_TEMP/cli-runtime" -d "$RUNNER_TEMP/cli" ;;
             *) cp "$RUNNER_TEMP/cli-runtime" "$RUNNER_TEMP/cli/marqdo" ;;
           esac
-          chmod +x "$RUNNER_TEMP/cli/marqdo" 2>/dev/null || true
-          echo "MARQDO_BIN=$RUNNER_TEMP/cli/marqdo" >> "$GITHUB_ENV"
+          # The release archive is nested (marqdo-<version>-<target>/marqdo), so
+          # resolve the executable instead of assuming a flat extraction.
+          cli_binary="$(find "$RUNNER_TEMP/cli" -maxdepth 3 -type f -name marqdo -print -quit)"
+          test -n "$cli_binary"
+          chmod +x "$cli_binary"
+          echo "MARQDO_BIN=$(realpath "$cli_binary")" >> "$GITHUB_ENV"
+      - name: Build the stdlib Bundle from the candidate source
+        if: inputs.build_bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/bundle" "$RUNNER_TEMP/bundle-dist"
+          # The candidate checkout carries CI-only files (.contract, plan
+          # artifacts), so build from a clean detached worktree of the same
+          # commit: the producer rejects any dirty bootstrap input.
+          std_source="$RUNNER_TEMP/std-candidate"
+          rm -rf "$std_source"
+          git -C "$GITHUB_WORKSPACE" worktree add --quiet --detach "$std_source" HEAD
+          python3 .contract/scripts/public/build-bootstrap-bundle.py \
+            --stdlib-repo "$std_source" \
+            --config .contract/scripts/stdlib-bundle.json \
+            --out "$RUNNER_TEMP/bundle" \
+            --archive-dir "$RUNNER_TEMP/bundle-dist" \
+            --reproduce \
+            --evidence "$RUNNER_TEMP/bootstrap-bundle-evidence.json"
+          echo "MARQDO_STDLIB_DIR=$RUNNER_TEMP/bundle" >> "$GITHUB_ENV"
+          echo "MARQDO_TEST_STDLIB_BUNDLE=$RUNNER_TEMP/bundle" >> "$GITHUB_ENV"
       - name: Fetch approved stdlib Bundle
         if: inputs.bundle_url != ''
         shell: bash
@@ -185,17 +215,26 @@ jobs:
       - name: Rust cache
         if: contains(fromJSON('["cli","web-design","web-preview","view","knowledge","lint","prove"]'), inputs.component_id)
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          workspaces: ${{ inputs.component_path || '.' }}
       - name: Set up Node.js
         if: inputs.component_id == 'app-harness' || inputs.component_id == 'web-design' || inputs.component_id == 'web-preview' || inputs.component_id == 'view' || inputs.component_id == 'lint' || inputs.component_id == 'knowledge'
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24.22.3
+      - name: Set up pnpm
+        if: inputs.component_id == 'app-harness' || inputs.component_id == 'web-design' || inputs.component_id == 'web-preview' || inputs.component_id == 'view' || inputs.component_id == 'lint' || inputs.component_id == 'knowledge'
+        uses: pnpm/action-setup@f53f5227a9e83886ab598c617f3c170fab62f0d3
+        with:
+          version: 11.28.5
       - name: Run governed plan
         shell: bash
         run: |
           set -euo pipefail
-          python3 .contract/scripts/public/run-plan.py --plan ci-plan.json \
-            --work-dir "$GITHUB_WORKSPACE"
+          plan_bash="$BASH"
+          if [ "$RUNNER_OS" = Windows ]; then plan_bash="$(cygpath -w "$plan_bash")"; fi
+          python .contract/scripts/public/run-plan.py --plan ci-plan.json \
+            --work-dir "$GITHUB_WORKSPACE" --bash "$plan_bash"
       - name: Collect evidence
         if: always()
         shell: bash

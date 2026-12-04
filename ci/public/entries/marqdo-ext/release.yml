@@ -96,8 +96,12 @@ jobs:
               *.zip) unzip -q "$RUNNER_TEMP/cli-runtime" -d "$RUNNER_TEMP/cli" ;;
               *) cp "$RUNNER_TEMP/cli-runtime" "$RUNNER_TEMP/cli/marqdo" ;;
             esac
-            chmod +x "$RUNNER_TEMP/cli/marqdo" 2>/dev/null || true
-            echo "MARQDO_BIN=$RUNNER_TEMP/cli/marqdo" >> "$GITHUB_ENV"
+            # The release archive is nested (marqdo-<version>-<target>/marqdo), so
+            # resolve the executable instead of assuming a flat extraction.
+            cli_binary="$(find "$RUNNER_TEMP/cli" -maxdepth 3 -type f -name marqdo -print -quit)"
+            test -n "$cli_binary"
+            chmod +x "$cli_binary"
+            echo "MARQDO_BIN=$(realpath "$cli_binary")" >> "$GITHUB_ENV"
           fi
           if [ -n "$BUNDLE_URL" ]; then
             python3 .contract/scripts/public/fetch-runtime.py --url "$BUNDLE_URL"               --sha256 "$BUNDLE_SHA256" --out "$RUNNER_TEMP/bundle.zip"
@@ -132,6 +136,8 @@ jobs:
   publish:
     needs: [validate, build]
     if: inputs.publish
+    permissions:
+      contents: write
     uses: cflmy/marqdo/.github/workflows/release.yml@__PUBLIC_ROOT_REF__
     with:
       tag: ${{ needs.validate.outputs.tag }}

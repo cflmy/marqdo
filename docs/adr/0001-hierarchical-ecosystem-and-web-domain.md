@@ -32,7 +32,7 @@ Marqdo 以 Markdown 为人类和 AI 共同阅读的知识及程序载体，以�
 
 ### 1.1 现有仓库与提交
 
-本次依据可访问的 GitHub 镜像及其固定提交，不将镜像状态当作自建远端最新状态。实际实施时必须先到 `git.cflmy.cn/cflmy` 盘点真实仓库、分支、标签和 CI；`ci.cflmy.cn` 是现有工程文档声明的 CI 权威。
+本次依据可访问的 GitHub 镜像及其固定提交，不将镜像状态当作自建远端最新状态。实际实施时必须先到内部自建 Git（内部地址不对公共开放）盘点真实仓库、分支、标签和 CI。历史说明：本节的内部 CI 盘点依据已被 [ADR-0003](0003-public-projection-and-github-actions.md)（公共源码投影与 GitHub Actions 唯一权威）取代，Woodpecker 已退役。
 
 | 项目 | 本次固定依据 | 意义 |
 | --- | --- | --- |

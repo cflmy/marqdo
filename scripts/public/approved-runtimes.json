@@ -1,8 +1,46 @@
 {
   "schema": "marqdo.approved-runtimes",
   "schema_version": 1,
-  "state": "blocked",
-  "reason": "No public CLI/Bundle runtime has been accepted yet. marqdo#119 section 4 / marqdo#120 Phase 3 requires the protected Bootstrap workflow to build and accept the first pair. Until then every component job that declares requires.cli/requires.bundle must fail closed with UNVERIFIED instead of borrowing an unapproved binary.",
-  "current": "",
-  "records": []
+  "state": "accepted",
+  "reason": "The published foundation CLI 3.1.0-beta.1 is the single prerequisite for the std domain. Std lanes build their Bundle from their own candidate checkout (build_bundle), so no accepted CLI/Bundle pair is required to run component CI and the previous Bootstrap cycle is removed.",
+  "current": "cli-3.1.0-beta.1",
+  "records": [
+    {
+      "pair_id": "cli-3.1.0-beta.1",
+      "state": "accepted",
+      "version": "3.1.0-beta.1",
+      "channel": "beta",
+      "repository": "cflmy/marqdo-cli",
+      "tag": "v3.1.0-beta.1",
+      "tag_commit": "5c3a327f94d5d69f8fe5ea69bd62d8e5551a18e1",
+      "source_sha": "0a05cc308b19abf56dcf39d84173351b13034943",
+      "cli": {
+        "assets": [
+          {
+            "platform": "ubuntu-24.04",
+            "url": "https://github.com/cflmy/marqdo-cli/releases/download/v3.1.0-beta.1/marqdo-3.1.0-beta.1-x86_64-unknown-linux-gnu.tar.gz",
+            "sha256": "sha256:c517f52d8195b9ef407bceba548ec20075f4e57efcc9c4216ecb947c31257e15"
+          },
+          {
+            "platform": "windows-2022",
+            "url": "https://github.com/cflmy/marqdo-cli/releases/download/v3.1.0-beta.1/marqdo-3.1.0-beta.1-x86_64-pc-windows-msvc.zip",
+            "sha256": "sha256:48a2a77a94aa94ff50de61bbb09c3258aacb6cff3e691f415a7c5b0bc33fa84a"
+          },
+          {
+            "platform": "macos-15",
+            "url": "https://github.com/cflmy/marqdo-cli/releases/download/v3.1.0-beta.1/marqdo-3.1.0-beta.1-aarch64-apple-darwin.tar.gz",
+            "sha256": "sha256:13f6e729f0fc49a8e6dcb275d36020a31b660b5448ec52cfb81605a74ef4a083"
+          }
+        ]
+      },
+      "evidence": {
+        "release": "https://github.com/cflmy/marqdo-cli/releases/tag/v3.1.0-beta.1",
+        "workflow": "release",
+        "run_id": "47286438474",
+        "run_attempt": "1",
+        "gitee_mirror": "https://gitee.com/cflmy/marqdo-cli/releases/tag/v3.1.0-beta.1",
+        "dual_source_readback": "All three platform archives and sidecars were downloaded anonymously from GitHub and Gitee and matched by size and SHA-256."
+      }
+    }
+  ]
 }

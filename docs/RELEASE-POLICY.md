@@ -54,6 +54,7 @@
 | 2026-12-03 | MQDH Tauri Linux `.deb` 候选（范围化 Beta） | 以组件 Release、根接受记录与投影 revision 为准 |
 | 2026-12-04 | marqdo#114：内部领域聚合重组、公共源码投影、GitHub Actions 唯一构建、GitHub/Gitee 双源发行迁移 | 进行中；本次迁移完成前旧 Gitea Release/接受记录仍是历史发行事实，新发行必须走 GitHub Actions 与公共投影 |
 | 2026-12-04 | marqdo#119 / marqdo#120：版本冻结为 `3.1.0-beta.1`，根 tag `v3.1.0-beta.1`，Bootstrap 解环与首个公共 GitHub Release + Gitee 同字节镜像 | 进行中；只有 G0–G9 全部门禁真实通过并完成双源匿名读回才能转为 `accepted`，冻结期间中间候选不创建 tag/Release |
+| 2026-12-04 | marqdo#126：废止“全生态/全平台一起发”的冻结门禁。CLI 为零生态依赖构建/运行/发行单元；Std 只依赖 CLI；Tool 只依赖 CLI；Ext 可显式选装 Std；App 按需组合且无环。按组件×平台独立发行，Beta 只要求当前资产自身门禁 | `accepted`（维护者架构决定）；#119/#120 中与本文冲突的门禁作废 |
 
 历史状态只通过 Gitea Release/评论追溯；不得据此再维护第二份“当前版本表”。
 
@@ -97,6 +98,13 @@ MQDH 是一个产品 × 平台 × 版本 × 能力范围的应用发行，桌面
 补充证据，不得声明为原生 Windows 支持。
 
 ## 4. 门禁分级
+
+### 4.0 依赖矩阵与独立发行（marqdo#126，优先于本节后续历史条款）
+
+- 允许的硬依赖：Std → CLI；Tool → CLI；Ext → CLI、可选显式 Std；App → CLI/Std/Tool/Ext，但依赖图必须无环。CLI 不依赖任何 Marqdo 生态组件（不读 Bundle pin、不取 Bundle、不等待根批准）。
+- 发行单元是“组件 ID × 组件版本 × 目标平台/架构 × 制品角色”。一个平台构建并完成该资产的必要检查即可发布；其他平台未完成/失败不阻塞，也不得把未运行说成通过。
+- Beta 只要求当前资产满足 B0 底线与 B1 的相应项；全部组件、全部平台、双源镜像、官网生产部署与真实用户反馈都不是 Beta 的前置条件。
+- 跨组件组合测试记录为组合验收（`checks_with`），不得转成构建 `needs` 或“先有对方 Release”的等待条件。
 
 ### B0：公共发行底线（不得延期）
 

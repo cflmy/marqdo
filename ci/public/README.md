@@ -23,7 +23,7 @@ the generated public files: change the internal source and re-project.
   (`cflmy/marqdo/.github/workflows/<name>.yml@<40-hex-sha>`); the projector
   replaces `__PUBLIC_ROOT_REF__` with the recorded public root SHA.
 - Every `uses:` third-party action is pinned to a full commit SHA.
-- Runner labels are fixed (`ubuntu-24.04`, `windows-2022`, `macos-14`); no
+- Runner labels are fixed (`ubuntu-24.04`, `windows-2022`, `macos-15`); no
   `*-latest` label is an ABI contract.
 
 ## Required repository secrets (root public repository)

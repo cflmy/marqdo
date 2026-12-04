@@ -1,6 +1,6 @@
 # 架构与所有权
 
-Marqdo 的**内部源码权威**是自建 Git `git.cflmy.cn/cflmy`；**唯一权威 CI/CD 与官方制品生产平台**是 GitHub Actions；**公共源码与发行分发**由 GitHub（国际）与 Gitee（国内镜像）承担。Woodpecker 已退出生产与候选验收流程。本文定义三种粒度彼此独立：
+Marqdo 的**内部源码权威**是自建 Git（内部地址不对公共开放，公共源码见 GitHub 原始仓与 Gitee 同字节镜像）；**唯一权威 CI/CD 与官方制品生产平台**是 GitHub Actions；**公共源码与发行分发**由 GitHub（国际）与 Gitee（国内镜像）承担。Woodpecker 已退出生产与候选验收流程。本文定义三种粒度彼此独立：
 
 - **开发治理粒度**：内部多仓，每个组件拥有唯一实现、测试与缺陷责任。
 - **公共源码粒度**：领域聚合快照，用户无需内部 Gitea 凭证即可获取完整可构建源码。
@@ -104,6 +104,18 @@ Web 的产品定义是**文档原生、可交互的前端设计原型及工程�
 - **Web Design** `marqdo-ext-web-design`：独立 Rust library，唯一解释作者合同、消费真实 CLI Analysis、产出设计模型/诊断/handoff；不启动服务、不渲染 DOM、不复制 CLI parser。
 - **Web Preview** `marqdo-ext-web-preview`：独立 executable + `tool.json`，注册唯一 `web` 命令；消费 Design 公开 API，生成离线安全预览与有限状态交互；不自行解释表格、不写任务专用 JS、不启动生产服务器。
 - **组件模板** `web-components`：候选，只有至少两个独立真实复用模板及稳定合同后才准入，不阻塞首版。
+
+## 生态构建依赖矩阵（marqdo#126）
+
+| 消费者 | 允许的直接 Marqdo 生态依赖 | 禁止 |
+| --- | --- | --- |
+| CLI | 自身 crate 与同源 Worker | Std/Bundle、Tool、Ext、App、根发行批准 |
+| Std | 已发布或固定的 CLI（运行测试） | Tool、Ext、App、根批准 |
+| Tool | CLI | 把 Std/Ext/App 作为自身构建或发行前置 |
+| Ext | CLI；可显式选装 Std | Tool、App、其它 Ext 的强制依赖 |
+| App | CLI/Std/Tool/Ext 的真实需要组合 | 环、反向依赖低层组件 |
+
+构建、运行、协同验收、产品装配与治理归属是五种独立关系；只有真实构建依赖进入构建图，`checks_with` 只调度回归测试。依赖图由 `scripts/check-layout.py`、`scripts/impact.py` 与公共 CI 计划共同校验，发现环或越界边即失败。
 
 ## GitHub Actions 唯一权威
 

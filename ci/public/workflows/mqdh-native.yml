@@ -1,0 +1,156 @@
+# Native MQDH build and installed-backend smoke on one GitHub-hosted platform.
+name: MQDH native installer
+
+on:
+  workflow_call:
+    inputs:
+      root_ref:
+        required: true
+        type: string
+      app_ref:
+        required: true
+        type: string
+      platform:
+        required: true
+        type: string
+      version:
+        required: true
+        type: string
+      artifact_name:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "24.22.3"
+  PNPM_VERSION: "11.28.5"
+  RUST_VERSION: "1.100.0"
+  TAURI_CLI_VERSION: "2.13.0"
+  DSH_CLIENT_TITLE: "Marqdo Harness"
+  MQDH_VERSION: ${{ inputs.version }}
+
+jobs:
+  build:
+    runs-on: ${{ inputs.platform }}
+    timeout-minutes: 360
+    defaults:
+      run:
+        working-directory: source/harness
+    steps:
+      - name: Checkout the public application source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: cflmy/marqdo-app
+          ref: ${{ inputs.app_ref }}
+          path: source
+          persist-credentials: false
+      - name: Checkout the governed contract
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: cflmy/marqdo
+          ref: ${{ inputs.root_ref }}
+          path: .contract
+          persist-credentials: false
+      - name: Verify the checked-out public commit
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ inputs.app_ref }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_SHA" = "$SOURCE_SHA"
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          python "$GITHUB_WORKSPACE/.contract/scripts/public/verify-source-map.py" --repo-dir .. --expected-repository marqdo-app
+          test -f package.json
+          test -f packages/marqdo/harness/package.json
+          python3 - <<'PY'
+          import json, os, pathlib
+          declared = json.loads(pathlib.Path("packages/marqdo/harness/package.json").read_text())["version"]
+          version = os.environ["MQDH_VERSION"]
+          if declared != version:
+              raise SystemExit(f"dispatch version {version} != package version {declared}")
+          PY
+      - name: Install Linux Tauri dependencies
+        if: inputs.platform == 'ubuntu-24.04'
+        shell: bash
+        working-directory: .
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev patchelf \
+            libayatana-appindicator3-dev libssl-dev
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Set up pnpm
+        uses: pnpm/action-setup@f53f5227a9e83886ab598c617f3c170fab62f0d3
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - name: Install pinned Rust
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+      - name: Add macOS Apple Silicon target
+        if: inputs.platform == 'macos-15'
+        shell: bash
+        run: rustup target add aarch64-apple-darwin
+      - name: Install pinned Tauri CLI
+        shell: bash
+        run: npm install -g "@tauri-apps/cli@${TAURI_CLI_VERSION}"
+      - name: Install locked workspace
+        if: inputs.platform == 'ubuntu-24.04'
+        shell: bash
+        run: pnpm install --frozen-lockfile
+      - name: Build the workspace
+        if: inputs.platform == 'ubuntu-24.04'
+        shell: bash
+        run: pnpm run build
+      - name: Build the native installer
+        shell: bash
+        env:
+          MQDH_SOURCE_SHA: ${{ inputs.app_ref }}
+          MQDH_CI_PROVIDER: github-actions
+          MQDH_CI_WORKFLOW: ${{ github.workflow }}
+          MQDH_CI_HEAD_SHA: ${{ github.sha }}
+          MQDH_CI_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          MARQDO_CI_OUT: ${{ github.workspace }}/source/harness/.ci
+        run: |
+          set -euo pipefail
+          case "${{ inputs.platform }}" in
+            ubuntu-24.04) bash scripts/tauri/build-linux.sh ;;
+            macos-15) bash scripts/tauri/build-macos.sh ;;
+            windows-2022) pwsh -NoProfile -File scripts/tauri/build-windows.ps1 ;;
+            *) echo "unsupported platform" >&2; exit 1 ;;
+          esac
+      - name: Collect the installed installer and its evidence
+        shell: bash
+        env:
+          PLATFORM: ${{ inputs.platform }}
+        run: |
+          set -euo pipefail
+          case "$PLATFORM" in
+            ubuntu-24.04) asset="mqdh-$MQDH_VERSION-linux-x86_64.deb" ;;
+            windows-2022) asset="mqdh-$MQDH_VERSION-windows-x86_64-setup.exe" ;;
+            macos-15) asset="mqdh-$MQDH_VERSION-macos-aarch64.dmg" ;;
+            *) exit 1 ;;
+          esac
+          mkdir -p artifacts
+          cp ".ci/$asset" ".ci/$asset.sha256" artifacts/
+          if test "$PLATFORM" != ubuntu-24.04; then
+            cp .ci/installers/*.json artifacts/
+          else
+            test -s .ci/mqdh-release.json
+            test -s .ci/release-evidence.json
+          fi
+          for record in mqdh-release.json release-evidence.json package-evidence.json; do
+            if test -f ".ci/$record"; then cp ".ci/$record" artifacts/; fi
+          done
+      - name: Upload the native installer
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ inputs.artifact_name }}
+          path: source/harness/artifacts
+          if-no-files-found: error
+          retention-days: 7

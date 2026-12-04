@@ -23,6 +23,10 @@
     },
     {
       "kind": "governed-workflow",
+      "path": ".github/workflows/mqdh-native.yml"
+    },
+    {
+      "kind": "governed-workflow",
       "path": ".github/workflows/platform-build.yml"
     },
     {
@@ -42,13 +46,13 @@
       "path": "PUBLIC_SOURCE_MAP.json"
     }
   ],
-  "projected_tree_digest": "sha256:5968eb38c9534e8787fba3b0114aa3436ee5fc39c76ac380cb96c59e7709a433",
-  "projection_policy_digest": "sha256:28ebe15dd554e45b224ddd4972a42daa97f2711c86c093efc59c9bc7dfbc2d52",
+  "projected_tree_digest": "sha256:df6f40e7c0e973d8d90ebc21f6535e744fa40ccdbdefef98e921f564a0d4cd14",
+  "projection_policy_digest": "sha256:54447e3d4a8ea3ccc88846f0ea05b3936f2b0845df4e39efeb4587d59aaaf115",
   "public_repository": "marqdo",
   "schema": "marqdo.public-source-map",
   "schema_version": 1,
   "source": {
-    "root_sha": "27b7422624b273222be9897703b283610498a12b"
+    "root_sha": "742ca8c4bd3b8379fa7c505e15c3ccb0c9c0a18b"
   },
   "transforms": [
     {
@@ -64,16 +68,16 @@
       "source_digest": "sha256:2a60bfa3cb0b42280a3a8a5f78f53fab88bc54383466333efa4194cad5810856"
     },
     {
-      "path": "docs/MIGRATION.md",
-      "projected_digest": "sha256:9f7708618b5eb1fea1cda878e450746ec51e84f9b577085a1322d88acb88da9f",
-      "replacements": 77,
-      "source_digest": "sha256:08295db5fe14ad4b939eaf1fe35f4416589c44725b65b64827ccb990aa9fb91f"
+      "path": "docs/DEVELOPMENT.md",
+      "projected_digest": "sha256:31096f40a0f5f635a2b852fb8d41d90a3798d5322e1a941709dde00c4fed2fb5",
+      "replacements": 1,
+      "source_digest": "sha256:dbe3dca64bc09ac3c11d979ce464320469e9d11f534484c1b8ffaa690c90eb3b"
     },
     {
       "path": "docs/RELEASE-POLICY.md",
-      "projected_digest": "sha256:c67b633748e8133cd141aafb590e7a3dec0e8d5f4128005c13e65f0e03a28015",
+      "projected_digest": "sha256:96d6f135fcc9105e41ca9fad1afea40fd032d1bb858487d0fe85f5ce06dce92b",
       "replacements": 1,
-      "source_digest": "sha256:b1830116e6a415007ca587d0c0401635827b2b55b32057a950ed6fa72f75623a"
+      "source_digest": "sha256:09138cb7b30af361912891005d3eb8bc924220d9b4dc6f1bf6dc656c860db0aa"
     },
     {
       "path": "docs/REPOSITORY-CONVENTIONS.md",
@@ -82,21 +86,15 @@
       "source_digest": "sha256:20179c473ef07618214e37e668ef286b4f5a435de23ef7f332ae8e05ebfb81ce"
     },
     {
-      "path": "docs/REPOSITORY-TASKS.md",
-      "projected_digest": "sha256:1dd8f15bd7f6fb0132c5d56cc16f775f804a6c0ca78157d3d72d47addb0f0297",
-      "replacements": 13,
-      "source_digest": "sha256:6831713f28b0742babe2d7772c6c2ceef089f53d86c4e40349f78fa7ae179e34"
-    },
-    {
       "path": "docs/adr/0001-hierarchical-ecosystem-and-web-domain.md",
-      "projected_digest": "sha256:8fbd1bf90797c6909ffe28271c127ac9be89d68b02d8cc9785d122cb06a4b52b",
+      "projected_digest": "sha256:7bcf3b6025938aeb3fe44e55acf50e129fbe2540f50203ec55f7fca69b0749b7",
       "replacements": 3,
-      "source_digest": "sha256:5ff107609a4706c5261b8ea22376826828761d7b7ec51b07b79fc94f24479c21"
+      "source_digest": "sha256:691ad71b4110bec5f648553febe74877fc131fac6fbf531df307184fe5206b69"
     },
     {
       "path": "docs/adr/0002-application-layer-and-harness-admission.md",
-      "projected_digest": "sha256:de1a41a8b0468fcefbe54f76c10599106fc7af5e10708bea7a1ab153983bf124",
-      "replacements": 1,
+      "projected_digest": "sha256:f719b8478ff383f4887afb3e9e12d0a9ff682da2a0674eb4fefff487753ce50b",
+      "replacements": 2,
       "source_digest": "sha256:b0edda8dded1c225fa6ba875cf60b0f4fd592b2fa249cbd189bc53ca204b1a17"
     },
     {
@@ -104,6 +102,12 @@
       "projected_digest": "sha256:ca31268a686077c401a42a6643808aad30a6733c09c8f995c39502cc5a874a28",
       "replacements": 1,
       "source_digest": "sha256:8a344939b4784496616cd39b008fbbc98534411a4664a0e148dece2d0ad6638f"
+    },
+    {
+      "path": "scripts/project-release.py",
+      "projected_digest": "sha256:b41d2035facb79af54da6be26e23deedc5a807713ae7e2fd37c49e3f933d9254",
+      "replacements": 1,
+      "source_digest": "sha256:d7f2fc9b680cc2193a518ba6c572a13a8072e05dd22d6e117183e12431d90089"
     }
   ]
 }
