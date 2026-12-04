@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       component:
-        description: Component id (for example std-text)
+        description: Component id (for example web-preview)
         required: true
         type: string
       version:
@@ -113,18 +113,44 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          mkdir -p .git/info
+          printf '%s\n' '/.contract/' '/ci-out/' '/release-plan.json' >> .git/info/exclude
           repo="${GITHUB_REPOSITORY#*/}"
           python3 .contract/scripts/public/plan.py --repo "$repo"             --component "${{ inputs.component }}" --out release-plan.json
           python3 .contract/scripts/public/run-plan.py --plan release-plan.json             --work-dir "$GITHUB_WORKSPACE"
       - name: Collect assets
         shell: bash
+        env:
+          COMPONENT: ${{ inputs.component }}
+          VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
           mkdir -p "$MARQDO_CI_OUT"
+          if [ "$COMPONENT" = web-preview ]; then
+            bundle=web-preview/dist/marqdo-web-preview
+            test "$(jq -r .version "$bundle/tool.json")" = "$VERSION"
+            cp web-preview/LICENSE "$bundle/LICENSE"
+            cp web-design/LICENSE "$bundle/LICENSE-web-design"
+            archive="marqdo-web-preview-$VERSION-x86_64-unknown-linux-gnu.tar.gz"
+            tar --sort=name --owner=0 --group=0 --numeric-owner \
+              --mtime="@$(git show -s --format=%ct HEAD)" -C "$(dirname "$bundle")" \
+              -cf - "$(basename "$bundle")" | gzip -n > "$MARQDO_CI_OUT/$archive"
+            (cd "$MARQDO_CI_OUT" && sha256sum "$archive" > "$archive.sha256")
+            mkdir -p "$RUNNER_TEMP/web-archive-smoke"
+            tar -xzf "$MARQDO_CI_OUT/$archive" -C "$RUNNER_TEMP/web-archive-smoke"
+            export MARQDO_TOOL_HOME="$RUNNER_TEMP/web-archive-smoke/tool-home"
+            "$MARQDO_BIN" tool install "$RUNNER_TEMP/web-archive-smoke/marqdo-web-preview/tool.json"
+            "$MARQDO_BIN" web check web-preview/tests/fixture/index.mq.md --unit 工作台
+            "$MARQDO_BIN" tool remove web
+          fi
           find . -maxdepth 3 -name 'release-evidence*.json' -exec cp {} "$MARQDO_CI_OUT/" \; 2>/dev/null || true
-          echo "component=${{ inputs.component }}" > "$MARQDO_CI_OUT/release-identity.txt"
-          echo "version=${{ inputs.version }}" >> "$MARQDO_CI_OUT/release-identity.txt"
-          echo "source_sha=$(git rev-parse HEAD)" >> "$MARQDO_CI_OUT/release-identity.txt"
+          {
+            echo "component=$COMPONENT"
+            echo "version=$VERSION"
+            echo "source_sha=$(git rev-parse HEAD)"
+            echo "platform=x86_64-unknown-linux-gnu"
+            echo "run_url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } > "$MARQDO_CI_OUT/release-identity.txt"
       - name: Upload candidate assets
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

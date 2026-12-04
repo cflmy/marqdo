@@ -53,16 +53,15 @@ bash scripts/integration.sh                # 生态候选：真实 CLI 制品 + 
 
 ## 统一 CLI 与制品输入
 
-- 生态候选使用**固定、可验证**的 CLI/Worker/Stdlib 候选制品；输入必须绑定 CLI gitlink SHA、目标平台、归档/二进制/Bundle digest、工具链与锁。
-- 标准库 Bundle 的唯一生产者是根仓库的 `scripts/build-stdlib.py`：它从根提交的精确组件 gitlink 读取各 active `kind = "stdlib"` 组件的 `modules/`，校验发布路径（只发布 `.mq.md`、拒绝 symlink/子模块/大小写与 NFC 冲突、`tests/` 不入库），生成现行 `stdlib.json`（tree digest + aliases digest），配置在 `scripts/stdlib-bundle.json`。版本变化必须显式（`--baseline-manifest` 拒绝同版本不同摘要）。组件仓继续拥有源码与测试，根不复制模块。
-- 组合验收入口是根仓库的 `scripts/acceptance-stdlib.py`：只接受显式 `--cli` 与 `--bundle`（或按根 gitlink 构建），运行各 active 组件的 `entry`、跨仓组合 fixture（别名、Table 切分、默认 Bundle smoke）和必须失败的负例；提供 `--pack-tool` 时用 CLI 自己的打包器做两次确定性打包并核对摘要。CLI 自身打包请使用 Phase A 之后的 `--stdlib-dir` 输入，不再默认读取 CLI 源码树。
-- 统一制品输入已落地（ECO-02 核心）：`scripts/integration.sh` 不再从 View 的冻结脚本取 CLI 制品，而是由同一根候选派生全部输入——根唯一生产者 `scripts/build-stdlib.py` 按固定 gitlink 生成 Bundle；`cli/` 固定提交构建 CLI 与 Worker；`cli/tools/release/package.py --stdlib-dir <Bundle>` 生成发行归档；随后 Conformance、View、Knowledge、Prove、Lint 与根 `acceptance-stdlib.py` 全部使用同一安装后二进制与相邻 Bundle。任何消费者都不能决定 CLI 版本，也不再有浮动或隐式制品。
-- 组件验收只读取传入制品，不自行下载未知版本；开发目录覆盖入口（如 `MARQDO_STDLIB_DIR`）不得当作发行行为。缺失、摘要不符或平台不符必须拒绝。
+- CLI 源码可独立执行 `cargo test --workspace --locked`，发行入口按目标运行 `tools/release/package.py --standalone` 和冷安装 smoke。
+- Std 发行从精确的公共 Std 检出独立生成 Bundle，使用 `scripts/public/build-bootstrap-bundle.py` 和同一份 `scripts/stdlib-bundle.json`。实际运行验收消费固定 CLI。CLI 与 Std 各自拥有版本、来源提交及制品摘要。
+- 传入已构建的 `MARQDO_BIN` 可直接验证 Tool、Ext 和 App。确实执行标准库程序的组合测试额外传入 `MARQDO_STDLIB_DIR`。官方 CI 核验制品版本、平台、来源提交和 SHA-256。
+- 根组合验收使用候选 Std Bundle 和明确指定的 CLI 制品完成回归。组合推荐、镜像和网站索引在各独立发行之后更新。
 
 ## 公共源码投影与候选回写
 
 1. 维护者批准内部候选后，用 `python3 scripts/project-source.py --repo <public> --root-revision <frozen-sha>` 生成公共源码；工具只读冻结 Git 对象，展开领域 gitlink、扫描凭证/私有路径/危险链接、生成 `SOURCE_MAP.json` 并创建一次公开提交，同一 commit 推送到 GitHub 与 Gitee。
-2. CLI 公共仓先投影；根公共仓的 `PUBLIC_SOURCE_MAP.json` 记录已发布的 CLI 公共 ref；四个领域公共仓的薄入口工作流再以**精确根公共 commit SHA** 调用根可复用工作流。
+2. 先投影根工作流，再按 CLI、Tool、Std、Ext、App 的顺序投影需要验证的源码。各公共仓薄入口以**精确根公共 commit SHA** 调用可复用工作流。服务器可通过 `--github-proxy https://ghproxy.cflmy.top --github-transport api` 匿名读取 Git 历史，并经 GitHub 官方 API 推送。
 3. GitHub Actions 的 candidate/component/platform-build 产生构建与测试证据；只有真实 run/job 成功且 `head_sha`、实际 checkout、`SOURCE_MAP.json` 与冻结候选精确对应时才可回写内部候选状态。`run-name` 或分支名不构成身份证据。
 4. 投影候选通过后推进公共 main；未通过的候选不得作为正式 Release 或推荐下载。Gitee 只同步已批准 public ref 与已核验 Release 字节，不构建。
 5. 公共仓的社区 PR 只运行无秘密检查，结果不能直接作为内部批准；批准补丁回流内部责任仓后重新走同一 CI 与投影。
@@ -113,7 +112,7 @@ bash scripts/integration.sh                # 生态候选：真实 CLI 制品 + 
 - 组件可独立 SemVer 发布；领域可发布经过验证的组合制品；根生态 release 固定整个 gitlink 树。独立版本不代表维护多套现行协议。
 - 每份证据记录根及递归组件 SHA、制品摘要、真实命令、退出码、环境/工具链、日志、测试范围与未验证项。复用现有 manifest/evidence 模式，不复制成新的权威锁。
 - Git tree 是源码身份权威；Cargo.lock/`marqdo.lock`/现行 Bundle manifest 是对应依赖权威。记录不可变归档校验和、可信来源及获取方法；摘要校验不是发布者身份认证。
-- 基础发行包含同源 CLI、必需 Worker 与单一标准库 Bundle；不使用浮动 branch/标签名作为发布依据。发布失败保留日志，使用新候选；已有标签和资产保持不可变。回滚用新集成提交恢复上一组通过的 gitlink。
+- 基础安装组合选择已验证的独立 CLI／Worker 和独立 Std Bundle，按各自版本与摘要装配。发布失败保留日志，修复只影响对应组件和平台。发行标签及已发布资产保持不可变，集成回滚用新提交恢复上一组通过的 gitlink。
 - 公共预发布按“产品 × 平台 × 版本 × 实际能力范围”接受；适用范围化门禁、平台状态、延期记录与公开发行数据投影以 [公开发行政策](RELEASE-POLICY.md) 为准。本节的分层晋升用于候选集成，不表示每次 Beta/RC 都必须同时发布全部组件或全部平台；Stable 与多平台义务不因 Beta 的范围化接受而取消。
 
 ## Web 领域开发约束
@@ -127,10 +126,21 @@ bash scripts/integration.sh                # 生态候选：真实 CLI 制品 + 
 
 需要 Linux x86_64/glibc ≥ 2.39、Python 3.11+、Git、Rust、C 编译器和 curl；`integration.sh` 另需 jsonschema 与冻结 CLI 归档。详细命令与组件验收入口见各仓库 `README.md` 与 [各仓库任务](REPOSITORY-TASKS.md)。
 
+在 CLI 仓运行 `cargo test --workspace --locked` 可验证核心，无需安装 Std。Linux 上安装 Rust Windows GNU 目标和 MinGW-w64 后，可交叉构建 CLI 和同源 Worker。
+
+```sh
+rustup target add x86_64-pc-windows-gnu
+CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc \
+  cargo build --release --locked --target x86_64-pc-windows-gnu \
+    -p marqdo-cli -p marqdo-provider-worker
+```
+
+该输出是 Windows GNU ABI 的本地编译证据。官方 Windows MSVC 归档由 GitHub 的 Windows runner 构建并执行冷安装 smoke。
+
 根治理检查（`check-layout.py`、`check-repo-conventions.py`、`check-dev-secrets.py` 与 `tests/integration`）须在 Windows x86_64 + Python 3.12 上同样通过：文本按 UTF-8 读写，Windows 只读 Git 对象用可重试删除，symlink 权限不足时相关负例显式 skip 并留日志；`integration.sh`、组件 `entry` 与目标平台运行验收仍以 Linux 为准。现状证据见 2026-12-02 Windows 复核与 Beta 判定。
 
 本地开发凭据（Git/CI/模型服务）只放在主仓库根目录的 git 忽略文件，子仓库不持有；加载方式、变量清单、真实模型 smoke 与防泄漏检查见 [本地开发凭据](DEVELOPMENT-CREDENTIALS.md)。提交或推送前运行 `python3 scripts/check-dev-secrets.py`。
 
 ## 迁移台账
 
-标准库与扩展的现状、历史归属和切换顺序以 [迁移台账](MIGRATION.md) 为准。当前 CLI 内置标准库仍是基础发行的现行权威；`marqdo-stdlib` 聚合与九个功能仓库的迁移完成前，不得声称 Stdlib 拆分完成，也不得先删旧实现造成产品回归。
+标准库和扩展的组件状态、历史归属与切换顺序见 [迁移台账](MIGRATION.md)。独立 Std Release 提供公开 Bundle，当前 active 组件和来源提交由其制品清单给出。

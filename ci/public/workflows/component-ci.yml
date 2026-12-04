@@ -44,6 +44,26 @@ on:
         required: false
         default: false
         type: boolean
+      cli_version:
+        required: false
+        default: ""
+        type: string
+      cli_source_sha:
+        required: false
+        default: ""
+        type: string
+      cli_binary_sha256:
+        required: false
+        default: ""
+        type: string
+      cli_worker_sha256:
+        required: false
+        default: ""
+        type: string
+      bundle_manifest_sha256:
+        required: false
+        default: ""
+        type: string
       cli_url:
         required: false
         default: ""
@@ -78,6 +98,9 @@ jobs:
     runs-on: ${{ inputs.platform }}
     timeout-minutes: 120
     env:
+      # CI-only artifacts must never dirty the candidate checkout: packaging
+      # gates require a clean working tree (marqdo#126 M3). The runner context
+      # is unavailable at job-level env, so use the workspace parent.
       MARQDO_CI_OUT: ${{ github.workspace }}/ci-out
     steps:
       - name: Checkout candidate source
@@ -93,6 +116,14 @@ jobs:
           path: .contract
           persist-credentials: false
           fetch-depth: 1
+      - name: Keep CI-only paths out of the candidate status
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .git/info
+          for path in .contract/ ci-plan/ ci-plan.json ci-out/; do
+            grep -qxF "$path" .git/info/exclude 2>/dev/null || printf '%s\n' "$path" >> .git/info/exclude
+          done
       - name: Download plan artifact
         if: inputs.run_plan_artifact != ''
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
@@ -163,9 +194,8 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf "$RUNNER_TEMP/bundle" "$RUNNER_TEMP/bundle-dist"
-          # The candidate checkout carries CI-only files (.contract, plan
-          # artifacts), so build from a clean detached worktree of the same
-          # commit: the producer rejects any dirty bootstrap input.
+          # The candidate checkout is now clean; still build from an isolated
+          # snapshot so the producer cannot observe runner-side changes.
           std_source="$RUNNER_TEMP/std-candidate"
           rm -rf "$std_source"
           git -C "$GITHUB_WORKSPACE" worktree add --quiet --detach "$std_source" HEAD
@@ -218,15 +248,20 @@ jobs:
         with:
           workspaces: ${{ inputs.component_path || '.' }}
       - name: Set up Node.js
-        if: inputs.component_id == 'app-harness' || inputs.component_id == 'web-design' || inputs.component_id == 'web-preview' || inputs.component_id == 'view' || inputs.component_id == 'lint' || inputs.component_id == 'knowledge'
+        if: inputs.component_id == 'app-harness' || inputs.component_id == 'web-design' || inputs.component_id == 'web-preview' || inputs.component_id == 'lint' || inputs.component_id == 'knowledge'
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24.22.3
       - name: Set up pnpm
-        if: inputs.component_id == 'app-harness' || inputs.component_id == 'web-design' || inputs.component_id == 'web-preview' || inputs.component_id == 'view' || inputs.component_id == 'lint' || inputs.component_id == 'knowledge'
+        if: inputs.component_id == 'app-harness' || inputs.component_id == 'web-design' || inputs.component_id == 'web-preview' || inputs.component_id == 'lint' || inputs.component_id == 'knowledge'
         uses: pnpm/action-setup@f53f5227a9e83886ab598c617f3c170fab62f0d3
         with:
           version: 11.28.5
+      - name: Install the locked MQDH workspace
+        if: inputs.component_id == 'app-harness'
+        working-directory: ${{ inputs.component_path }}
+        shell: bash
+        run: pnpm install --frozen-lockfile
       - name: Run governed plan
         shell: bash
         run: |

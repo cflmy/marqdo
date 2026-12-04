@@ -100,6 +100,9 @@ def runtime_fields(record: dict | None, platform: str, requires: dict) -> dict:
         "cli_url": "", "cli_sha256": "",
         "bundle_url": "", "bundle_sha256": "",
         "runtime_pair_id": "",
+        "cli_version": "", "cli_source_sha": "",
+        "cli_binary_sha256": "", "cli_worker_sha256": "",
+        "bundle_manifest_sha256": "",
     }
     if record is None:
         return fields
@@ -121,6 +124,10 @@ def runtime_fields(record: dict | None, platform: str, requires: dict) -> dict:
         validate_sha256(digest, f"{pair_id} bundle sha256")
         fields["bundle_url"] = url
         fields["bundle_sha256"] = digest
+        manifest = bundle.get("manifest_sha256")
+        if manifest is not None:
+            validate_sha256(manifest, f"{pair_id} bundle manifest sha256")
+            fields["bundle_manifest_sha256"] = manifest
     if requires.get("cli"):
         cli = record.get("cli")
         assets = cli.get("assets") if isinstance(cli, dict) else None
@@ -138,6 +145,14 @@ def runtime_fields(record: dict | None, platform: str, requires: dict) -> dict:
             validate_sha256(digest, f"{pair_id} cli {platform} sha256")
             fields["cli_url"] = url
             fields["cli_sha256"] = digest
+            fields["cli_version"] = record.get("version", "")
+            fields["cli_source_sha"] = record.get("source_sha", "")
+            for key, field in (("binary_sha256", "cli_binary_sha256"),
+                               ("worker_sha256", "cli_worker_sha256")):
+                value = asset.get(key)
+                if value is not None:
+                    validate_sha256(value, f"{pair_id} cli {key}")
+                    fields[field] = value
             return fields
         # No approved asset for this platform: the component job must fail
         # closed (UNVERIFIED) rather than borrow another platform's binary.

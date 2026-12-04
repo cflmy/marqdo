@@ -89,6 +89,11 @@ jobs:
       requires_cli: ${{ matrix.requires.cli }}
       requires_bundle: ${{ matrix.requires.bundle }}
       build_bundle: ${{ matrix.build_bundle }}
+      cli_version: ${{ matrix.cli_version }}
+      cli_source_sha: ${{ matrix.cli_source_sha }}
+      cli_binary_sha256: ${{ matrix.cli_binary_sha256 }}
+      cli_worker_sha256: ${{ matrix.cli_worker_sha256 }}
+      bundle_manifest_sha256: ${{ matrix.bundle_manifest_sha256 }}
       cli_url: ${{ matrix.cli_url }}
       cli_sha256: ${{ matrix.cli_sha256 }}
       bundle_url: ${{ matrix.bundle_url }}

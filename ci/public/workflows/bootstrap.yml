@@ -110,8 +110,10 @@ jobs:
                   "repo_ref": refs[spec["repository"]],
                   "path": spec.get("path", ""),
                   "entry": spec["entry"],
-                  "requires_cli": bool(spec.get("requires", {}).get("cli")),
-                  "requires_bundle": bool(spec.get("requires", {}).get("bundle")),
+                  "requires_cli": (identifier == "conformance" or
+                                   bool(spec.get("requires", {}).get("cli"))),
+                  "requires_bundle": (identifier in ("conformance", "view") or
+                                      bool(spec.get("requires", {}).get("bundle"))),
               })
           if not include:
               raise SystemExit("bootstrap: empty component matrix")
@@ -244,7 +246,7 @@ jobs:
           path: cli-source
           persist-credentials: false
           fetch-depth: 1
-      - name: Verify the published CLI tag and its locked component source
+      - name: Verify the published CLI tag and its source mapping
         shell: bash
         run: |
           set -euo pipefail
@@ -253,19 +255,10 @@ jobs:
           refs="$(git ls-remote --exit-code https://github.com/cflmy/marqdo-cli.git \
             "refs/tags/v$VERSION" "refs/tags/v$VERSION^{}")"
           test "$(printf '%s\n' "$refs" | tail -1 | cut -f1)" = "$CLI_REF"
-          python3 - <<'PY'
-          import json
-          with open("PUBLIC_SOURCE_MAP.json", encoding="utf-8") as handle:
-              lock = json.load(handle)
-          with open("cli-source/SOURCE_MAP.json", encoding="utf-8") as handle:
-              projection = json.load(handle)
-          expected = [part["source_sha"] for repo in lock["repositories"]
-                      if repo["name"] == "marqdo-cli" for part in repo["components"]
-                      if part["id"] == "cli"]
-          actual = [part["source_sha"] for part in projection["components"] if part["id"] == "cli"]
-          if len(expected) != 1 or expected != actual:
-              raise SystemExit("released CLI source does not match the exact root gitlink")
-          PY
+          # marqdo#126: the CLI is an independent release unit. The root
+          # contract must not require the released CLI source to equal a
+          # root-level gitlink; it verifies the published tag commit, the
+          # self-consistent public source map and the archive digest instead.
       - name: Fetch and cold-verify the released Linux package
         shell: bash
         run: |
@@ -616,7 +609,11 @@ jobs:
         run: |
           set -euo pipefail
           cd "source/${{ matrix.path }}"
-          bash "${{ matrix.entry }}" 2>&1 | tee "$MARQDO_CI_OUT/evidence/component.log"
+          if [ "${{ matrix.component }}" = "conformance" ]; then
+            python3 tests/run_all.py 2>&1 | tee "$MARQDO_CI_OUT/evidence/component.log"
+          else
+            bash "${{ matrix.entry }}" 2>&1 | tee "$MARQDO_CI_OUT/evidence/component.log"
+          fi
       - name: Record candidate evidence
         if: always()
         shell: bash

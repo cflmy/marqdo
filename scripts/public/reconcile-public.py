@@ -9,10 +9,13 @@ mirror never hides an already-published GitHub release.
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
+import socket
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -29,29 +32,55 @@ def owner() -> str:
     return os.environ.get("MARQDO_PUBLIC_OWNER", "cflmy")
 
 
-def request_json(url: str, headers: dict | None = None, allow_missing: bool = False):
+def request_json(url: str, headers: dict | None = None, allow_missing: bool = False,
+                 attempts: int = 4):
+    # Large release listings (the root repository has many releases with long
+    # notes) can exceed a megabyte; a dropped chunk must be retried, never
+    # silently reported as a structural failure.
     request = urllib.request.Request(
         url, headers=headers or {"User-Agent": "marqdo-reconcile/1",
                                  "Accept": "application/vnd.github+json"})
-    try:
-        with urllib.request.urlopen(request, timeout=60) as response:
-            return json.loads(response.read().decode() or "{}")
-    except urllib.error.HTTPError as error:
-        if allow_missing and error.code == 404:
-            return None
-        raise ReconcileError(f"HTTP {error.code} for {url}") from None
+    last_error: Exception | None = None
+    for attempt in range(attempts):
+        try:
+            with urllib.request.urlopen(request, timeout=120) as response:
+                return json.loads(response.read().decode() or "{}")
+        except urllib.error.HTTPError as error:
+            if allow_missing and error.code == 404:
+                return None
+            if error.code in {429, 500, 502, 503, 504} and attempt + 1 < attempts:
+                last_error = error
+                time.sleep(2 ** attempt)
+                continue
+            raise ReconcileError(f"HTTP {error.code} for {url}") from None
+        except (urllib.error.URLError, http.client.HTTPException,
+                socket.timeout, ConnectionError) as error:
+            last_error = error
+            if attempt + 1 < attempts:
+                time.sleep(2 ** attempt)
+                continue
+    raise ReconcileError(f"request failed after retries for {url}: {last_error}")
 
 
 def ls_remote(url: str) -> dict[str, str]:
-    result = subprocess.run(["git", "ls-remote", "--heads", url],
-                            capture_output=True, text=True)
-    if result.returncode != 0:
-        raise ReconcileError(f"ls-remote failed for {url}: {result.stderr.strip()}")
-    refs = {}
-    for line in result.stdout.splitlines():
-        sha, ref = line.split("\t", 1)
-        refs[ref] = sha
-    return refs
+    last_error = ""
+    for attempt in range(4):
+        try:
+            result = subprocess.run(["git", "ls-remote", "--heads", url],
+                                    capture_output=True, text=True, timeout=120)
+        except subprocess.TimeoutExpired:
+            last_error = "timed out after 120s"
+        else:
+            if result.returncode == 0:
+                refs = {}
+                for line in result.stdout.splitlines():
+                    sha, ref = line.split("\t", 1)
+                    refs[ref] = sha
+                return refs
+            last_error = result.stderr.strip()
+        if attempt < 3:
+            time.sleep(2 ** attempt)
+    raise ReconcileError(f"ls-remote failed for {url}: {last_error}")
 
 
 def source_map_present(repo: str, ref: str) -> bool:
@@ -142,7 +171,7 @@ def main(argv: list[str]) -> int:
     for repo in repositories:
         try:
             reports.append(reconcile_repository(repo))
-        except (ReconcileError, OSError) as error:
+        except (ReconcileError, OSError, http.client.HTTPException) as error:
             reports.append({"repository": repo, "errors": [str(error)],
                             "warnings": [], "releases": []})
     report = {"schema": "marqdo.public-reconcile", "schema_version": 1,

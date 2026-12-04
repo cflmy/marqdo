@@ -1,7 +1,8 @@
 # Thin CLI release entry (projected by scripts/project-source.py).
 #
 # Builds, packages and smoke-tests CLI/Worker from the exact public commit.
-# An optional verified Bundle produces the bundled archive profile.
+# Run independently for each target. The first verified target opens the
+# release, and later targets may add assets from the same public commit.
 name: release
 
 on:
@@ -11,14 +12,14 @@ on:
         description: CLI version, for example 3.0.0-rc.8
         required: true
         type: string
-      stdlib_bundle_url:
-        description: Approved Bundle URL, or omit for the standalone CLI
-        required: false
-        type: string
-      stdlib_bundle_sha256:
-        description: sha256:<hex> of the approved Bundle asset
-        required: false
-        type: string
+      target:
+        description: Target architecture and ABI
+        required: true
+        type: choice
+        options:
+          - x86_64-unknown-linux-gnu
+          - x86_64-pc-windows-msvc
+          - aarch64-apple-darwin
       publish:
         description: Publish the GitHub Release after the build
         required: true
@@ -28,47 +29,37 @@ on:
 permissions:
   contents: read
 
-env:
-  BUNDLE_URL: ${{ inputs.stdlib_bundle_url }}
-  BUNDLE_SHA256: ${{ inputs.stdlib_bundle_sha256 }}
-
 jobs:
   validate:
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.validate.outputs.version }}
       tag: ${{ steps.validate.outputs.tag }}
+      platform: ${{ steps.validate.outputs.platform }}
+      archive: ${{ steps.validate.outputs.archive }}
     steps:
       - name: Validate dispatch inputs
         id: validate
         shell: bash
         env:
           VERSION: ${{ inputs.version }}
+          TARGET: ${{ inputs.target }}
         run: |
           set -euo pipefail
           printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
-          if [ -n "$BUNDLE_URL" ] || [ -n "$BUNDLE_SHA256" ]; then
-            test -n "$BUNDLE_URL"
-            printf '%s' "$BUNDLE_SHA256" | grep -Eq '^sha256:[a-f0-9]{64}$'
-          fi
+          case "$TARGET" in
+            x86_64-unknown-linux-gnu) platform=ubuntu-24.04; suffix=tar.gz ;;
+            x86_64-pc-windows-msvc) platform=windows-2022; suffix=zip ;;
+            aarch64-apple-darwin) platform=macos-15; suffix=tar.gz ;;
+            *) echo "Unsupported CLI target: $TARGET" >&2; exit 1 ;;
+          esac
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+          echo "platform=$platform" >> "$GITHUB_OUTPUT"
+          echo "archive=marqdo-$VERSION-$TARGET.$suffix" >> "$GITHUB_OUTPUT"
 
   build:
     needs: validate
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: ubuntu-24.04
-            target: x86_64-unknown-linux-gnu
-            suffix: tar.gz
-          - platform: windows-2022
-            target: x86_64-pc-windows-msvc
-            suffix: zip
-          - platform: macos-15
-            target: aarch64-apple-darwin
-            suffix: tar.gz
     uses: cflmy/marqdo/.github/workflows/platform-build.yml@__PUBLIC_ROOT_REF__
     with:
       root_ref: __PUBLIC_ROOT_REF__
@@ -76,20 +67,17 @@ jobs:
       component_id: cli
       component_path: ""
       entry: tools/release/smoke.py
-      platform: ${{ matrix.platform }}
+      platform: ${{ needs.validate.outputs.platform }}
       version: ${{ needs.validate.outputs.version }}
-      artifact_name: cli-${{ matrix.platform }}-assets
+      artifact_name: cli-${{ inputs.target }}-assets
       requires_cli: false
-      requires_bundle: ${{ inputs.stdlib_bundle_url != '' }}
-      bundle_url: ${{ inputs.stdlib_bundle_url }}
-      bundle_sha256: ${{ inputs.stdlib_bundle_sha256 }}
       archives_only: true
       commands_json: |
         [
           {"name": "standalone-tests", "run": "cargo test --locked -p marqdo-expression -p marqdo-markdown -p marqdo-host-contract -p marqdo-provider-worker && cargo test --locked -p marqdo-cli --test docs_consistency --test package_env"},
           {"name": "build", "run": "cargo build --locked --release -p marqdo-cli -p marqdo-provider-worker"},
-          {"name": "package", "run": "if [ -n \"${MARQDO_STDLIB_DIR:-}\" ]; then set -- --stdlib-dir \"$MARQDO_STDLIB_DIR\"; else set -- --standalone; fi; python tools/release/package.py --source-sha \"$GITHUB_SHA\" --version \"$VERSION\" --target ${{ matrix.target }} --out-dir \"$MARQDO_CI_OUT/dist\" \"$@\""},
-          {"name": "installed-archive-smoke", "run": "python tools/release/smoke.py --archive \"$MARQDO_CI_OUT/dist/marqdo-$VERSION-${{ matrix.target }}.${{ matrix.suffix }}\""}
+          {"name": "package", "run": "python tools/release/package.py --standalone --source-sha \"$GITHUB_SHA\" --version \"$VERSION\" --target ${{ inputs.target }} --out-dir \"$MARQDO_CI_OUT/dist\""},
+          {"name": "installed-archive-smoke", "run": "python tools/release/smoke.py --archive \"$MARQDO_CI_OUT/dist/${{ needs.validate.outputs.archive }}\""}
         ]
 
   publish:
@@ -101,6 +89,7 @@ jobs:
     with:
       tag: ${{ needs.validate.outputs.tag }}
       version: ${{ needs.validate.outputs.version }}
-      component: ${{ inputs.stdlib_bundle_url != '' && 'cli' || 'cli-standalone' }}
-      artifact_pattern: cli-*-assets
+      component: cli-standalone
+      artifact_pattern: cli-${{ inputs.target }}-assets
+      platform_archive: ${{ needs.validate.outputs.archive }}
       prerelease: ${{ contains(needs.validate.outputs.version, '-') }}

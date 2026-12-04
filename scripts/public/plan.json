@@ -194,12 +194,12 @@
       "commands": [
         {
           "name": "component-tests",
-          "run": "bash scripts/acceptance.sh"
+          "run": "cargo test --workspace --locked && bash scripts/package.sh"
         }
       ],
       "requires": {
         "cli": true,
-        "bundle": true
+        "bundle": false
       }
     },
     "knowledge": {

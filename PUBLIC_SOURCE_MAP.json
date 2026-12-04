@@ -1,7 +1,7 @@
 {
   "schema": "marqdo.public-source-index",
   "schema_version": 1,
-  "source_root_sha": "083669e705687a59da7580c3bedcf045539e8c38",
+  "source_root_sha": "49599f05b78a28b1b42ea2b8edf3e55f1366ce15",
   "projection_policy_digest": "sha256:54447e3d4a8ea3ccc88846f0ea05b3936f2b0845df4e39efeb4587d59aaaf115",
   "repositories": [
     {
@@ -12,7 +12,7 @@
         {
           "id": "cli",
           "repository": "marqdo-cli",
-          "source_sha": "5b9bbc1e3d1c9541cff97ccc78db1af364de9432",
+          "source_sha": "823d62b25383eef06a8ff321a1ecfc4280dfbdfe",
           "public_path": ""
         }
       ]
@@ -213,19 +213,19 @@
         {
           "id": "conformance",
           "repository": "marqdo-tool-conformance",
-          "source_sha": "4a6f564ea5b76c7c29e5406e1697e81faa27ac0b",
+          "source_sha": "94d33f4cb2cffb0938e8af9c50996b51fd6e2fae",
           "public_path": "conformance"
         },
         {
           "id": "view",
           "repository": "marqdo-tool-view",
-          "source_sha": "a71bf453cffcac916205af8bcd2b7a0cadd47613",
+          "source_sha": "d60cb7b93be3997a6473dd075c260cfffc044e90",
           "public_path": "view"
         },
         {
           "id": "knowledge",
           "repository": "marqdo-tool-knowledge",
-          "source_sha": "8eb3c256b9cf1f7100c0e77798a5bba0e95bd631",
+          "source_sha": "ef7762a8febf0927b2bc688a0fb908ed21e0beb0",
           "public_path": "knowledge"
         },
         {
@@ -250,7 +250,7 @@
         {
           "id": "app-harness",
           "repository": "marqdo-app-harness",
-          "source_sha": "87df022c359d11d2b1b57dfe2663f1496dd174bb",
+          "source_sha": "fee837425a394bd5100d7682bc5979426ef2fd21",
           "public_path": "harness"
         }
       ]

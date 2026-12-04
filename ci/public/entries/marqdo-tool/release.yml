@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       component:
-        description: Component id (for example std-text)
+        description: Component id (for example view)
         required: true
         type: string
       version:
@@ -113,18 +113,40 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          mkdir -p .git/info
+          printf '%s\n' '/.contract/' '/ci-out/' '/release-plan.json' >> .git/info/exclude
           repo="${GITHUB_REPOSITORY#*/}"
-          python3 .contract/scripts/public/plan.py --repo "$repo"             --component "${{ inputs.component }}" --out release-plan.json
-          python3 .contract/scripts/public/run-plan.py --plan release-plan.json             --work-dir "$GITHUB_WORKSPACE"
+          python3 .contract/scripts/public/plan.py --repo "$repo" \
+            --component "${{ inputs.component }}" --out release-plan.json
+          python3 .contract/scripts/public/run-plan.py --plan release-plan.json \
+            --work-dir "$GITHUB_WORKSPACE"
       - name: Collect assets
         shell: bash
+        env:
+          COMPONENT: ${{ inputs.component }}
+          VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
           mkdir -p "$MARQDO_CI_OUT"
+          if [ "$COMPONENT" = view ]; then
+            archive="marqdo-view-$VERSION-x86_64-unknown-linux-gnu.tar.gz"
+            (
+              cd view/dist
+              sha256sum --check "$archive.sha256"
+              cp "$archive" "$archive.sha256" "$MARQDO_CI_OUT/"
+            )
+            mkdir -p "$RUNNER_TEMP/view-archive-smoke"
+            tar -xzf "$MARQDO_CI_OUT/$archive" -C "$RUNNER_TEMP/view-archive-smoke"
+            bash view/scripts/install-smoke.sh "$RUNNER_TEMP/view-archive-smoke/marqdo-view/tool.json"
+          fi
           find . -maxdepth 3 -name 'release-evidence*.json' -exec cp {} "$MARQDO_CI_OUT/" \; 2>/dev/null || true
-          echo "component=${{ inputs.component }}" > "$MARQDO_CI_OUT/release-identity.txt"
-          echo "version=${{ inputs.version }}" >> "$MARQDO_CI_OUT/release-identity.txt"
-          echo "source_sha=$(git rev-parse HEAD)" >> "$MARQDO_CI_OUT/release-identity.txt"
+          {
+            echo "component=$COMPONENT"
+            echo "version=$VERSION"
+            echo "source_sha=$(git rev-parse HEAD)"
+            echo "platform=x86_64-unknown-linux-gnu"
+            echo "run_url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } > "$MARQDO_CI_OUT/release-identity.txt"
       - name: Upload candidate assets
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
