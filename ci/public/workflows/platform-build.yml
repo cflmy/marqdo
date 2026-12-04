@@ -95,31 +95,41 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Materialize the approved plan
         shell: bash
+        env:
+          COMPONENT_ID: ${{ inputs.component_id }}
+          REPOSITORY_NAME: ${{ inputs.repository_name }}
+          COMPONENT_PATH: ${{ inputs.component_path }}
+          ENTRY: ${{ inputs.entry }}
+          PLATFORM: ${{ inputs.platform }}
+          COMMANDS_JSON: ${{ inputs.commands_json }}
+          REQUIRES_CLI: ${{ inputs.requires_cli }}
+          REQUIRES_BUNDLE: ${{ inputs.requires_bundle }}
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import json
-          commands = json.loads('''${{ inputs.commands_json }}''')
+          python3 - <<'PYPLAN'
+          import json, os
+          commands = json.loads(os.environ["COMMANDS_JSON"])
+          requires = {
+              "cli": os.environ["REQUIRES_CLI"].strip().lower() == "true",
+              "bundle": os.environ["REQUIRES_BUNDLE"].strip().lower() == "true",
+          }
           plan = {
               "schema": "marqdo.ci-plan",
               "schema_version": 1,
-              "repository": "${{ inputs.repository_name }}",
+              "repository": os.environ["REPOSITORY_NAME"],
               "jobs": [{
-                  "component": "${{ inputs.component_id }}",
-                  "repository": "${{ inputs.repository_name }}",
-                  "path": "${{ inputs.component_path }}",
-                  "entry": "${{ inputs.entry }}",
-                  "platform": "${{ inputs.platform }}",
+                  "component": os.environ["COMPONENT_ID"],
+                  "repository": os.environ["REPOSITORY_NAME"],
+                  "path": os.environ["COMPONENT_PATH"],
+                  "entry": os.environ["ENTRY"],
+                  "platform": os.environ["PLATFORM"],
                   "commands": commands,
-                  "requires": {
-                      "cli": ${{ inputs.requires_cli }},
-                      "bundle": ${{ inputs.requires_bundle }},
-                  },
+                  "requires": requires,
               }],
           }
           with open("ci-plan.json", "w", encoding="utf-8") as handle:
               json.dump(plan, handle, indent=2)
-          PY
+          PYPLAN
       - name: Fetch approved CLI runtime
         if: inputs.cli_url != ''
         shell: bash

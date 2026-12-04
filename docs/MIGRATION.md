@@ -12,7 +12,7 @@
 | 对象 | 冻结身份 |
 | --- | --- |
 | 根内部提交 | `914ebd7a`（迁移前本地基线；Gitea `origin/main` 为 `0b319b19`） |
-| 迁移后根提交 | 以迁移 PR/提交与 Gitea `main` 为准（本节在合并时更新） |
+| 迁移后根提交 | `d430373b154393271ea3ad5e4908d78e5f6bb3e3`（PR marqdo#115 合并） |
 | CLI | `63562d8ff5b40334366761ff4d3644d0dd5b458d`（rc.7 之后的当前固定提交） |
 | 旧直属子模块 | 35 个（1 core、1 test、4 tool、9 std、18 ext、1 web domain、1 app） |
 | Gitea 仓库 | 44 个（含 site、vscode、feedback fixture 等独立产品） |
@@ -59,16 +59,22 @@
 - 公共 Tag 使用组件前缀（`text-vX.Y.Z`、`bundle-vX.Y.Z`、`mview`/`view-vX.Y.Z`、
   `mqdh-vX.Y.Z`）；领域仓不产生隐式领域版本。
 - Gitea push mirror 设置已删除，Gitee 只接收 GitHub Release 的原字节镜像，不构建。
+- 公共 ref 与本图执行的详细证据见 `docs/evidence/2026-12-04-issue-114-migration.md`。
 
 ### 状态与证据
 
 | 项 | 状态 | 证据 |
 | --- | --- | --- |
-| 内部领域树与 catalog 切换 | 待合并候选（本地校验 PASS） | `scripts/check-layout.py --checkouts`、`check-repo-conventions.py`、`tests/integration` |
-| 公共投影器与策略 | 已实现，dry-run 内容确定 | `scripts/project-source.py`、`tests/integration/test_public_scripts.py` |
+| 内部领域树与 catalog 切换 | 已合并（PASS） | `scripts/check-layout.py --checkouts`、`check-repo-conventions.py`、`tests/integration`；证据见 `docs/evidence/2026-12-04-issue-114-migration.md` |
+| 公共投影器与策略 | 已实现并完成六个公共仓投影（PASS） | `scripts/project-source.py`、`scripts/public/verify-source-map.py` |
 | GitHub Actions 工作流 | 已生成，静态校验通过，**真实运行 UNVERIFIED** | `ci/public/**`；需维护者在 GitHub 上试运行 |
 | GitHub/Gitee 双源发行 | 脚本与工作流就绪，**真实发行 UNVERIFIED** | `scripts/public/mirror-gitee.py`、`mirror.yml` |
 | 安全/凭证/签名恢复门禁 | 本迁移未替代 M0 安全审计 | 需维护者按 marqdo#114 §11 复核 |
+
+公共投影结果（GitHub 与 Gitee 同一提交）：`marqdo a6fcc916`、`marqdo-cli 129059c6`、
+`marqdo-std 9b2c9ed6`、`marqdo-ext df66a0ac`、`marqdo-tool 161ee280`、
+`marqdo-app 7fc411b0`。冗余中间镜像仓 `marqdo-view`、`marqdo-lint`、
+`marqdo-app-harness` 已删除；Gitea push mirror 已移除；本地远端已按新仓名梳理。
 
 其余历史章节保留为迁移过程记录。
 

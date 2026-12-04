@@ -59,9 +59,16 @@ def tree_digest(repo: Path, entries: dict[str, tuple[str, str]]) -> str:
     return "sha256:" + digest.hexdigest()
 
 
-def load_json(path: Path) -> dict:
+def load_json(path: Path, git_repo: Path | None = None,
+              relative: str | None = None) -> dict:
+    if path.is_file():
+        raw = path.read_bytes()
+    elif git_repo is not None and relative is not None:
+        raw = git(git_repo, "show", f"HEAD:{relative}")
+    else:
+        raise Failure(f"cannot read {path}")
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(raw.decode("utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
         raise Failure(f"cannot read {path}: {error}") from None
     if not isinstance(data, dict):
@@ -72,7 +79,8 @@ def load_json(path: Path) -> dict:
 def verify(repo_dir: Path, source_map_path: Path) -> dict:
     if not (repo_dir / ".git").exists():
         raise Failure(f"not a Git checkout: {repo_dir}")
-    source_map = load_json(source_map_path)
+    relative_map = source_map_path.name if source_map_path.parent == repo_dir else None
+    source_map = load_json(source_map_path, repo_dir, relative_map)
     if source_map.get("schema") != SCHEMA:
         raise Failure(f"unexpected SOURCE_MAP schema: {source_map.get('schema')!r}")
     if source_map.get("schema_version") != SCHEMA_VERSION:
@@ -89,28 +97,49 @@ def verify(repo_dir: Path, source_map_path: Path) -> dict:
     if actual != declared:
         raise Failure(
             f"projected tree digest mismatch: SOURCE_MAP {declared} != actual {actual}")
+    generated = {item.get("path") for item in source_map.get("generated", [])
+                 if isinstance(item, dict)}
     components = source_map.get("components")
-    if not isinstance(components, list) or not components:
-        raise Failure("SOURCE_MAP has no components")
+    if not isinstance(components, list):
+        raise Failure("SOURCE_MAP components is not a list")
+    if not components:
+        # The root public repository is a governance/index projection: it carries
+        # PUBLIC_SOURCE_MAP.json instead of expanded component directories.
+        if source_map.get("public_repository") != "marqdo":
+            raise Failure("SOURCE_MAP has no components")
+        index = repo_dir / "PUBLIC_SOURCE_MAP.json"
+        if not index.is_file():
+            raise Failure("root SOURCE_MAP has no components and no PUBLIC_SOURCE_MAP.json")
+        return {
+            "repository": "marqdo",
+            "components": 0,
+            "files": len(entries),
+            "gitlinks": 0,
+            "projected_tree_digest": actual,
+            "source": source_map.get("source", {}),
+            "generated": sorted(generated),
+        }
     seen_ids, seen_paths = set(), set()
     catalog_ids = set()
     catalog_paths = set()
-    catalog_file = repo_dir / "components.toml"
-    if catalog_file.is_file():
+    if "components.toml" in entries:
         try:
-            catalog = tomllib.loads(catalog_file.read_text(encoding="utf-8"))
+            catalog = tomllib.loads(
+                git(repo_dir, "show", "HEAD:components.toml").decode("utf-8"))
         except tomllib.TOMLDecodeError as error:
             raise Failure(f"invalid components.toml: {error}") from None
         for component in catalog.get("component", []):
             catalog_ids.add(component.get("id"))
             catalog_paths.add(component.get("path"))
-            if not (repo_dir / component["path"]).is_dir() and component["path"]:
-                raise Failure(f"catalog path missing from public tree: {component['path']}")
+            public_path = component["path"]
+            if public_path and not any(
+                    path == public_path or path.startswith(public_path + "/")
+                    for path in entries):
+                raise Failure(f"catalog path missing from public tree: {public_path}")
             if component.get("state") == "active":
-                entry = repo_dir / component["path"] / component["entry"]
-                if not entry.is_file():
-                    raise Failure(
-                        f"active component entry missing: {component['path']}/{component['entry']}")
+                entry_path = f"{public_path}/{component['entry']}" if public_path else component["entry"]
+                if entry_path not in entries:
+                    raise Failure(f"active component entry missing: {entry_path}")
     for component in components:
         for field in ("id", "repository", "source_sha", "path",
                       "source_tree_digest", "projected_tree_digest", "transform_digest"):
@@ -125,7 +154,7 @@ def verify(repo_dir: Path, source_map_path: Path) -> dict:
             if path in seen_paths:
                 raise Failure(f"duplicate component path in SOURCE_MAP: {path}")
             seen_paths.add(path)
-            if not (repo_dir / path).is_dir():
+            if not any(entry == path or entry.startswith(path + "/") for entry in entries):
                 raise Failure(f"component directory missing: {path}")
         for digest_field in ("source_tree_digest", "projected_tree_digest", "transform_digest"):
             value = component[digest_field]
@@ -135,8 +164,6 @@ def verify(repo_dir: Path, source_map_path: Path) -> dict:
         raise Failure(
             f"catalog ids and SOURCE_MAP components differ: "
             f"catalog-only={sorted(catalog_ids - seen_ids)} map-only={sorted(seen_ids - catalog_ids)}")
-    generated = {item.get("path") for item in source_map.get("generated", [])
-                 if isinstance(item, dict)}
     if ".github/workflows" not in " ".join(str(path) for path in entries):
         raise Failure("public tree has no governed workflow directory")
     return {

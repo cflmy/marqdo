@@ -59,3 +59,13 @@ GitHub Actions run for these workflows has been observed yet, so every build,
 installer, release and mirror path they describe is **UNVERIFIED** until a real
 run on GitHub-hosted runners exists. Maintainers must run `actionlint` (or the
 equivalent) and a trial run before treating the pipeline as accepted evidence.
+
+Known items to verify in the first real run:
+
+- nested reusable workflow call `candidate.yml -> ./.github/workflows/component-ci.yml`
+  (relative path resolution when `candidate.yml` itself is called cross-repository);
+- `commands_json` materialisation in `component-ci.yml` (placeholder plan JSON);
+- `platform-build` Rust/Node matrix setup on Windows/macOS runners;
+- `release.yml` protected-environment permissions, `gh release` creation and
+  anonymous read-back;
+- `mirror.yml` Gitee release creation/attachment upload for a large asset.
