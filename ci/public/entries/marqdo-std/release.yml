@@ -104,10 +104,18 @@ jobs:
             echo "MARQDO_BIN=$(realpath "$cli_binary")" >> "$GITHUB_ENV"
           fi
           if [ -n "$BUNDLE_URL" ]; then
-            python3 .contract/scripts/public/fetch-runtime.py --url "$BUNDLE_URL"               --sha256 "$BUNDLE_SHA256" --out "$RUNNER_TEMP/bundle.zip"
+            python3 .contract/scripts/public/fetch-runtime.py --url "$BUNDLE_URL"               --sha256 "$BUNDLE_SHA256" --out "$RUNNER_TEMP/bundle-runtime"
             mkdir -p "$RUNNER_TEMP/bundle"
-            unzip -q "$RUNNER_TEMP/bundle.zip" -d "$RUNNER_TEMP/bundle"
-            echo "MARQDO_STDLIB_DIR=$RUNNER_TEMP/bundle" >> "$GITHUB_ENV"
+            # The published Std Bundle is a tar.gz; accept the governed archive
+            # by its real suffix instead of assuming a ZIP package.
+            case "$(basename "$BUNDLE_URL")" in
+              *.zip) unzip -q "$RUNNER_TEMP/bundle-runtime" -d "$RUNNER_TEMP/bundle" ;;
+              *.tar.gz|*.tgz) tar -xzf "$RUNNER_TEMP/bundle-runtime" -C "$RUNNER_TEMP/bundle" ;;
+              *) echo "unsupported Bundle archive: $BUNDLE_URL" >&2; exit 1 ;;
+            esac
+            stdlib_json="$(find "$RUNNER_TEMP/bundle" -maxdepth 3 -name stdlib.json -print -quit)"
+            test -n "$stdlib_json"
+            echo "MARQDO_STDLIB_DIR=$(dirname "$stdlib_json")" >> "$GITHUB_ENV"
           fi
       - name: Resolve and run the governed plan
         shell: bash
@@ -118,13 +126,25 @@ jobs:
           python3 .contract/scripts/public/run-plan.py --plan release-plan.json             --work-dir "$GITHUB_WORKSPACE"
       - name: Collect assets
         shell: bash
+        env:
+          COMPONENT: ${{ inputs.component }}
+          VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          mkdir -p "$MARQDO_CI_OUT"
-          find . -maxdepth 3 -name 'release-evidence*.json' -exec cp {} "$MARQDO_CI_OUT/" \; 2>/dev/null || true
-          echo "component=${{ inputs.component }}" > "$MARQDO_CI_OUT/release-identity.txt"
-          echo "version=${{ inputs.version }}" >> "$MARQDO_CI_OUT/release-identity.txt"
-          echo "source_sha=$(git rev-parse HEAD)" >> "$MARQDO_CI_OUT/release-identity.txt"
+          module="${COMPONENT#std-}"
+          stage="$RUNNER_TEMP/$COMPONENT-package"
+          mkdir -p "$stage" "$MARQDO_CI_OUT"
+          cp -R "$module/modules" "$stage/modules"
+          cp "$module/README.md" LICENSE "$stage/"
+          python3 .contract/scripts/component-release/release.py archive-dir \
+            --input "$stage" --name "marqdo-$COMPONENT-$VERSION" --output-dir "$MARQDO_CI_OUT"
+          {
+            echo "component=$COMPONENT"
+            echo "version=$VERSION"
+            echo "source_sha=$(git rev-parse HEAD)"
+            echo "platform=source"
+            echo "run_url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } > "$MARQDO_CI_OUT/release-identity.txt"
       - name: Upload candidate assets
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

@@ -46,13 +46,13 @@
       "path": "PUBLIC_SOURCE_MAP.json"
     }
   ],
-  "projected_tree_digest": "sha256:d0ef6fad7906146192fd596428fb24bd3bb3af69f0a78b91fa5f3dc63d6f06ed",
-  "projection_policy_digest": "sha256:af2708d412d111dface1f763e9b971a3ec7b42f1037a9257e13c4adbfb0ee5e3",
+  "projected_tree_digest": "sha256:6bbe40536280e22e344606d2af9ce57aa681e72bcaa093a40051bab605881adf",
+  "projection_policy_digest": "sha256:ecc8cb290ba975e07a5864f341dafdc6a352f6bf2e120a63b6e1d2c1b16360ca",
   "public_repository": "marqdo",
   "schema": "marqdo.public-source-map",
   "schema_version": 1,
   "source": {
-    "root_sha": "5392d5a968fd39d1495bbc00b68cd0fa677b92cf"
+    "root_sha": "495ef332af24439a8a13da3abf7c4c68c547ecac"
   },
   "transforms": [
     {
@@ -98,10 +98,16 @@
       "source_digest": "sha256:46d94b20c5521883165420a2d306ee63301870d01a1aadfc463c5222eeb6c20e"
     },
     {
-      "path": "scripts/project-release.py",
-      "projected_digest": "sha256:b41d2035facb79af54da6be26e23deedc5a807713ae7e2fd37c49e3f933d9254",
+      "path": "scripts/component-release/release.py",
+      "projected_digest": "sha256:492a477e277bd61c5202f8778e984cef023985e3f749da8d8d0c30b215d72683",
       "replacements": 1,
-      "source_digest": "sha256:d7f2fc9b680cc2193a518ba6c572a13a8072e05dd22d6e117183e12431d90089"
+      "source_digest": "sha256:578977e653e42cba403299bb4e9e75022ca2f01aafefe2cf44eda7ef0aa98fd9"
+    },
+    {
+      "path": "scripts/project-release.py",
+      "projected_digest": "sha256:3f4699e0b6eec09fe6b3346144851d69cc1da6006c2dd12fd58cdd91d741e2f3",
+      "replacements": 1,
+      "source_digest": "sha256:2427a0cdc33a6695f5ac36e4995edef3bd816342ed7fc25a6198d06f94eb8873"
     }
   ]
 }

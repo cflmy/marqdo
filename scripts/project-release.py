@@ -63,6 +63,16 @@ KINDS = ("core", "tool", "stdlib", "extension", "domain", "app", "test")
 STATES = ("active", "planned")
 RELEASES = ("base", "optional", "none")
 DECISIONS = ("accepted", "rejected")
+# Public repositories whose verified GitHub releases may be appended to an
+# already published snapshot. GitHub is the original release channel; the
+# legacy `git.cflmy.cn` rows of an earlier snapshot are superseded in place when
+# the same component version is re-published from the public repository.
+PUBLIC_RELEASE_REPOSITORIES = (
+    "cflmy/marqdo-cli", "cflmy/marqdo-std", "cflmy/marqdo-app",
+    "cflmy/marqdo-ext", "cflmy/marqdo-tool",
+)
+TOOL_COMPONENTS = {"conformance", "view", "knowledge", "prove", "lint"}
+STD_COMPONENT_PREFIX = "std-"
 
 
 class ProjectionError(Exception):
@@ -396,6 +406,8 @@ def runtime_requirements(target: str) -> list[str]:
 
 
 def asset_kind(name: str) -> str:
+    if name.startswith("mqdh-runtime-") and name.endswith(".tar.gz"):
+        return "runtime-dependency"
     if name.endswith(".tar.gz") or name.endswith(".zip"):
         return "archive"
     if name.lower().endswith(INSTALLER_SUFFIXES):
@@ -650,11 +662,155 @@ def build_snapshot(acceptances: list[dict], report: dict, components: list[dict]
     return snapshot
 
 
-def write_outputs(out_dir: Path, snapshot: dict, revision: int, verified_at: str) -> dict:
+def expected_public_repository(component_id: str, kind: str) -> str:
+    """Map one catalog component to the single public repository that ships it."""
+    if component_id == "cli":
+        return "cflmy/marqdo-cli"
+    if component_id == "std":
+        return "cflmy/marqdo-std"
+    if component_id == "app-harness":
+        return "cflmy/marqdo-app"
+    if kind == "stdlib" or component_id.startswith(STD_COMPONENT_PREFIX):
+        return "cflmy/marqdo-std"
+    if component_id in TOOL_COMPONENTS:
+        return "cflmy/marqdo-tool"
+    if kind in ("tool", "extension"):
+        return "cflmy/marqdo-ext"
+    fail(f"component {component_id!r} has no public release repository")
+
+
+def expected_public_tag(component_id: str, version: str, kind: str) -> str:
+    if kind == "core":
+        return f"v{version}"
+    if component_id == "std":
+        return f"stdlib-v{version}"
+    if kind == "app":
+        return f"mqdh-v{version}"
+    return f"{component_id}-v{version}"
+
+
+def expected_public_evidence(repository: str, component_id: str, version: str,
+                             kind: str, tag: str) -> set[str]:
+    """Evidence index URLs a verified public release may name for one component."""
+    base = f"https://github.com/{repository}/releases/download/{tag}"
+    allowed = {f"{base}/release-evidence.json"}
+    if kind == "core":
+        allowed.add(f"https://github.com/cflmy/marqdo/releases/download/v{version}/release-manifest.json")
+    if component_id == "std":
+        allowed.add(f"{base}/bundle-evidence.json")
+    return allowed
+
+
+def refresh_public_snapshot(previous: Path, report: dict, root: Path, root_sha: str,
+                            generated_at: str, revision: int) -> dict:
+    """Add verified public releases while preserving earlier accepted scopes."""
+    pointer = read_json(previous / "current.json")
+    digest = pointer.get("sha256", "")
+    require(isinstance(digest, str) and HEX.fullmatch(digest), "invalid previous snapshot digest")
+    require(pointer.get("schema_version") == POINTER_SCHEMA_VERSION
+            and pointer.get("revision") == revision - 1
+            and pointer.get("snapshot") == f"/data/snapshots/{digest}.json",
+            "previous pointer must be a schema v1 snapshot at the preceding revision")
+    snapshot_path = previous / "snapshots" / f"{digest}.json"
+    require(hashlib.sha256(snapshot_path.read_bytes()).hexdigest() == digest, "previous snapshot digest mismatch")
+    snapshot = read_json(snapshot_path)
+    require(snapshot.get("schema_version") == SNAPSHOT_SCHEMA_VERSION
+            and snapshot.get("snapshot_revision") == pointer["revision"], "previous snapshot identity mismatch")
+    refs = set(snapshot["source_evidence_refs"])
+    releases = {row["release_id"]: row for row in snapshot["releases"]}
+    components = {row["id"]: row for row in snapshot["components"]}
+    if "std" not in components:
+        component = next(row for row in impact.read_catalog(root, root_sha, "root") if row["id"] == "std")
+        components["std"] = {key: component[key] for key in
+                             ("id", "kind", "state", "scope", "requires", "checks_with", "release")}
+        components["std"]["repository"] = "https://github.com/cflmy/marqdo-std"
+
+    for entry in report["results"]:
+        repository = entry.get("repository")
+        require(repository in PUBLIC_RELEASE_REPOSITORIES,
+                f"unexpected public release repository {repository}")
+        component = entry.get("component")
+        require(isinstance(component, str) and component in components,
+                f"independent release names unknown component {component!r}")
+        component_row = components[component]
+        kind = component_row["kind"]
+        require(kind != "app",
+                f"application release {component!r} must go through an acceptance record")
+        require(expected_public_repository(component, kind) == repository,
+                f"{component}: release {repository} is not the component's public repository")
+        version = entry.get("version")
+        require(isinstance(version, str) and TAG.fullmatch(f"v{version}"),
+                f"{component}: invalid independent version {version!r}")
+        tag = entry.get("tag")
+        require(tag == expected_public_tag(component, version, kind),
+                f"{component}: independent tag {tag!r} != {expected_public_tag(component, version, kind)!r}")
+        require(entry.get("status") in {"tracked", "pending"}, f"unverified public release: {repository}")
+        require(SHA.fullmatch(entry.get("source_sha", "")) and HEX.fullmatch(entry.get("index_sha256", "")),
+                f"missing source or evidence identity: {repository}")
+        repo_url = f"https://github.com/{repository}"
+        release_url = f"{repo_url}/releases/tag/{tag}"
+        base_url = f"{repo_url}/releases/download/{tag}"
+        evidence_url = entry.get("evidence_url")
+        require(evidence_url in expected_public_evidence(repository, component, version, kind, tag),
+                f"unexpected public evidence URL {evidence_url}")
+        rid = release_id(component, version)
+        existing_release = releases.get(rid)
+        if existing_release is not None:
+            # A verified GitHub release supersedes the same component version's
+            # legacy internal-feed row; any other collision is a hard failure.
+            require(str(existing_release.get("release_url", "")).startswith(FORGE + "/"),
+                    f"public release already present: {rid}")
+            for old_url in (existing_release.get("release_url"), existing_release.get("evidence_url")):
+                if isinstance(old_url, str):
+                    refs.add(old_url)
+        assets = []
+        for item in entry["assets"]:
+            name = item["name"]
+            require(basename_ok(name) and HEX.fullmatch(item["sha256"]) and type(item["size"]) is int
+                    and item["size"] > 0 and item["download_url"] == f"{base_url}/{name}",
+                    f"unverified attachment identity: {name}")
+            kind = asset_kind(name)
+            target = item["target"]
+            package = kind in {"archive", "installer"}
+            source_archive = (kind == "archive" and target == "source"
+                              and (component == "std" or component_row["kind"] in {"stdlib", "extension"}))
+            require(not package or target in RUNTIME_LABELS or source_archive,
+                    f"unsupported release target: {target}")
+            assets.append({
+                "asset_id": f"{rid}-{name}", "name": name, "size": item["size"], "sha256": item["sha256"],
+                "target": target, "kind": kind, "download_url": item["download_url"],
+                "platform_status": "supported" if package and target != "source" else "not-applicable",
+                "runtime_requirements": runtime_requirements(target) if package and target != "source" else [],
+                "signature_state": "unsigned" if package else "unknown",
+            })
+        require(len({row["name"] for row in assets}) == len(assets) and any(
+                row["kind"] in {"archive", "installer"} for row in assets), f"invalid public asset set: {rid}")
+        releases[rid] = {
+            "release_id": rid, "component_id": component, "version": version, "tag": tag,
+            "channel": channel_of(version), "source_sha": entry["source_sha"],
+            "published_at": utc_z(entry["published_at"], "published_at"),
+            "release_url": release_url, "evidence_url": evidence_url, "evidence_sha256": entry["index_sha256"],
+            "distribution_state": "available", "integration_state": "pending", "assets": assets,
+        }
+        refs.update((release_url, evidence_url))
+        for url in entry.get("evidence_refs", []):
+            require(isinstance(url, str) and re.fullmatch(
+                r"https://github\.com/cflmy/[\w-]+/(?:actions/runs/[0-9]+|releases/download/[\w.-]+/[\w.-]+)", url),
+                f"unexpected public reference {url}")
+            refs.add(url)
+
+    return {**snapshot, "root_source_sha": root_sha, "generated_at": utc_z(generated_at, "generated_at"),
+            "components": sorted(components.values(), key=lambda row: row["id"]),
+            "releases": sorted(releases.values(), key=lambda row: row["release_id"]),
+            "source_evidence_refs": sorted(refs)}
+
+
+def write_outputs(out_dir: Path, snapshot: dict, revision: int, verified_at: str,
+                  *, previous: Path | None = None) -> dict:
     require(revision >= 0, "revision must be non-negative")
     pointer_path = out_dir / "current.json"
-    if pointer_path.exists():
-        existing = read_json(pointer_path)
+    if pointer_path.exists() or previous is not None:
+        existing = read_json(pointer_path if pointer_path.exists() else previous / "current.json")
         current = existing.get("revision")
         require(isinstance(current, int) and revision == current + 1,
                 f"existing pointer revision {current} requires revision {current + 1}, got {revision}")
@@ -686,8 +842,10 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--root-sha", required=True)
     parser.add_argument("--reconcile-report", type=Path, required=True)
-    parser.add_argument("--acceptance", type=Path, action="append", required=True,
+    parser.add_argument("--acceptance", type=Path, action="append", default=[],
                         help="accepted product record; repeat to project several products")
+    parser.add_argument("--previous-public-data", type=Path,
+                        help="append verified public release rows to a previously published data directory")
     parser.add_argument("--generated-at", required=True)
     parser.add_argument("--verified-at", default=None)
     parser.add_argument("--revision", type=int, required=True)
@@ -710,20 +868,27 @@ def main(argv: list[str]) -> int:
         report = load_report(args.reconcile_report)
         require(report["root_sha"] == root_sha,
                 f"reconcile report root {report['root_sha']} != projected root {root_sha}")
+        require(bool(acceptances) != bool(args.previous_public_data),
+                "provide acceptance records or previous public data")
         for acceptance in acceptances:
             try:
                 impact.git(root, "merge-base", "--is-ancestor", acceptance["root_base_sha"], root_sha)
             except impact.ImpactError:
                 fail(f"root_base_sha {acceptance['root_base_sha']} is not an ancestor of {root_sha}")
-        components, pins = load_components(root, root_sha)
-        graph = {row["id"]: {**row, "sha": pins.get(row["id"])} for row in components}
-        validated = [(acceptance, validate(acceptance, report, graph, pins))
-                     for acceptance in acceptances]
-        snapshot = build_snapshot(
-            validated, report, components, args.generated_at,
-            include_independent=args.include_independent_releases,
-            independent_repositories=set(args.independent_repository or []))
-        result = write_outputs(args.out_dir, snapshot, args.revision, verified_at)
+        if args.previous_public_data:
+            validated = []
+            snapshot = refresh_public_snapshot(args.previous_public_data, report, root, root_sha,
+                                               args.generated_at, args.revision)
+        else:
+            components, pins = load_components(root, root_sha)
+            graph = {row["id"]: {**row, "sha": pins.get(row["id"])} for row in components}
+            validated = [(acceptance, validate(acceptance, report, graph, pins))
+                         for acceptance in acceptances]
+            snapshot = build_snapshot(
+                validated, report, components, args.generated_at,
+                include_independent=args.include_independent_releases,
+                independent_repositories=set(args.independent_repository or []))
+        result = write_outputs(args.out_dir, snapshot, args.revision, verified_at, previous=args.previous_public_data)
     except ProjectionError as error:
         print(f"project-release: {error}", file=sys.stderr)
         return 1

@@ -104,10 +104,18 @@ jobs:
             echo "MARQDO_BIN=$(realpath "$cli_binary")" >> "$GITHUB_ENV"
           fi
           if [ -n "$BUNDLE_URL" ]; then
-            python3 .contract/scripts/public/fetch-runtime.py --url "$BUNDLE_URL"               --sha256 "$BUNDLE_SHA256" --out "$RUNNER_TEMP/bundle.zip"
+            python3 .contract/scripts/public/fetch-runtime.py --url "$BUNDLE_URL"               --sha256 "$BUNDLE_SHA256" --out "$RUNNER_TEMP/bundle-runtime"
             mkdir -p "$RUNNER_TEMP/bundle"
-            unzip -q "$RUNNER_TEMP/bundle.zip" -d "$RUNNER_TEMP/bundle"
-            echo "MARQDO_STDLIB_DIR=$RUNNER_TEMP/bundle" >> "$GITHUB_ENV"
+            # The published Std Bundle is a tar.gz; accept the governed archive
+            # by its real suffix instead of assuming a ZIP package.
+            case "$(basename "$BUNDLE_URL")" in
+              *.zip) unzip -q "$RUNNER_TEMP/bundle-runtime" -d "$RUNNER_TEMP/bundle" ;;
+              *.tar.gz|*.tgz) tar -xzf "$RUNNER_TEMP/bundle-runtime" -C "$RUNNER_TEMP/bundle" ;;
+              *) echo "unsupported Bundle archive: $BUNDLE_URL" >&2; exit 1 ;;
+            esac
+            stdlib_json="$(find "$RUNNER_TEMP/bundle" -maxdepth 3 -name stdlib.json -print -quit)"
+            test -n "$stdlib_json"
+            echo "MARQDO_STDLIB_DIR=$(dirname "$stdlib_json")" >> "$GITHUB_ENV"
           fi
       - name: Resolve and run the governed plan
         shell: bash
@@ -126,7 +134,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$MARQDO_CI_OUT"
+          platform=source
           if [ "$COMPONENT" = web-preview ]; then
+            platform=x86_64-unknown-linux-gnu
             bundle=web-preview/dist/marqdo-web-preview
             test "$(jq -r .version "$bundle/tool.json")" = "$VERSION"
             cp web-preview/LICENSE "$bundle/LICENSE"
@@ -143,12 +153,20 @@ jobs:
             "$MARQDO_BIN" web check web-preview/tests/fixture/index.mq.md --unit 工作台
             "$MARQDO_BIN" tool remove web
           fi
+          if [ "$COMPONENT" = web-design ]; then
+            stage="$RUNNER_TEMP/$COMPONENT-package"
+            mkdir -p "$stage"
+            cp -R web-design/src "$stage/src"
+            cp web-design/{Cargo.toml,Cargo.lock,README.md,LICENSE} "$stage/"
+            python3 .contract/scripts/component-release/release.py archive-dir \
+              --input "$stage" --name "marqdo-$COMPONENT-$VERSION" --output-dir "$MARQDO_CI_OUT"
+          fi
           find . -maxdepth 3 -name 'release-evidence*.json' -exec cp {} "$MARQDO_CI_OUT/" \; 2>/dev/null || true
           {
             echo "component=$COMPONENT"
             echo "version=$VERSION"
             echo "source_sha=$(git rev-parse HEAD)"
-            echo "platform=x86_64-unknown-linux-gnu"
+            echo "platform=$platform"
             echo "run_url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           } > "$MARQDO_CI_OUT/release-identity.txt"
       - name: Upload candidate assets
