@@ -111,7 +111,7 @@ bash scripts/integration.sh                # 生态候选：真实 CLI 制品 + 
 
 1. **组件发行**：CLI/标准库/Tool/应用使用各自现行的 `release-evidence.json`（应用另加 `mqdh-release.json`），记录源码 SHA、构建 run/job、平台、资产 size/sha256 与已测试运行时依赖。`release.yml` 校验冻结资产并在 GitHub 创建原始 Release；`mirror.yml` 把同一字节与 tag 镜像到 Gitee，两者都做匿名回读。
 2. **根接受**：`docs/release-acceptance/<product>-<platform>-<version>.json` 记录产品、平台、版本、渠道、能力范围、组件发行身份、GitHub Actions 证据、运行时/Bundle 依赖、门禁与 deferred；应用可以固定一个与产品版本不同的运行时发行版本。
-3. **公开投影**：`scripts/project-release.py` 可重复传入多份接受记录，合并为一个不可变快照。根接受和推荐门禁见 [发行政策](RELEASE-POLICY.md#6-接受记录)，镜像状态单独记录。
+3. **公开投影**：`scripts/project-release.py` 可重复传入多份接受记录，合并为一个不可变快照。GitHub Actions 时代的组件独立发行由 `scripts/public/verify-release-facts.py` 从公共 Release 匿名回读生成 reconcile 事实（tag→commit、逐资产字节、release-identity、确定性 `release-evidence.json` 索引）；再用 `--previous-public-data` 把这些事实追加到已发布快照的下一个修订，旧内部 Gitea 行的同组件同版本被 GitHub 原始发行取代并保留来源引用。根接受和推荐门禁见 [发行政策](RELEASE-POLICY.md#6-接受记录)，镜像状态单独记录。
 4. **官网**：使用现有生产部署数据源，只读消费根生成的 `current.json` 与不可变快照，随站点同次部署到 `/data/`。部署数据源迁移需独立验收，见 [发行政策](RELEASE-POLICY.md#7-公开发行数据投影)。
 5. **证据唯一**：发行身份以 GitHub Release（原始）、Gitee 同字节镜像、接受记录与根投影为准；`docs/evidence/` 只记录当次执行的可复现细节，被后续发行取代时在文首标注 `superseded` 并链接现行权威。进度与一次性结论写 Issue/PR 评论，不写入仓库文档。
 
