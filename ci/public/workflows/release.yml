@@ -94,6 +94,13 @@ jobs:
               expected = names | {f"{name}.sha256" for name in names}
               if {path.name for path in files} != expected:
                   sys.exit("standalone CLI requires all three platform archives and their digests")
+          def sha256_file(p: pathlib.Path) -> str:
+              h = hashlib.sha256()
+              with p.open("rb") as fh:
+                  while chunk := fh.read(4 * 1024 * 1024):
+                      h.update(chunk)
+              return h.hexdigest()
+
           checked = 0
           for path in files:
               if path.name.endswith(".sha256"):
@@ -101,7 +108,7 @@ jobs:
               sidecar = path.with_name(path.name + ".sha256")
               if sidecar.is_file():
                   expected = sidecar.read_text(encoding="utf-8").split()[0].lower()
-                  actual = hashlib.sha256(path.read_bytes()).hexdigest()
+                  actual = sha256_file(path)
                   if expected != actual:
                       sys.exit(f"sha256 mismatch: {path}: {expected} != {actual}")
                   checked += 1
@@ -116,7 +123,7 @@ jobs:
                   if not matches:
                       sys.exit(f"evidence asset missing from run artifacts: {name}")
                   digest = asset.get("sha256", "").removeprefix("sha256:").lower()
-                  actual = hashlib.sha256(matches[0].read_bytes()).hexdigest()
+                  actual = sha256_file(matches[0])
                   if digest and digest != actual:
                       sys.exit(f"evidence sha256 mismatch: {name}")
                   checked += 1
@@ -231,11 +238,29 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import hashlib, json, os, pathlib, urllib.request
+          import hashlib, json, os, pathlib, time, urllib.error, urllib.request
           repo = os.environ["REPO"]; tag = os.environ["TAG"]
           url = f"https://api.github.com/repos/{repo}/releases/tags/{tag}"
-          request = urllib.request.Request(url, headers={"User-Agent": "marqdo-release-readback/1"})
-          release = json.load(urllib.request.urlopen(request, timeout=60))
+          def sha256_file(p: pathlib.Path) -> str:
+              h = hashlib.sha256()
+              with p.open("rb") as fh:
+                  while chunk := fh.read(4 * 1024 * 1024):
+                      h.update(chunk)
+              return h.hexdigest()
+          release = None
+          last_err = None
+          for attempt in range(5):
+              if attempt:
+                  time.sleep(3 * attempt)
+              try:
+                  request = urllib.request.Request(url, headers={"User-Agent": "marqdo-release-readback/1"})
+                  with urllib.request.urlopen(request, timeout=60) as resp:
+                      release = json.load(resp)
+                  break
+              except (urllib.error.URLError, OSError) as err:
+                  last_err = err
+          if release is None:
+              raise SystemExit(f"anonymous release lookup failed: {last_err}")
           local = {p.name: p for p in pathlib.Path("artifacts").rglob("*") if p.is_file()}
           remote = {asset["name"]: asset for asset in release.get("assets", [])}
           names_match = (local.keys() <= remote.keys() if os.environ["PLATFORM_ARCHIVE"]
@@ -244,12 +269,33 @@ jobs:
               raise SystemExit("public release does not contain the expected assets")
           for name, path in sorted(local.items()):
               asset = remote[name]
-              if int(asset["size"]) != path.stat().st_size:
+              expected_size = path.stat().st_size
+              if int(asset["size"]) != expected_size:
                   raise SystemExit(f"size mismatch for {name}")
-              request = urllib.request.Request(asset["browser_download_url"],
-                                               headers={"User-Agent": "marqdo-release-readback/1"})
-              data = urllib.request.urlopen(request, timeout=120).read()
-              if hashlib.sha256(data).hexdigest() != hashlib.sha256(path.read_bytes()).hexdigest():
+              expected_sha = sha256_file(path)
+              actual_sha = None
+              last_err = None
+              for attempt in range(4):
+                  if attempt:
+                      time.sleep(3 * attempt)
+                  try:
+                      request = urllib.request.Request(asset["browser_download_url"],
+                                                       headers={"User-Agent": "marqdo-release-readback/1"})
+                      h = hashlib.sha256()
+                      received = 0
+                      with urllib.request.urlopen(request, timeout=300) as resp:
+                          while chunk := resp.read(4 * 1024 * 1024):
+                              received += len(chunk)
+                              h.update(chunk)
+                      if received != expected_size:
+                          raise OSError(f"truncated read: {received} != {expected_size}")
+                      actual_sha = h.hexdigest()
+                      break
+                  except (urllib.error.URLError, OSError) as err:
+                      last_err = err
+              if actual_sha is None:
+                  raise SystemExit(f"anonymous download failed for {name}: {last_err}")
+              if actual_sha != expected_sha:
                   raise SystemExit(f"anonymous bytes differ for {name}")
           print(f"anonymous read-back PASS: {len(local)} assets")
           PY

@@ -1,7 +1,7 @@
 {
   "schema": "marqdo.public-source-index",
   "schema_version": 1,
-  "source_root_sha": "50240cee4b154afc6358dbe1f8baa0cb2fa9ff0e",
+  "source_root_sha": "47ae97268d32770512328bfd408974a2bea452e8",
   "projection_policy_digest": "sha256:ecc8cb290ba975e07a5864f341dafdc6a352f6bf2e120a63b6e1d2c1b16360ca",
   "repositories": [
     {
@@ -194,13 +194,13 @@
         {
           "id": "web-design",
           "repository": "marqdo-ext-web-design",
-          "source_sha": "957d6620ddc672f5c8f661b3b43ad2149eaad41a",
+          "source_sha": "5e37193be736b6824aea81fbfdafb7a51f578055",
           "public_path": "web-design"
         },
         {
           "id": "web-preview",
           "repository": "marqdo-ext-web-preview",
-          "source_sha": "37cb3c2916755a08cef34b488c21ff62c7c09160",
+          "source_sha": "bf853236104b16c40b60cf7621356633e0d1eef1",
           "public_path": "web-preview"
         }
       ]
@@ -219,25 +219,25 @@
         {
           "id": "view",
           "repository": "marqdo-tool-view",
-          "source_sha": "d60cb7b93be3997a6473dd075c260cfffc044e90",
+          "source_sha": "8c17aa2fbd93a650a79954274c54c92ff3d4e6de",
           "public_path": "view"
         },
         {
           "id": "knowledge",
           "repository": "marqdo-tool-knowledge",
-          "source_sha": "ef7762a8febf0927b2bc688a0fb908ed21e0beb0",
+          "source_sha": "f4b54346222e9a4f514b85be2b2cac261dbd7f50",
           "public_path": "knowledge"
         },
         {
           "id": "prove",
           "repository": "marqdo-tool-prove",
-          "source_sha": "da39908447c6a176aa7eecaf555b9cb4d5efa70d",
+          "source_sha": "023f62a078ce6b70f5975704a2b90aa4fb876378",
           "public_path": "prove"
         },
         {
           "id": "lint",
           "repository": "marqdo-tool-lint",
-          "source_sha": "9ae72667c706fe8e6c0e89f65f5b5bb210a94e15",
+          "source_sha": "545f7f964c513ed46fa69ed0341737490d756b9e",
           "public_path": "lint"
         }
       ]
@@ -250,7 +250,7 @@
         {
           "id": "app-harness",
           "repository": "marqdo-app-harness",
-          "source_sha": "fee837425a394bd5100d7682bc5979426ef2fd21",
+          "source_sha": "ab916f1636282915a64ac6bd53203fbaa1118408",
           "public_path": "harness"
         }
       ]

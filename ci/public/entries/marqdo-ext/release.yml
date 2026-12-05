@@ -134,7 +134,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$MARQDO_CI_OUT"
+          platform=source
           if [ "$COMPONENT" = web-preview ]; then
+            platform=x86_64-unknown-linux-gnu
             bundle=web-preview/dist/marqdo-web-preview
             test "$(jq -r .version "$bundle/tool.json")" = "$VERSION"
             cp web-preview/LICENSE "$bundle/LICENSE"
@@ -164,7 +166,7 @@ jobs:
             echo "component=$COMPONENT"
             echo "version=$VERSION"
             echo "source_sha=$(git rev-parse HEAD)"
-            echo "platform=x86_64-unknown-linux-gnu"
+            echo "platform=$platform"
             echo "run_url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           } > "$MARQDO_CI_OUT/release-identity.txt"
       - name: Upload candidate assets

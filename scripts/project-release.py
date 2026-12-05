@@ -406,6 +406,8 @@ def runtime_requirements(target: str) -> list[str]:
 
 
 def asset_kind(name: str) -> str:
+    if name.startswith("mqdh-runtime-") and name.endswith(".tar.gz"):
+        return "runtime-dependency"
     if name.endswith(".tar.gz") or name.endswith(".zip"):
         return "archive"
     if name.lower().endswith(INSTALLER_SUFFIXES):
@@ -770,7 +772,9 @@ def refresh_public_snapshot(previous: Path, report: dict, root: Path, root_sha: 
             kind = asset_kind(name)
             target = item["target"]
             package = kind in {"archive", "installer"}
-            require(not package or target in RUNTIME_LABELS or (component == "std" and target == "source"),
+            source_archive = (kind == "archive" and target == "source"
+                              and (component == "std" or component_row["kind"] in {"stdlib", "extension"}))
+            require(not package or target in RUNTIME_LABELS or source_archive,
                     f"unsupported release target: {target}")
             assets.append({
                 "asset_id": f"{rid}-{name}", "name": name, "size": item["size"], "sha256": item["sha256"],
