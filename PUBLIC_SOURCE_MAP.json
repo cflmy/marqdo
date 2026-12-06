@@ -1,8 +1,8 @@
 {
   "schema": "marqdo.public-source-index",
   "schema_version": 1,
-  "source_root_sha": "495ef332af24439a8a13da3abf7c4c68c547ecac",
-  "projection_policy_digest": "sha256:ecc8cb290ba975e07a5864f341dafdc6a352f6bf2e120a63b6e1d2c1b16360ca",
+  "source_root_sha": "6b4c949a1168b91149ff8e8c8fa302728cd590be",
+  "projection_policy_digest": "sha256:af2708d412d111dface1f763e9b971a3ec7b42f1037a9257e13c4adbfb0ee5e3",
   "repositories": [
     {
       "name": "marqdo-cli",
@@ -219,25 +219,25 @@
         {
           "id": "view",
           "repository": "marqdo-tool-view",
-          "source_sha": "8c17aa2fbd93a650a79954274c54c92ff3d4e6de",
+          "source_sha": "6f1c14c5986009537a98751ace8498933a7d60bb",
           "public_path": "view"
         },
         {
           "id": "knowledge",
           "repository": "marqdo-tool-knowledge",
-          "source_sha": "f4b54346222e9a4f514b85be2b2cac261dbd7f50",
+          "source_sha": "57fd8813a50d9b220b37a127d49439c4e0493f4c",
           "public_path": "knowledge"
         },
         {
           "id": "prove",
           "repository": "marqdo-tool-prove",
-          "source_sha": "023f62a078ce6b70f5975704a2b90aa4fb876378",
+          "source_sha": "92668f9e5da02e80e7d3ce727d87c183ef790378",
           "public_path": "prove"
         },
         {
           "id": "lint",
           "repository": "marqdo-tool-lint",
-          "source_sha": "545f7f964c513ed46fa69ed0341737490d756b9e",
+          "source_sha": "ab93c66b85e61c8c1e3311ef868ff1cb1870ca99",
           "public_path": "lint"
         }
       ]
