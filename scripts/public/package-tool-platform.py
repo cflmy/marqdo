@@ -170,7 +170,12 @@ def run_component_tests_and_build(
     cli_bin: Path,
 ) -> Path:
     env = os.environ.copy()
-    env["MARQDO_BIN"] = str(cli_bin)
+    if component == "lint":
+        # plan.json marks lint requires.cli=false; keep MARQDO_BIN unset during
+        # cargo test and verify live CLI execution in cold_install_smoke below.
+        env.pop("MARQDO_BIN", None)
+    else:
+        env["MARQDO_BIN"] = str(cli_bin)
     if component == "view" and target == "x86_64-pc-windows-msvc":
         # Integration tests in view/tests use a POSIX #!/bin/sh FakeCore helper;
         # run all unit tests here and verify real CLI integration in cold smoke.
@@ -618,6 +623,10 @@ def cold_install_smoke(
 
 
 def main(argv: list[str]) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--component", required=True, choices=SUPPORTED_COMPONENTS)
     parser.add_argument("--version", required=True)
