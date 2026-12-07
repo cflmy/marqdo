@@ -406,9 +406,9 @@ def runtime_requirements(target: str) -> list[str]:
 
 
 def asset_kind(name: str) -> str:
-    if name.startswith("mqdh-runtime-") and name.endswith(".tar.gz"):
+    if name.startswith(("mqdh-runtime-", "mqdh-app-", "mqdh-node-")) and name.endswith((".tar.gz", ".tar.xz", ".tar.zst")):
         return "runtime-dependency"
-    if name.endswith(".tar.gz") or name.endswith(".zip"):
+    if name.endswith((".tar.gz", ".tar.xz", ".tar.zst", ".zip")):
         return "archive"
     if name.lower().endswith(INSTALLER_SUFFIXES):
         return "installer"
@@ -702,7 +702,8 @@ def expected_public_evidence(repository: str, component_id: str, version: str,
 
 
 def refresh_public_snapshot(previous: Path, report: dict, root: Path, root_sha: str,
-                            generated_at: str, revision: int) -> dict:
+                            generated_at: str, revision: int, *,
+                            allow_pending_app: bool = False) -> dict:
     """Add verified public releases while preserving earlier accepted scopes."""
     pointer = read_json(previous / "current.json")
     digest = pointer.get("sha256", "")
@@ -734,7 +735,7 @@ def refresh_public_snapshot(previous: Path, report: dict, root: Path, root_sha: 
                 f"independent release names unknown component {component!r}")
         component_row = components[component]
         kind = component_row["kind"]
-        require(kind != "app",
+        require(allow_pending_app or kind != "app",
                 f"application release {component!r} must go through an acceptance record")
         require(expected_public_repository(component, kind) == repository,
                 f"{component}: release {repository} is not the component's public repository")
@@ -853,6 +854,8 @@ def main(argv: list[str]) -> int:
                         help="also expose verified component releases that root did not accept")
     parser.add_argument("--independent-repository", action="append", default=[],
                         help="owner/name whose verified non-accepted releases become pending rows (repeatable)")
+    parser.add_argument("--allow-pending-app", action="store_true",
+                        help="allow verified public app releases as integration_state=pending rows when refreshing a snapshot")
     parser.add_argument("--out-dir", type=Path, required=True)
     args = parser.parse_args(argv)
 
@@ -878,7 +881,8 @@ def main(argv: list[str]) -> int:
         if args.previous_public_data:
             validated = []
             snapshot = refresh_public_snapshot(args.previous_public_data, report, root, root_sha,
-                                               args.generated_at, args.revision)
+                                               args.generated_at, args.revision,
+                                               allow_pending_app=args.allow_pending_app)
         else:
             components, pins = load_components(root, root_sha)
             graph = {row["id"]: {**row, "sha": pins.get(row["id"])} for row in components}
