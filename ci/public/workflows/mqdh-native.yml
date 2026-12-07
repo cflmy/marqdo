@@ -138,13 +138,22 @@ jobs:
           esac
           mkdir -p artifacts
           cp ".ci/$asset" ".ci/$asset.sha256" artifacts/
-          runtime="$(cat ".ci/runtime-dependency-$target.txt")"
-          cp "$runtime" "$runtime.sha256" artifacts/
+          runtime_files=()
+          while IFS= read -r runtime_path; do
+            runtime_path="${runtime_path%$'\r'}"
+            [ -n "$runtime_path" ] || continue
+            cp "$runtime_path" "$runtime_path.sha256" artifacts/
+            runtime_files+=("artifacts/$(basename "$runtime_path")")
+          done < ".ci/runtime-dependency-$target.txt"
+          test "${#runtime_files[@]}" -ge 1
           (
             cd artifacts
-            sha256sum --check "$(basename "$runtime").sha256"
+            for rf in "${runtime_files[@]}"; do
+              sha256sum --check "$(basename "$rf").sha256"
+            done
             test "$(wc -c < "$asset")" -lt 67108864
           )
+          node scripts/tauri/verify-runtime-budget.mjs "${runtime_files[@]}" --out "artifacts/runtime-budget-$target.json"
           if test "$PLATFORM" != ubuntu-24.04; then
             cp .ci/installers/*.json artifacts/
           else

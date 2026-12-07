@@ -68,6 +68,25 @@ jobs:
           PY
           python3 scripts/public/mirror-gitee.py --repo "$REPO" --tag "$TAG" \
             --gitee-repo "$REPO" --out "mirror-${REPO}-${TAG}.json"
+      - name: Mirror large/application release bytes to S3
+        if: (inputs.repo || github.event.client_payload.repo) == 'marqdo-app'
+        shell: bash
+        env:
+          MARQDO_S3_ENDPOINT: ${{ secrets.MARQDO_S3_ENDPOINT }}
+          MARQDO_S3_BUCKET: ${{ secrets.MARQDO_S3_BUCKET }}
+          MARQDO_S3_ACCESS_KEY: ${{ secrets.MARQDO_S3_ACCESS_KEY }}
+          MARQDO_S3_SECRET_KEY: ${{ secrets.MARQDO_S3_SECRET_KEY }}
+          MARQDO_GITHUB_TOKEN: ${{ github.token }}
+          REPO: ${{ inputs.repo || github.event.client_payload.repo }}
+          TAG: ${{ inputs.tag || github.event.client_payload.tag }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MARQDO_S3_ENDPOINT}" ] || [ -z "${MARQDO_S3_BUCKET}" ] || [ -z "${MARQDO_S3_ACCESS_KEY}" ] || [ -z "${MARQDO_S3_SECRET_KEY}" ]; then
+            echo "MARQDO_S3_* secrets are not configured; S3 mirror stays UNVERIFIED." >&2
+            exit 0
+          fi
+          python3 scripts/public/mirror-s3.py --repo "$REPO" --tag "$TAG" \
+            --out "mirror-s3-${REPO}-${TAG}.json"
       - name: Upload mirror report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

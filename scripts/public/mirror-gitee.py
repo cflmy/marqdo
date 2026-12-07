@@ -29,6 +29,7 @@ GITEE_API = "https://gitee.com/api/v5"
 GITEE_DOWNLOAD = "https://gitee.com"
 CHUNK = 1024 * 1024
 MAX_BYTES = 2 * 1024 * 1024 * 1024
+GITEE_MAX_ATTACHMENT_BYTES = 100 * 1024 * 1024  # Gitee per-file attachment ceiling (100 MiB)
 
 
 class MirrorError(Exception):
@@ -103,8 +104,9 @@ def evidence_assets(path: Path | None) -> dict[str, dict]:
 
 
 def plan_actions(github_assets: list[dict], gitee_assets: list[dict],
-                 evidence: dict[str, dict]) -> list[dict]:
-    """Decide per asset: upload, skip (identical) or conflict (never overwrite)."""
+                 evidence: dict[str, dict],
+                 max_asset_bytes: int | None = None) -> list[dict]:
+    """Decide per asset: upload, skip (identical), skip-size-limit, or conflict (never overwrite)."""
     gitee_by_name = {asset.get("name"): asset for asset in gitee_assets}
     actions = []
     for asset in github_assets:
@@ -112,10 +114,10 @@ def plan_actions(github_assets: list[dict], gitee_assets: list[dict],
         if not name:
             raise MirrorError(f"GitHub asset without name: {asset!r}")
         expected = evidence.get(name, {})
+        expected_size = expected.get("size") or asset.get("size")
         existing = gitee_by_name.get(name)
         if existing is not None:
             existing_size = existing.get("size")
-            expected_size = expected.get("size") or asset.get("size")
             if expected_size is not None and existing_size is not None \
                     and int(existing_size) != int(expected_size):
                 actions.append({"name": name, "action": "conflict",
@@ -127,6 +129,11 @@ def plan_actions(github_assets: list[dict], gitee_assets: list[dict],
                 continue
             actions.append({"name": name, "action": "skip",
                             "reason": "same name and size; digest unavailable"})
+            continue
+        if max_asset_bytes is not None and expected_size is not None and int(expected_size) > max_asset_bytes:
+            actions.append({"name": name, "action": "skip-size-limit",
+                            "size": int(expected_size),
+                            "reason": f"exceeds Gitee {max_asset_bytes}-byte attachment ceiling (mirrored via S3)"})
             continue
         actions.append({"name": name, "action": "upload", "reason": "missing on Gitee"})
     return actions
@@ -242,7 +249,7 @@ def sync_tag(repo: str, gitee_repo: str, tag: str) -> str:
 
 
 def mirror(repo: str, gitee_repo: str, tag: str, evidence_path: Path | None,
-           dry_run: bool) -> dict:
+           dry_run: bool, max_asset_bytes: int | None = GITEE_MAX_ATTACHMENT_BYTES) -> dict:
     release = http_json(
         f"{GITHUB_API}/repos/{gitee_owner()}/{repo}/releases/tags/{urllib.parse.quote(tag)}",
         headers=github_headers())
@@ -256,10 +263,10 @@ def mirror(repo: str, gitee_repo: str, tag: str, evidence_path: Path | None,
             raise MirrorError(f"{repo}@{tag}/{asset['name']}: GitHub size does not match evidence")
     existing = gitee_release(gitee_repo, tag)
     existing_assets = (existing or {}).get("assets") or []
-    actions = plan_actions(github_assets, existing_assets, evidence)
+    actions = plan_actions(github_assets, existing_assets, evidence, max_asset_bytes=max_asset_bytes)
     report = {"repo": repo, "gitee_repo": gitee_repo, "tag": tag,
               "actions": actions, "dry_run": dry_run, "status": "pending",
-              "mirrored": [], "conflicts": []}
+              "mirrored": [], "skipped_size_limit": [], "conflicts": []}
     for action in actions:
         if action["action"] == "conflict":
             report["conflicts"].append(action["name"])
@@ -281,6 +288,13 @@ def mirror(repo: str, gitee_repo: str, tag: str, evidence_path: Path | None,
         raise MirrorError(f"cannot resolve Gitee release id for {gitee_repo}@{tag}")
     for action in actions:
         name = action["name"]
+        if action["action"] == "skip-size-limit":
+            report["skipped_size_limit"].append({
+                "name": name,
+                "size": action.get("size"),
+                "reason": action["reason"],
+            })
+            continue
         github_asset = next(asset for asset in github_assets if asset.get("name") == name)
         expected = evidence.get(name, {})
         data, local_digest = download(github_asset["browser_download_url"])
@@ -314,11 +328,14 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--tag", required=True)
     parser.add_argument("--evidence", default=None)
     parser.add_argument("--out", default=None)
+    parser.add_argument("--max-asset-bytes", type=int, default=GITEE_MAX_ATTACHMENT_BYTES,
+                        help="Skip attachments exceeding this byte limit (0 disables)")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
     evidence = Path(args.evidence) if args.evidence else None
+    max_bytes = args.max_asset_bytes if args.max_asset_bytes > 0 else None
     try:
-        report = mirror(args.repo, args.gitee_repo, args.tag, evidence, args.dry_run)
+        report = mirror(args.repo, args.gitee_repo, args.tag, evidence, args.dry_run, max_asset_bytes=max_bytes)
     except (MirrorError, OSError, ValueError) as error:
         print(f"mirror-gitee: FAIL: {error}", file=sys.stderr)
         return 1

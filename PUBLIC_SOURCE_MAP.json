@@ -1,7 +1,7 @@
 {
   "schema": "marqdo.public-source-index",
   "schema_version": 1,
-  "source_root_sha": "ffb9827cf775f3f0e2ca75e0d1c7fe3910d6d0c2",
+  "source_root_sha": "7d0ee4a9fff4c952433c6b338e6a26af470d81a5",
   "projection_policy_digest": "sha256:af2708d412d111dface1f763e9b971a3ec7b42f1037a9257e13c4adbfb0ee5e3",
   "repositories": [
     {
@@ -250,7 +250,7 @@
         {
           "id": "app-harness",
           "repository": "marqdo-app-harness",
-          "source_sha": "4bd529327887537a3c5ef5951f5d18226bd44569",
+          "source_sha": "06ac3ec5ccf6f30f9d38409e092e628694b6b2d8",
           "public_path": "harness"
         }
       ]
