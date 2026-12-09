@@ -231,12 +231,20 @@ def write_tool_json(
     else:
         manifest = {
             "schema": "marqdo.cli-tool",
-            "schema_version": 1,
             "name": "cflmy.marqdo-web-preview",
             "version": version,
             "command": "web",
             "entrypoint": f"bin/marqdo-web-preview{exe_suffix}",
-            "requires": {"api_revision": 1, "analysis": 3},
+            "requires": {
+                "protocols": {
+                    "marqdo.analysis": {
+                        "features": [
+                            "marqdo.analysis.document_ast",
+                            "marqdo.analysis.function_signature",
+                        ]
+                    }
+                }
+            },
         }
     manifest["entrypoint"] = f"bin/marqdo-{component}{exe_suffix}"
     dest.write_text(
@@ -322,9 +330,13 @@ def assemble_bundle(
             "source_sha": source_sha,
             "commit_time_utc": commit_time.strftime("%Y-%m-%dT%H:%M:%SZ"),
             "protocols": {
-                "cli_tool": 1,
-                "tool_api_revision": 1,
-                "analysis": 3,
+                "marqdo.cli-tool": {},
+                "marqdo.analysis": {
+                    "features": [
+                        "marqdo.analysis.document_ast",
+                        "marqdo.analysis.function_signature",
+                    ]
+                },
                 "sqlite_schema": 1,
                 "okf": "0.3",
             },
