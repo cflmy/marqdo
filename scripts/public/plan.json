@@ -271,7 +271,7 @@
       ],
       "requires": {
         "cli": true,
-        "bundle": false
+        "bundle": true
       }
     },
     "app-harness": {
