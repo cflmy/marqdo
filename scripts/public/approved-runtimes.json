@@ -2,7 +2,7 @@
   "schema": "marqdo.approved-runtimes",
   "schema_version": 1,
   "state": "accepted",
-  "reason": "The published foundation CLI 3.1.1-beta.2 (versionless public protocols, ADR-0077) is the public runtime input for downstream consumer CI. The independently published stdlib-v3.1.0-beta.1 Bundle remains the Bundle input; a real beta.2 run with std:io on that Bundle verified the combination. The CLI-only Linux x86_64 asset is the sole published platform for this version; other platforms fail closed. Root acceptance/recommendation remains a separate fact (marqdo#172).",
+  "reason": "The published foundation CLI 3.1.1-beta.2 (versionless public protocols, ADR-0077) is the public runtime input for downstream consumer CI. The independently published stdlib-v3.1.0-beta.1 Bundle remains the Bundle input; a real beta.2 run with std:io on that Bundle verified the combination. The Linux x86_64, Windows MSVC and macOS arm64 archives are published for this version from the same source commit; any other platform fails closed. Root acceptance/recommendation remains a separate fact (marqdo#172).",
   "current": "runtime-3.1.1-beta.2",
   "records": [
     {
@@ -70,6 +70,18 @@
             "sha256": "sha256:8d1f903441c19857b295e9ee0b6e20df777d8d549ef2183e2af6054bcccb4567",
             "binary_sha256": "sha256:d69e37c95a24bb38a0264746697d930581e15e4e8db7ecee7804348bd17fb674",
             "worker_sha256": "sha256:f35161f99e205fedb2a645d50dada3bcca926d0697c6a6d7cf26096a4b2d1974"
+          },
+          {
+            "platform": "windows-2022",
+            "url": "https://github.com/cflmy/marqdo-cli/releases/download/v3.1.1-beta.2/marqdo-3.1.1-beta.2-x86_64-pc-windows-msvc.zip",
+            "sha256": "sha256:ce9a8cbd673a510cda4238e1f4472bdc5178f069cc5b8366ea8449fb336beaf6",
+            "size_bytes": 4461970
+          },
+          {
+            "platform": "macos-15",
+            "url": "https://github.com/cflmy/marqdo-cli/releases/download/v3.1.1-beta.2/marqdo-3.1.1-beta.2-aarch64-apple-darwin.tar.gz",
+            "sha256": "sha256:6c198cbe4e168f113593ede53e32d733bedc715800da2af299577259abc1eabf",
+            "size_bytes": 4545704
           }
         ]
       },
@@ -79,7 +91,22 @@
         "run_id": "48168845868",
         "run_attempt": "1",
         "gitee_mirror": "https://gitee.com/cflmy/marqdo-cli/releases/tag/v3.1.1-beta.2",
-        "dual_source_readback": "Anonymous GitHub and Gitee read-back matched the 5,074,723-byte archive by SHA-256 (root docs/evidence/2026-12-09-cli-3.1.1-beta.2-release.md)."
+        "dual_source_readback": "Anonymous GitHub and Gitee read-back matched the 5,074,723-byte archive by SHA-256 (root docs/evidence/2026-12-09-cli-3.1.1-beta.2-release.md).",
+        "platform_append": [
+          {
+            "platform": "windows-2022",
+            "run_id": "48216068081",
+            "status": "success",
+            "archive_sha256": "sha256:ce9a8cbd673a510cda4238e1f4472bdc5178f069cc5b8366ea8449fb336beaf6"
+          },
+          {
+            "platform": "macos-15",
+            "run_id": "48216552867",
+            "status": "success",
+            "archive_sha256": "sha256:6c198cbe4e168f113593ede53e32d733bedc715800da2af299577259abc1eabf"
+          }
+        ],
+        "platform_append_note": "The frozen release-evidence.json asset records the initial Linux scope; these same-source, same-version platform append runs are the additional platform evidence."
       },
       "bundle": {
         "name": "marqdo-stdlib",
