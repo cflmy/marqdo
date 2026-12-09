@@ -266,7 +266,7 @@
       "commands": [
         {
           "name": "component-tests",
-          "run": "bash scripts/build_all.sh"
+          "run": "bash scripts/build_all.sh && python3 tests/run_all.py"
         }
       ],
       "requires": {
