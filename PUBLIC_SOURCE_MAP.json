@@ -1,7 +1,7 @@
 {
   "schema": "marqdo.public-source-index",
   "schema_version": 1,
-  "source_root_sha": "72d4d27cfa96822c8e8226a9ad567097ffd296ca",
+  "source_root_sha": "103dd17dd82e3f9997e6959f18c8796ccccfab99",
   "projection_policy_digest": "sha256:ecc8cb290ba975e07a5864f341dafdc6a352f6bf2e120a63b6e1d2c1b16360ca",
   "repositories": [
     {
@@ -200,13 +200,13 @@
         {
           "id": "web-design",
           "repository": "marqdo-ext-web-design",
-          "source_sha": "5e37193be736b6824aea81fbfdafb7a51f578055",
+          "source_sha": "4b16a7693ec159d832c4bf95dfebe01fbc9081a5",
           "public_path": "web-design"
         },
         {
           "id": "web-preview",
           "repository": "marqdo-ext-web-preview",
-          "source_sha": "bf853236104b16c40b60cf7621356633e0d1eef1",
+          "source_sha": "0c8659c9f149131db0ddf1744474d6ad21c97b68",
           "public_path": "web-preview"
         }
       ]

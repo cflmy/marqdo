@@ -2,7 +2,7 @@
   "schema": "marqdo.approved-runtimes",
   "schema_version": 1,
   "state": "accepted",
-  "reason": "The published foundation CLI 3.1.1-beta.2 (versionless public protocols, ADR-0077) is the public runtime input for downstream consumer CI. The independently published stdlib-v3.1.0-beta.1 Bundle remains the Bundle input; a real beta.2 run with std:io on that Bundle verified the combination. The Linux x86_64, Windows MSVC and macOS arm64 archives are published for this version from the same source commit; any other platform fails closed. Root acceptance/recommendation remains a separate fact (marqdo#172).",
+  "reason": "The published foundation CLI 3.1.1-beta.2 (versionless public protocols, ADR-0077) and the independently released stdlib-v3.1.1-beta.1 Bundle are the public runtime inputs for downstream consumer CI. The Bundle was assembled from the 3.1.1-beta.1 std baseline at std main 170e1991, whose six active leaves pass against beta.2; the Foreign process supervision requiring an unreleased CLI is held out of this std line. Root acceptance/recommendation remains separate (marqdo#172).",
   "current": "runtime-3.1.1-beta.2",
   "records": [
     {
@@ -110,11 +110,11 @@
       },
       "bundle": {
         "name": "marqdo-stdlib",
-        "version": "3.1.0-beta.1",
-        "url": "https://github.com/cflmy/marqdo-std/releases/download/stdlib-v3.1.0-beta.1/marqdo-stdlib-3.1.0-beta.1.tar.gz",
-        "sha256": "sha256:75a6996b58fdcaa34bc07685c10b75830ec0156fa723144703c51c84820990e2",
-        "release": "https://github.com/cflmy/marqdo-std/releases/tag/stdlib-v3.1.0-beta.1",
-        "manifest_sha256": "sha256:bc73a1195851e2c0414211c031cffa5c124ee81f4aa5258904b0576eb0c7e627"
+        "version": "3.1.1-beta.1",
+        "url": "https://github.com/cflmy/marqdo-std/releases/download/stdlib-v3.1.1-beta.1/marqdo-stdlib-3.1.1-beta.1.tar.gz",
+        "sha256": "sha256:e0d9de4135aea5a4777381d39409bd512cdc46ab1e8119fb3f9de0be1fb71206",
+        "release": "https://github.com/cflmy/marqdo-std/releases/tag/stdlib-v3.1.1-beta.1",
+        "manifest_sha256": "sha256:e42e2b2a6bf61470cceca7109ec3bf8c5a095a038ea33b4f8d6fe902965cb2f0"
       },
       "internal_source_sha": "ecfe10b879d78a80678b36ea35d865212030f66c"
     }
