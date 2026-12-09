@@ -1,7 +1,7 @@
 {
   "schema": "marqdo.public-source-index",
   "schema_version": 1,
-  "source_root_sha": "3b187d068644dbae8748a9137749b41436963d98",
+  "source_root_sha": "72d4d27cfa96822c8e8226a9ad567097ffd296ca",
   "projection_policy_digest": "sha256:ecc8cb290ba975e07a5864f341dafdc6a352f6bf2e120a63b6e1d2c1b16360ca",
   "repositories": [
     {
@@ -67,7 +67,7 @@
         {
           "id": "std-system",
           "repository": "marqdo-std-system",
-          "source_sha": "9527bed0a0b0639a6e0ef509cd2b4667569a9b06",
+          "source_sha": "a202a89ef4a4505254d54a9275dd3eb3289a209b",
           "public_path": "system"
         },
         {
