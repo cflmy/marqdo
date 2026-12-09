@@ -1,7 +1,7 @@
 {
   "schema": "marqdo.public-source-index",
   "schema_version": 1,
-  "source_root_sha": "367e68159d09fedc2001af36d4e42dd54346df0d",
+  "source_root_sha": "4006cdf91aa49a950cc3349dd5d01870b00965d7",
   "projection_policy_digest": "sha256:ecc8cb290ba975e07a5864f341dafdc6a352f6bf2e120a63b6e1d2c1b16360ca",
   "repositories": [
     {
@@ -237,7 +237,7 @@
         {
           "id": "prove",
           "repository": "marqdo-tool-prove",
-          "source_sha": "f6aca53bb91360a3d3409ccc513b7349899835c6",
+          "source_sha": "63a4df932503b5a15e39c2842a4fc41bedce11fc",
           "public_path": "prove"
         },
         {
