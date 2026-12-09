@@ -423,6 +423,19 @@ def asset_platform(kind: str, target: str) -> str:
     return "supported" if kind in ("archive", "installer") else "not-applicable"
 
 
+def asset_target_from_name(name: str) -> str | None:
+    """Return the platform triple named by an asset filename, if any."""
+    for target in RUNTIME_LABELS:
+        if f"-{target}." in name:
+            return target
+    return None
+
+
+def public_asset_identity(asset: dict) -> dict:
+    """Fields that pin an already published public asset to its frozen bytes."""
+    return {key: asset.get(key) for key in ("asset_id", "name", "size", "sha256", "kind", "download_url")}
+
+
 def independent_rows(report: dict, components: list[dict], existing: dict[str, dict],
                     repositories: set[str], refs: set[str]) -> list[dict]:
     """Verified, independently released components that are not root-accepted.
@@ -756,14 +769,29 @@ def refresh_public_snapshot(previous: Path, report: dict, root: Path, root_sha: 
                 f"unexpected public evidence URL {evidence_url}")
         rid = release_id(component, version)
         existing_release = releases.get(rid)
+        appended = False
         if existing_release is not None:
-            # A verified GitHub release supersedes the same component version's
-            # legacy internal-feed row; any other collision is a hard failure.
-            require(str(existing_release.get("release_url", "")).startswith(FORGE + "/"),
-                    f"public release already present: {rid}")
-            for old_url in (existing_release.get("release_url"), existing_release.get("evidence_url")):
-                if isinstance(old_url, str):
-                    refs.add(old_url)
+            if str(existing_release.get("release_url", "")).startswith(FORGE + "/"):
+                # A verified GitHub release supersedes the same component
+                # version's legacy internal-feed row.
+                for old_url in (existing_release.get("release_url"), existing_release.get("evidence_url")):
+                    if isinstance(old_url, str):
+                        refs.add(old_url)
+            else:
+                # The same public release may receive additional platform
+                # assets at the same immutable tag and source (release policy
+                # 2.1). Only an identical release identity may be extended:
+                # existing assets stay byte-identical and new assets are
+                # unioned into the row. Source, tag, evidence and publication
+                # time cannot change.
+                require(existing_release.get("release_url") == release_url
+                        and existing_release.get("evidence_url") == evidence_url
+                        and existing_release.get("source_sha") == entry["source_sha"]
+                        and existing_release.get("evidence_sha256") == entry["index_sha256"]
+                        and utc_z(existing_release.get("published_at"), "published_at")
+                        == utc_z(entry.get("published_at"), "published_at"),
+                        f"public release identity changed: {rid}")
+                appended = True
         assets = []
         for item in entry["assets"]:
             name = item["name"]
@@ -784,6 +812,26 @@ def refresh_public_snapshot(previous: Path, report: dict, root: Path, root_sha: 
                 "runtime_requirements": runtime_requirements(target) if package and target != "source" else [],
                 "signature_state": "unsigned" if package else "unknown",
             })
+        if appended:
+            merged = {asset["asset_id"]: asset for asset in existing_release["assets"]}
+            for asset in assets:
+                prior = merged.get(asset["asset_id"])
+                if prior is not None:
+                    # The frozen bytes and canonical download URL cannot change.
+                    require(public_asset_identity(prior) == public_asset_identity(asset),
+                            f"public release asset changed: {rid}/{asset['name']}")
+                    if prior != asset:
+                        # Repair a legacy row whose appended platform assets were
+                        # labelled with the release identity platform. The asset
+                        # filename must name the corrected target; bytes stay
+                        # identical.
+                        require(asset_target_from_name(asset["name"]) == asset["target"],
+                                f"public release asset target changed without a platform filename: "
+                                f"{rid}/{asset['name']}")
+                        merged[asset["asset_id"]] = asset
+                else:
+                    merged[asset["asset_id"]] = asset
+            assets = sorted(merged.values(), key=lambda asset: asset["asset_id"])
         require(len({row["name"] for row in assets}) == len(assets) and any(
                 row["kind"] in {"archive", "installer"} for row in assets), f"invalid public asset set: {rid}")
         releases[rid] = {
