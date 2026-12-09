@@ -2,8 +2,8 @@
   "schema": "marqdo.approved-runtimes",
   "schema_version": 1,
   "state": "accepted",
-  "reason": "The published foundation CLI 3.1.0-beta.1 and the independently published stdlib-v3.1.0-beta.1 Bundle are the only public runtime inputs. Std lanes build their own Bundle from their candidate checkout (build_bundle); consumers that need a Bundle consume the published Std release bytes (marqdo#126 M2).",
-  "current": "runtime-3.1.0-beta.1",
+  "reason": "The published foundation CLI 3.1.1-beta.2 (versionless public protocols, ADR-0077) is the public runtime input for downstream consumer CI. The independently published stdlib-v3.1.0-beta.1 Bundle remains the Bundle input; a real beta.2 run with std:io on that Bundle verified the combination. The CLI-only Linux x86_64 asset is the sole published platform for this version; other platforms fail closed. Root acceptance/recommendation remains a separate fact (marqdo#172).",
+  "current": "runtime-3.1.1-beta.2",
   "records": [
     {
       "pair_id": "runtime-3.1.0-beta.1",
@@ -52,6 +52,44 @@
         "manifest_sha256": "sha256:bc73a1195851e2c0414211c031cffa5c124ee81f4aa5258904b0576eb0c7e627"
       },
       "internal_source_sha": "0a05cc308b19abf56dcf39d84173351b13034943"
+    },
+    {
+      "pair_id": "runtime-3.1.1-beta.2",
+      "state": "accepted",
+      "version": "3.1.1-beta.2",
+      "channel": "beta",
+      "repository": "cflmy/marqdo-cli",
+      "tag": "v3.1.1-beta.2",
+      "tag_commit": "97fc603da8cb0fa4bd62a161ba7e869331c89102",
+      "source_sha": "97fc603da8cb0fa4bd62a161ba7e869331c89102",
+      "cli": {
+        "assets": [
+          {
+            "platform": "ubuntu-24.04",
+            "url": "https://github.com/cflmy/marqdo-cli/releases/download/v3.1.1-beta.2/marqdo-3.1.1-beta.2-x86_64-unknown-linux-gnu.tar.gz",
+            "sha256": "sha256:8d1f903441c19857b295e9ee0b6e20df777d8d549ef2183e2af6054bcccb4567",
+            "binary_sha256": "sha256:d69e37c95a24bb38a0264746697d930581e15e4e8db7ecee7804348bd17fb674",
+            "worker_sha256": "sha256:f35161f99e205fedb2a645d50dada3bcca926d0697c6a6d7cf26096a4b2d1974"
+          }
+        ]
+      },
+      "evidence": {
+        "release": "https://github.com/cflmy/marqdo-cli/releases/tag/v3.1.1-beta.2",
+        "workflow": "release",
+        "run_id": "48168845868",
+        "run_attempt": "1",
+        "gitee_mirror": "https://gitee.com/cflmy/marqdo-cli/releases/tag/v3.1.1-beta.2",
+        "dual_source_readback": "Anonymous GitHub and Gitee read-back matched the 5,074,723-byte archive by SHA-256 (root docs/evidence/2026-12-09-cli-3.1.1-beta.2-release.md)."
+      },
+      "bundle": {
+        "name": "marqdo-stdlib",
+        "version": "3.1.0-beta.1",
+        "url": "https://github.com/cflmy/marqdo-std/releases/download/stdlib-v3.1.0-beta.1/marqdo-stdlib-3.1.0-beta.1.tar.gz",
+        "sha256": "sha256:75a6996b58fdcaa34bc07685c10b75830ec0156fa723144703c51c84820990e2",
+        "release": "https://github.com/cflmy/marqdo-std/releases/tag/stdlib-v3.1.0-beta.1",
+        "manifest_sha256": "sha256:bc73a1195851e2c0414211c031cffa5c124ee81f4aa5258904b0576eb0c7e627"
+      },
+      "internal_source_sha": "ecfe10b879d78a80678b36ea35d865212030f66c"
     }
   ]
 }

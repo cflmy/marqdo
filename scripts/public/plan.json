@@ -234,7 +234,7 @@
         }
       ],
       "requires": {
-        "cli": false,
+        "cli": true,
         "bundle": false
       }
     },
@@ -252,7 +252,7 @@
         }
       ],
       "requires": {
-        "cli": false,
+        "cli": true,
         "bundle": false
       }
     },
@@ -270,7 +270,7 @@
         }
       ],
       "requires": {
-        "cli": false,
+        "cli": true,
         "bundle": false
       }
     },

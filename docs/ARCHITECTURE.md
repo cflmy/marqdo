@@ -16,6 +16,24 @@ Marqdo 的**内部源码权威**是自建 Git（内部地址不对公共开放�
 
 组件关系不能由目录物理位置推导，也不能把兄弟仓库的源码路径当作公开依赖。`requires` 只表达真实直接构建或制品依赖，禁止把计划假想写成实际依赖。
 
+## 公共协议演进与能力契约
+
+每个公共边界（Analysis、Observation、CLI Tool、环境报告、诊断对象）只有**一套现行合同、一个稳定身份、一个生产者、一条解析路径**。公共协议**没有版本号**：
+
+- **产品版本**（SemVer）只表示发行与依赖锁，不选择解析器；
+- **协议身份**（`marqdo.analysis`、`marqdo.observation`、`marqdo.cli-tool`、`marqdo.environment`、`marqdo.diagnostic`）命名唯一现行合同，制品不携带 `schema_version`、`api_revision`、`generation` 或递增 revision；
+- **能力身份**（如 `marqdo.diagnostic.guidance`）表达可独立消费的语义；普通能力增长只新增身份与测试，不改变协议身份，不要求无关组件迁移或重新发行。
+
+Value Wire、插件 C ABI、Provider manifest、package lock、Markdown profile 保留各自独立的布局/格式标识；它们不是协议代际，也不用于协议协商。扩展使用唯一有界 wrapper（挂载点白名单、`{critical,data}`、稳定命名、预算）；核心字段严格校验，未知非关键扩展可安全忽略，未知关键扩展必须拒绝相关操作。能力报告来自 CLI 当前构建/安装事实（`inspect --environment --json`，形如 `{features}`），Tool manifest 只用“协议身份 + 精确能力列表”声明真实依赖，不允许版本猜测、协议探测或旧解码 fallback；版本化旧制品明确拒绝。
+
+权威规范与决策在责任仓：CLI `spec/protocol-evolution.md` + ADR-0077（取代 ADR-0075 的代际模型）；各组件只引用并补充自己的独立能力合同，根不建立第二套协议、注册服务或运行时。能力扩张的影响范围、基线兼容矩阵与独立发行规则见 [开发流程](DEVELOPMENT.md#公共协议变更与能力扩展)；可操作诊断作为同一模型的首个官方能力，见 [诊断第一原则](DIAGNOSTICS-PRINCIPLE.md)。
+
+## 可操作诊断与安全恢复
+
+错误是公共接口的一部分。每个公共能力同时拥有成功、失败与安全恢复路径：诊断在责任层由真实事实（argv/usage、AST/符号/签名、运行时权限/预算/副作用、领域约束）构造，保留稳定错误码、真实失败状态、退出码、位置与因果；结构化指导以非关键能力 `marqdo.diagnostic.guidance` 投影到 Analysis diagnostics、Observation `run.failed` 与 CLI 文本/机器输出，文本 `hints` 只是同一实例的简短投影。
+
+建议不是授权：诊断不能修改文件、下载组件、执行 Shell、授予权限或自动重试；`argv` 是进程参数数组，源码 edit 绑定当前 digest，未知副作用不自动重放。不可恢复时说明安全停止与报告入口；无法确定修复时明确未知，禁止编造。CLI 基础诊断零生态依赖，各组件复用既有公开错误边界而不复制 parser 或建立第二套协议。原则、分层与验收见 [可操作诊断第一原则](DIAGNOSTICS-PRINCIPLE.md)，CLI 投影合同见 `spec/diagnostics.md`。
+
 ## 内部治理树（最多两级 Gitlink）
 
 ```text

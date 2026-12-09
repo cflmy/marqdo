@@ -1,7 +1,7 @@
 {
   "schema": "marqdo.public-source-index",
   "schema_version": 1,
-  "source_root_sha": "892c5195fa780989f7a15185c1ecc124f56270e5",
+  "source_root_sha": "18dcb84c463f41731003aff0caf5aa661859ece4",
   "projection_policy_digest": "sha256:ecc8cb290ba975e07a5864f341dafdc6a352f6bf2e120a63b6e1d2c1b16360ca",
   "repositories": [
     {
@@ -12,7 +12,7 @@
         {
           "id": "cli",
           "repository": "marqdo-cli",
-          "source_sha": "823d62b25383eef06a8ff321a1ecfc4280dfbdfe",
+          "source_sha": "fe8ae06915a060aa26dc4b47ccc3732fe83fa6ff",
           "public_path": ""
         }
       ]
@@ -67,7 +67,7 @@
         {
           "id": "std-system",
           "repository": "marqdo-std-system",
-          "source_sha": "a202a89ef4a4505254d54a9275dd3eb3289a209b",
+          "source_sha": "9527bed0a0b0639a6e0ef509cd2b4667569a9b06",
           "public_path": "system"
         },
         {
@@ -186,6 +186,12 @@
           "public_path": "regex"
         },
         {
+          "id": "foreign",
+          "repository": "marqdo-ext-foreign",
+          "source_sha": "fb01a0135a82ab1ef00830d7c618228f1309015d",
+          "public_path": "foreign"
+        },
+        {
           "id": "datetime",
           "repository": "marqdo-ext-datetime",
           "source_sha": "5e2e2a1b34455c123dd5023e4cb958e7c99eeb8b",
@@ -225,7 +231,7 @@
         {
           "id": "knowledge",
           "repository": "marqdo-tool-knowledge",
-          "source_sha": "2d9b887ad2ab86ab5e76e0e1a367ba66c8813f4d",
+          "source_sha": "b2eb1760cf701076bcc13e99b1d816ab8e70e168",
           "public_path": "knowledge"
         },
         {
@@ -237,7 +243,7 @@
         {
           "id": "lint",
           "repository": "marqdo-tool-lint",
-          "source_sha": "ab93c66b85e61c8c1e3311ef868ff1cb1870ca99",
+          "source_sha": "ac79169ef21e939103103df37a086bf3e5ef8ad7",
           "public_path": "lint"
         }
       ]
