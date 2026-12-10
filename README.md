@@ -9,20 +9,22 @@
 
 ## 当前发行渠道
 
+> Marqdo 仍处于探索阶段，**推荐版本始终指向每个组件最新的公开版本**，不把旧 RC/Beta 固化为长期推荐；历史版本只作为可回退的独立发行保留。
+
 | 渠道 | 版本 | 内容 | 下载 |
 | --- | --- | --- | --- |
-| **当前公开 Beta**（预发布） | `3.1.0-beta.1` | CLI + Provider Worker（三平台）、独立 Std Bundle、MQDH 桌面安装器 | [GitHub 统一下载](https://github.com/cflmy/marqdo/releases/tag/v3.1.0-beta.1) · [Gitee 国内镜像](https://gitee.com/cflmy/marqdo/releases/tag/v3.1.0-beta.1) · [官网下载中心](https://marqdo.com/download/) |
+| **当前公开 Beta**（预发布） | `3.1.1-beta.1` | CLI + Provider Worker（三平台）、独立 Std Bundle、MQDH 桌面安装器 | [GitHub 统一下载](https://github.com/cflmy/marqdo/releases/tag/v3.1.1-beta.1) · [官网下载中心](https://marqdo.com/download/) |
 | **稳定版**（正式发行） | `2.9.1` | 上一稳定版本（2.x 支线，含 CLI 与标准库发行包） | [GitHub Release](https://github.com/cflmy/marqdo/releases/tag/v2.9.1) |
 
-> GitHub 仓库页右侧 About 的 Releases 卡片和 `/releases/latest` 只代表**正式（非预发布）发行**，当前指向稳定版 `v2.9.1`，不代表最新可用的公开版本。当前公开 Beta 是 `v3.1.0-beta.1`，按预发布身份保留、不会出现在 Latest 卡片中，请使用上表入口。渠道、版本与实际平台以 [公开发行政策](docs/RELEASE-POLICY.md)、对应 Release 和官网下载中心为准。
+> GitHub 仓库页右侧 About 的 Releases 卡片和 `/releases/latest` 只代表**正式（非预发布）发行**，当前指向稳定版 `v2.9.1`，不代表最新可用的公开版本。当前公开 Beta 是 `v3.1.1-beta.1`，按预发布身份保留、不会出现在 Latest 卡片中，请使用上表入口。渠道、版本与实际平台以 [公开发行政策](docs/RELEASE-POLICY.md)、对应 Release 和官网下载中心为准。
 
 当前公开 Beta 的组件原始发行（GitHub 为原始渠道，Gitee 镜像同一 tag 的同一字节）：
 
 | 组件 | GitHub | Gitee |
 | --- | --- | --- |
-| Marqdo CLI + Provider Worker | [v3.1.0-beta.1](https://github.com/cflmy/marqdo-cli/releases/tag/v3.1.0-beta.1) | [v3.1.0-beta.1](https://gitee.com/cflmy/marqdo-cli/releases/tag/v3.1.0-beta.1) |
+| Marqdo CLI + Provider Worker | [v3.1.1-beta.2](https://github.com/cflmy/marqdo-cli/releases/tag/v3.1.1-beta.2) | [v3.1.1-beta.2](https://gitee.com/cflmy/marqdo-cli/releases/tag/v3.1.1-beta.2) |
 | Std Bundle | [stdlib-v3.1.0-beta.1](https://github.com/cflmy/marqdo-std/releases/tag/stdlib-v3.1.0-beta.1) | [stdlib-v3.1.0-beta.1](https://gitee.com/cflmy/marqdo-std/releases/tag/stdlib-v3.1.0-beta.1) |
-| MQDH 桌面工作台 | [mqdh-v3.1.0-beta.1](https://github.com/cflmy/marqdo-app/releases/tag/mqdh-v3.1.0-beta.1) | [mqdh-v3.1.0-beta.1](https://gitee.com/cflmy/marqdo-app/releases/tag/mqdh-v3.1.0-beta.1) |
+| MQDH 桌面工作台 | [mqdh-v3.1.1-beta.1](https://github.com/cflmy/marqdo-app/releases/tag/mqdh-v3.1.1-beta.1) | [mqdh-v3.1.1-beta.1](https://gitee.com/cflmy/marqdo-app/releases/tag/mqdh-v3.1.1-beta.1) |
 
 ## 治理树（内部，最多两级 Gitlink）
 
