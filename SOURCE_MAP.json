@@ -46,13 +46,13 @@
       "path": "PUBLIC_SOURCE_MAP.json"
     }
   ],
-  "projected_tree_digest": "sha256:df403c6ca56fb8b95c653153e43ba4580a95107739d3ebebde741f8bc6972d65",
+  "projected_tree_digest": "sha256:5483a4357f900544d46b4c92c720d6bd698f0e2d50ae5d6c70cd89dac97c8a51",
   "projection_policy_digest": "sha256:ecc8cb290ba975e07a5864f341dafdc6a352f6bf2e120a63b6e1d2c1b16360ca",
   "public_repository": "marqdo",
   "schema": "marqdo.public-source-map",
   "schema_version": 1,
   "source": {
-    "root_sha": "6f032abe62def793e78bcb9dde409a4e0bbf343b"
+    "root_sha": "d60d9c6a0c08fadf33c5fef54bc719a497ee4aee"
   },
   "transforms": [
     {
