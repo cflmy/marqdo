@@ -102,8 +102,6 @@ def main() -> int:
             if not isinstance(version, str):
                 continue
             rid = f"{component}-{version}"
-            if rid in releases:
-                continue
             assets = []
             for asset in entry.get("assets", []):
                 name = asset.get("name", "")

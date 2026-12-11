@@ -186,7 +186,8 @@ def load_acceptance(path: Path) -> dict:
         release_version = release.get("version", record["version"])
         require(isinstance(release_version, str) and TAG.fullmatch(f"v{release_version}"),
                 f"{path}: invalid accepted release version")
-        require(set(release) <= {"repository", "tag", "source_sha", "index_sha256", "version"},
+        require(set(release) <= {"repository", "tag", "source_sha", "index_sha256", "version",
+                                 "projection_source_sha"},
                 f"{path}: accepted release has unknown fields")
         require(isinstance(release["tag"], str) and TAG.fullmatch(release["tag"]), f"{path}: invalid release tag")
         # The top-level record version is authoritative for the product; an
@@ -258,8 +259,9 @@ def validate(acceptance: dict, report: dict, graph: dict[str, dict], pins: dict[
         require(release["tag"] == expected_tag,
                 f"{component_id}: {kind} release tag {release['tag']} != {expected_tag}")
         pinned = pins[component_id]
-        require(pinned == release["source_sha"],
-                f"{component_id}: released source {release['source_sha']} != root gitlink {pinned}")
+        projected = release.get("projection_source_sha", release["source_sha"])
+        require(pinned == projected,
+                f"{component_id}: projection source {projected} != root gitlink {pinned}")
         entry = normalize(verified_release(report, release["repository"], release["tag"]))
         require(entry["source_sha"] == release["source_sha"],
                 f"{component_id}: reconcile source SHA mismatch")

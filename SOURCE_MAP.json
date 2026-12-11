@@ -50,13 +50,13 @@
       "path": "PUBLIC_SOURCE_MAP.json"
     }
   ],
-  "projected_tree_digest": "sha256:f46a6de8ebc558285af7afbd495661b4f0364b7c2deadaeb61833afb407e740c",
+  "projected_tree_digest": "sha256:844ee7fa0139084bfdbf9a957255196e91bb593d940e8b0d3604ada679d38549",
   "projection_policy_digest": "sha256:ecc8cb290ba975e07a5864f341dafdc6a352f6bf2e120a63b6e1d2c1b16360ca",
   "public_repository": "marqdo",
   "schema": "marqdo.public-source-map",
   "schema_version": 1,
   "source": {
-    "root_sha": "cc95e7e995dae215c44d495ba616ac0440117e45"
+    "root_sha": "76d3b0930a440bd79c6df16468ce3866f15da756"
   },
   "transforms": [
     {
@@ -121,9 +121,9 @@
     },
     {
       "path": "scripts/project-release.py",
-      "projected_digest": "sha256:4b16c64ec99a23fab22f848b0c03f13eaa0f408fb8523524993fd287bc03c75a",
+      "projected_digest": "sha256:0fcac13600d74b948b7b046f1d65500d42e2929358d43fe14d00eebfbbf09b71",
       "replacements": 1,
-      "source_digest": "sha256:2565ce5b8abdb6ab7b7414a5b187f33904ea4a92624fc6d59623c775938b5eae"
+      "source_digest": "sha256:4190e824d3ce1f9a25fbd7dbbdb0d2f2402bb6e669e024cb31531e0dca0f52f5"
     }
   ]
 }

@@ -183,7 +183,10 @@ def main(argv: list[str]) -> int:
             if component is None:
                 continue
             public_sha = release_commit(repo, tag, release.get("target_commitish"))
-            source_sha = source_map_sha(repo, tag, component) or public_sha
+            # The public release index must name the build source that the
+            # archive's RELEASE_INFO/SOURCE_SHA records, not the internal
+            # projection commit. Consumers verify those bytes directly.
+            source_sha = public_sha
             run = workflow_run(repo, public_sha)
             if run is None:
                 continue
