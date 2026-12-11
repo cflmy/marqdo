@@ -1,0 +1,124 @@
+# Gitee byte mirror coordinator (issue #114 section 9.2/9.3).
+#
+# Required repository secrets (root public repository only):
+#   GITEE_TOKEN      - Gitee personal access token for the mirror account
+#   GITEE_USERNAME   - optional, defaults to cflmy
+# Required environment: gitee-mirror (manual approval recommended).
+# The mirror job never builds, signs, recompresses or retags anything.
+name: mirror
+
+on:
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: GitHub repository name (for example marqdo-cli)
+        required: true
+        type: string
+      tag:
+        description: Existing GitHub release tag
+        required: true
+        type: string
+  repository_dispatch:
+    types: [mirror-release]
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_call:
+    inputs:
+      repo:
+        required: true
+        type: string
+      tag:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    name: mirror ${{ inputs.repo || github.event.client_payload.repo }} ${{ inputs.tag || github.event.client_payload.tag }}
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    environment: gitee-mirror
+    steps:
+      - name: Checkout the governed contract
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Mirror the exact release bytes to Gitee
+        shell: bash
+        env:
+          MARQDO_GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          MARQDO_GITEE_USERNAME: ${{ secrets.GITEE_USERNAME || 'cflmy' }}
+          # Authenticated GitHub reads avoid anonymous API rate limits while
+          # downloading the original release bytes (marqdo#126 M5).
+          MARQDO_GITHUB_TOKEN: ${{ github.token }}
+          REPO: ${{ inputs.repo || github.event.client_payload.repo }}
+          TAG: ${{ inputs.tag || github.event.client_payload.tag }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, re
+          repo = os.environ["REPO"]; tag = os.environ["TAG"]
+          if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", repo):
+              raise SystemExit("invalid repository name")
+          if not re.fullmatch(r"[0-9A-Za-z._-]+", tag):
+              raise SystemExit("invalid tag")
+          PY
+          python3 scripts/public/mirror-gitee.py --repo "$REPO" --tag "$TAG" \
+            --gitee-repo "$REPO" --out "mirror-${REPO}-${TAG}.json"
+      - name: Mirror large/application release bytes to S3
+        if: (inputs.repo || github.event.client_payload.repo) == 'marqdo-app'
+        shell: bash
+        env:
+          MARQDO_S3_ENDPOINT: ${{ secrets.MARQDO_S3_ENDPOINT }}
+          MARQDO_S3_BUCKET: ${{ secrets.MARQDO_S3_BUCKET }}
+          MARQDO_S3_ACCESS_KEY: ${{ secrets.MARQDO_S3_ACCESS_KEY }}
+          MARQDO_S3_SECRET_KEY: ${{ secrets.MARQDO_S3_SECRET_KEY }}
+          MARQDO_GITHUB_TOKEN: ${{ github.token }}
+          REPO: ${{ inputs.repo || github.event.client_payload.repo }}
+          TAG: ${{ inputs.tag || github.event.client_payload.tag }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MARQDO_S3_ENDPOINT}" ] || [ -z "${MARQDO_S3_BUCKET}" ] || [ -z "${MARQDO_S3_ACCESS_KEY}" ] || [ -z "${MARQDO_S3_SECRET_KEY}" ]; then
+            echo "MARQDO_S3_* secrets are not configured; S3 mirror stays UNVERIFIED." >&2
+            exit 0
+          fi
+          python3 scripts/public/mirror-s3.py --repo "$REPO" --tag "$TAG" \
+            --out "mirror-s3-${REPO}-${TAG}.json"
+      - name: Upload mirror report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mirror-report
+          path: mirror-*.json
+          if-no-files-found: warn
+          retention-days: 30
+
+  reconcile-scheduled:
+    name: reconcile public channels
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout the governed contract
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Reconcile sources, releases and mirrors
+        shell: bash
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          MARQDO_GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 scripts/public/reconcile-public.py \
+            --repos marqdo,marqdo-cli,marqdo-std,marqdo-ext,marqdo-tool,marqdo-app \
+            --out reconcile.json
+      - name: Upload reconcile report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: reconcile-report
+          path: reconcile.json
+          retention-days: 30

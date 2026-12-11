@@ -1,0 +1,75 @@
+# Governed MQDH release entry (projected by scripts/project-source.py).
+#
+# GitHub Actions is the single build authority. The three native platforms build
+# from the exact public marqdo-app commit and the governed root release contract
+# publishes one `mqdh-v<version>` tag with the built platform assets; MQDH owns
+# its own release identity (marqdo#126). Gitee receives the same bytes through
+# mirror.yml; the old Gitea publish path is retired.
+name: MQDH release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Product version, for example 0.2.0-beta.1
+        required: true
+        type: string
+      publish:
+        description: Publish the GitHub Release after all platforms build
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mqdh-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.validate.outputs.version }}
+    steps:
+      - name: Validate the dispatch version
+        id: validate
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ubuntu-24.04, windows-2022, macos-15]
+    uses: cflmy/marqdo/.github/workflows/mqdh-native.yml@__PUBLIC_ROOT_REF__
+    with:
+      root_ref: __PUBLIC_ROOT_REF__
+      app_ref: ${{ github.sha }}
+      platform: ${{ matrix.platform }}
+      version: ${{ needs.validate.outputs.version }}
+      artifact_name: mqdh-${{ matrix.platform }}-assets
+
+  publish:
+    needs: [validate, build]
+    # marqdo#126: each built platform asset may be published without waiting
+    # for the other platforms. The release contract verifies exactly the
+    # artifacts that exist in this run.
+    if: ${{ always() && inputs.publish && needs.validate.result == 'success' }}
+    permissions:
+      contents: write
+    uses: cflmy/marqdo/.github/workflows/release.yml@__PUBLIC_ROOT_REF__
+    with:
+      tag: mqdh-v${{ needs.validate.outputs.version }}
+      version: ${{ needs.validate.outputs.version }}
+      component: app-harness
+      artifact_pattern: mqdh-*-assets
+      prerelease: true

@@ -1,0 +1,327 @@
+# Reusable release contract (issue #114 section 9).
+#
+# Only an already-tested candidate may be published. The job runs in the
+# protected `official-release` environment, verifies every frozen asset against
+# its sidecar/evidence digest, creates the GitHub Release in the *caller*
+# repository, then re-reads the public release anonymously. Gitee mirroring is a
+# separate idempotent job (mirror.yml); it is never a second build.
+name: release
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+      version:
+        required: true
+        type: string
+      component:
+        required: true
+        type: string
+      artifact_pattern:
+        required: false
+        default: "*-assets"
+        type: string
+      evidence_artifact:
+        required: false
+        default: ""
+        type: string
+      platform_archive:
+        description: Expected standalone CLI archive for this target
+        type: string
+        default: ""
+      prerelease:
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: publish ${{ inputs.component }} ${{ inputs.version }}
+    runs-on: ubuntu-24.04
+    environment: official-release
+    concurrency:
+      group: release-${{ github.repository }}-${{ inputs.tag }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout the release repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: true
+          fetch-depth: 1
+      - name: Download all candidate assets
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: ${{ inputs.artifact_pattern }}
+          path: artifacts
+          merge-multiple: true
+      - name: Download evidence artifact
+        if: inputs.evidence_artifact != ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: ${{ inputs.evidence_artifact }}
+          path: evidence
+      - name: Verify frozen assets
+        shell: bash
+        env:
+          COMPONENT: ${{ inputs.component }}
+          VERSION: ${{ inputs.version }}
+          PLATFORM_ARCHIVE: ${{ inputs.platform_archive }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, sys
+          root = pathlib.Path("artifacts")
+          files = [p for p in root.rglob("*") if p.is_file()]
+          if not files:
+              sys.exit("no candidate assets were downloaded")
+          if len({p.name for p in files}) != len(files):
+              sys.exit("duplicate release asset basenames")
+          if os.environ["COMPONENT"] == "cli-standalone":
+              names = {f"marqdo-{os.environ['VERSION']}-{target}.{suffix}" for target, suffix in (
+                  ("x86_64-unknown-linux-gnu", "tar.gz"), ("x86_64-pc-windows-msvc", "zip"),
+                  ("aarch64-apple-darwin", "tar.gz"))}
+              archive = os.environ["PLATFORM_ARCHIVE"]
+              if archive not in names:
+                  sys.exit(f"unexpected standalone CLI platform archive: {archive!r}")
+              names = {archive}
+              expected = names | {f"{name}.sha256" for name in names}
+              if {path.name for path in files} != expected:
+                  sys.exit("standalone CLI requires all three platform archives and their digests")
+          def sha256_file(p: pathlib.Path) -> str:
+              h = hashlib.sha256()
+              with p.open("rb") as fh:
+                  while chunk := fh.read(4 * 1024 * 1024):
+                      h.update(chunk)
+              return h.hexdigest()
+
+          checked = 0
+          for path in files:
+              if path.name.endswith(".sha256"):
+                  continue
+              sidecar = path.with_name(path.name + ".sha256")
+              if sidecar.is_file():
+                  expected = sidecar.read_text(encoding="utf-8").split()[0].lower()
+                  actual = sha256_file(path)
+                  if expected != actual:
+                      sys.exit(f"sha256 mismatch: {path}: {expected} != {actual}")
+                  checked += 1
+          evidence_files = list(pathlib.Path("evidence").rglob("release-evidence*.json"))
+          for evidence in evidence_files:
+              data = json.loads(evidence.read_text(encoding="utf-8"))
+              for asset in data.get("assets", []):
+                  name = asset.get("name")
+                  if not name:
+                      continue
+                  matches = list(root.rglob(name))
+                  if not matches:
+                      sys.exit(f"evidence asset missing from run artifacts: {name}")
+                  digest = asset.get("sha256", "").removeprefix("sha256:").lower()
+                  actual = sha256_file(matches[0])
+                  if digest and digest != actual:
+                      sys.exit(f"evidence sha256 mismatch: {name}")
+                  checked += 1
+          if checked == 0:
+              sys.exit("no release asset passed a digest check")
+          print(f"verified frozen assets: {checked} digest checks")
+          PY
+      - name: Refuse to move an existing tag
+        if: inputs.platform_archive == ''
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git check-ref-format "refs/tags/$TAG"
+          if [ -n "$(git ls-remote origin "refs/tags/$TAG")" ]; then
+            echo "tag $TAG already exists; refusing to overwrite it" >&2
+            exit 1
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "release $TAG already exists; refusing to overwrite published bytes" >&2
+            exit 1
+          fi
+      - name: Upload and verify the draft, then publish it
+        if: inputs.platform_archive == ''
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+          VERSION: ${{ inputs.version }}
+          COMPONENT: ${{ inputs.component }}
+          PRERELEASE: ${{ inputs.prerelease }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          notes="Marqdo ${COMPONENT} ${VERSION} — official GitHub release; Gitee mirrors the same bytes."
+          title="${COMPONENT} ${VERSION}"
+          args=(--draft --target "$GITHUB_SHA" --title "$title" --notes "$notes")
+          if [ "$PRERELEASE" = "true" ]; then args+=(--prerelease); fi
+          mapfile -d '' files < <(find artifacts -type f -print0 | sort -z)
+          gh release create "$TAG" "${args[@]}" "${files[@]}"
+          gh release download "$TAG" --pattern '*' --dir draft-readback
+          python3 - <<'PY'
+          import filecmp, pathlib
+
+          expected = {p.name: p for p in pathlib.Path("artifacts").rglob("*") if p.is_file()}
+          downloaded = {p.name: p for p in pathlib.Path("draft-readback").iterdir() if p.is_file()}
+          if expected.keys() != downloaded.keys():
+              raise SystemExit("draft does not contain the exact release asset set")
+          for name, path in expected.items():
+              if not filecmp.cmp(path, downloaded[name], shallow=False):
+                  raise SystemExit(f"draft asset bytes differ: {name}")
+          PY
+          gh release edit "$TAG" --draft=false
+          target="$(git ls-remote origin "refs/tags/$TAG" | cut -f 1)"
+          test "$target" = "$GITHUB_SHA"
+      - name: Publish or append the verified CLI platform
+        if: inputs.platform_archive != ''
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+          VERSION: ${{ inputs.version }}
+          PRERELEASE: ${{ inputs.prerelease }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git check-ref-format "refs/tags/$TAG"
+          tag_ref="refs/tags/$TAG"
+          target="$(git ls-remote origin "$tag_ref" "$tag_ref^{}" | tail -1 | cut -f 1)"
+          if [ -n "$target" ] && [ "$target" != "$GITHUB_SHA" ]; then
+            echo "Tag $TAG points to $target, expected $GITHUB_SHA" >&2
+            exit 1
+          fi
+          if ! gh release view "$TAG" --json assets,isDraft,targetCommitish > release-state.json; then
+            notes="Standalone Marqdo CLI and Provider Worker. Each listed platform archive passed its native runner smoke. Extract both binaries to the same directory. Standard-library programs require a separately installed Bundle. Verify each archive with its SHA-256 sidecar. Report issues at https://github.com/cflmy/marqdo-cli/issues."
+            args=(--draft --target "$GITHUB_SHA" --title "Marqdo CLI $VERSION" --notes "$notes")
+            if [ "$PRERELEASE" = true ]; then args+=(--prerelease); fi
+            gh release create "$TAG" "${args[@]}"
+            gh release view "$TAG" --json assets,isDraft,targetCommitish > release-state.json
+          fi
+          draft="$(jq -r .isDraft release-state.json)"
+          if [ "$draft" = true ] && [ -z "$target" ]; then
+            test "$(jq -r .targetCommitish release-state.json)" = "$GITHUB_SHA"
+          else
+            test "$target" = "$GITHUB_SHA"
+          fi
+          mapfile -d '' files < <(find artifacts -type f -print0 | sort -z)
+          mkdir -p readback
+          for file in "${files[@]}"; do
+            name="${file##*/}"
+            if jq -e --arg name "$name" '.assets[] | select(.name == $name)' release-state.json > /dev/null; then
+              gh release download "$TAG" --pattern "$name" --dir readback
+              cmp "$file" "readback/$name"
+            fi
+          done
+          for file in "${files[@]}"; do
+            name="${file##*/}"
+            if [ ! -f "readback/$name" ]; then
+              gh release upload "$TAG" "$file"
+              gh release download "$TAG" --pattern "$name" --dir readback
+              cmp "$file" "readback/$name"
+            fi
+          done
+          if [ "$draft" = true ]; then gh release edit "$TAG" --draft=false; fi
+          test "$(git ls-remote origin "$tag_ref" "$tag_ref^{}" | tail -1 | cut -f 1)" = "$GITHUB_SHA"
+      - name: Anonymous read-back of every asset
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
+          PLATFORM_ARCHIVE: ${{ inputs.platform_archive }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, time, urllib.error, urllib.request
+          repo = os.environ["REPO"]; tag = os.environ["TAG"]
+          url = f"https://api.github.com/repos/{repo}/releases/tags/{tag}"
+          def sha256_file(p: pathlib.Path) -> str:
+              h = hashlib.sha256()
+              with p.open("rb") as fh:
+                  while chunk := fh.read(4 * 1024 * 1024):
+                      h.update(chunk)
+              return h.hexdigest()
+          release = None
+          last_err = None
+          for attempt in range(5):
+              if attempt:
+                  time.sleep(3 * attempt)
+              try:
+                  request = urllib.request.Request(url, headers={"User-Agent": "marqdo-release-readback/1"})
+                  with urllib.request.urlopen(request, timeout=60) as resp:
+                      release = json.load(resp)
+                  break
+              except (urllib.error.URLError, OSError) as err:
+                  last_err = err
+          if release is None:
+              raise SystemExit(f"anonymous release lookup failed: {last_err}")
+          local = {p.name: p for p in pathlib.Path("artifacts").rglob("*") if p.is_file()}
+          remote = {asset["name"]: asset for asset in release.get("assets", [])}
+          names_match = (local.keys() <= remote.keys() if os.environ["PLATFORM_ARCHIVE"]
+                         else local.keys() == remote.keys())
+          if release.get("draft") or not names_match:
+              raise SystemExit("public release does not contain the expected assets")
+          for name, path in sorted(local.items()):
+              asset = remote[name]
+              expected_size = path.stat().st_size
+              if int(asset["size"]) != expected_size:
+                  raise SystemExit(f"size mismatch for {name}")
+              expected_sha = sha256_file(path)
+              actual_sha = None
+              last_err = None
+              for attempt in range(4):
+                  if attempt:
+                      time.sleep(3 * attempt)
+                  try:
+                      request = urllib.request.Request(asset["browser_download_url"],
+                                                       headers={"User-Agent": "marqdo-release-readback/1"})
+                      h = hashlib.sha256()
+                      received = 0
+                      with urllib.request.urlopen(request, timeout=300) as resp:
+                          while chunk := resp.read(4 * 1024 * 1024):
+                              received += len(chunk)
+                              h.update(chunk)
+                      if received != expected_size:
+                          raise OSError(f"truncated read: {received} != {expected_size}")
+                      actual_sha = h.hexdigest()
+                      break
+                  except (urllib.error.URLError, OSError) as err:
+                      last_err = err
+              if actual_sha is None:
+                  raise SystemExit(f"anonymous download failed for {name}: {last_err}")
+              if actual_sha != expected_sha:
+                  raise SystemExit(f"anonymous bytes differ for {name}")
+          print(f"anonymous read-back PASS: {len(local)} assets")
+          PY
+      - name: Notify the mirror coordinator
+        shell: bash
+        env:
+          DISPATCH_TOKEN: ${{ secrets.PUBLIC_ROOT_DISPATCH_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          REPO_NAME: ${{ github.event.repository.name }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DISPATCH_TOKEN}" ]; then
+            echo "PUBLIC_ROOT_DISPATCH_TOKEN is not configured; mirror.yml will pick this up by schedule/reconcile." >&2
+            exit 0
+          fi
+          python3 - <<'PY'
+          import json, os, urllib.request
+          payload = json.dumps({"event_type": "mirror-release",
+                                "client_payload": {"repo": os.environ["REPO_NAME"],
+                                                   "tag": os.environ["TAG"]}}).encode()
+          request = urllib.request.Request(
+              "https://api.github.com/repos/cflmy/marqdo/dispatches",
+              data=payload, method="POST",
+              headers={"Authorization": "Bearer " + os.environ["DISPATCH_TOKEN"],
+                       "Accept": "application/vnd.github+json",
+                       "Content-Type": "application/json"})
+          urllib.request.urlopen(request, timeout=60)
+          print("mirror dispatch sent")
+          PY

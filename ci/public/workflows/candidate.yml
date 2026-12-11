@@ -1,0 +1,102 @@
+# Reusable candidate contract (issue #114 section 7).
+#
+# Called by the thin entry workflows of the public source repositories at an
+# exact root commit. It validates SOURCE_MAP.json, resolves the governed build
+# plan and fans out to component-ci.yml. Public runners hold no Gitea token.
+name: candidate
+
+on:
+  workflow_call:
+    inputs:
+      root_ref:
+        description: Exact public root commit that owns the CI contract
+        required: true
+        type: string
+      component:
+        description: Component id, or "all"
+        required: false
+        default: all
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: validate source map and resolve plan
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      caller: ${{ steps.repo.outputs.name }}
+    steps:
+      - name: Checkout candidate source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Checkout the governed contract
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: cflmy/marqdo
+          ref: ${{ inputs.root_ref }}
+          path: .contract
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Identify caller repository
+        id: repo
+        shell: bash
+        run: echo "name=${GITHUB_REPOSITORY#*/}" >> "$GITHUB_OUTPUT"
+      - name: Verify public source map
+        shell: bash
+        run: python3 .contract/scripts/public/verify-source-map.py --repo-dir .
+      - name: Resolve governed CI plan
+        id: plan
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .contract/scripts/public/plan.py \
+            --repo "${{ steps.repo.outputs.name }}" \
+            --component "${{ inputs.component }}" \
+            --out plan.json > plan.stdout.json
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          plan = json.load(open("plan.json", encoding="utf-8"))
+          matrix = {"include": plan["jobs"]}
+          print("matrix=" + json.dumps(matrix, separators=(",", ":")))
+          PY
+      - name: Upload plan
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ci-plan
+          path: plan.json
+          retention-days: 7
+
+  ci:
+    name: ${{ matrix.component }} / ${{ matrix.platform }}
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    uses: ./.github/workflows/component-ci.yml
+    with:
+      root_ref: ${{ inputs.root_ref }}
+      repository_name: ${{ needs.plan.outputs.caller }}
+      component_id: ${{ matrix.component }}
+      component_path: ${{ matrix.path }}
+      entry: ${{ matrix.entry }}
+      platform: ${{ matrix.platform }}
+      commands_json: ${{ toJSON(matrix.commands) }}
+      requires_cli: ${{ matrix.requires.cli }}
+      requires_bundle: ${{ matrix.requires.bundle }}
+      build_bundle: ${{ matrix.build_bundle }}
+      cli_version: ${{ matrix.cli_version }}
+      cli_source_sha: ${{ matrix.cli_source_sha }}
+      cli_binary_sha256: ${{ matrix.cli_binary_sha256 }}
+      cli_worker_sha256: ${{ matrix.cli_worker_sha256 }}
+      bundle_manifest_sha256: ${{ matrix.bundle_manifest_sha256 }}
+      cli_url: ${{ matrix.cli_url }}
+      cli_sha256: ${{ matrix.cli_sha256 }}
+      bundle_url: ${{ matrix.bundle_url }}
+      bundle_sha256: ${{ matrix.bundle_sha256 }}
+      runtime_pair_id: ${{ matrix.runtime_pair_id }}
+      run_plan_artifact: ci-plan

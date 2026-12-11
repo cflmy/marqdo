@@ -1,0 +1,54 @@
+# Read-only reconciliation of public sources, releases and Gitee mirrors.
+#
+# Schedule or manual only: it reports, it never merges, tags or releases.
+name: reconcile
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "43 2 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  reconcile:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout the governed contract
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Reconcile public channels
+        shell: bash
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          # Read-only public reads use the run token: an optional read PAT
+          # secret leaves the API anonymous and rate-limited (marqdo#126).
+          MARQDO_GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 scripts/public/reconcile-public.py \
+            --repos marqdo,marqdo-cli,marqdo-std,marqdo-ext,marqdo-tool,marqdo-app \
+            --out reconcile.json
+      - name: Write job summary
+        if: always()
+        shell: bash
+        run: |
+          if [ -f reconcile.json ]; then
+            python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          report = json.load(open("reconcile.json", encoding="utf-8"))
+          for item in report["repositories"]:
+              status = "OK" if not item["errors"] else "FAIL"
+              print(f"- {item['repository']}: {status} "
+                    f"releases={len(item['releases'])} warnings={len(item['warnings'])}")
+          PY
+          fi
+      - name: Upload reconcile report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: reconcile-report
+          path: reconcile.json
+          retention-days: 30

@@ -1,0 +1,63 @@
+# Reusable public release projection contract (issue #114 section 10).
+#
+# Merges accepted records into the one immutable public index (current.json +
+# snapshots/<sha256>.json). Deployment and the website consume this artifact;
+# the workflow never builds products and never maintains a second version table.
+name: project-release
+
+on:
+  workflow_call:
+    inputs:
+      records:
+        description: JSON array of accepted-record paths in the root public repository
+        required: true
+        type: string
+      out:
+        required: false
+        default: public-index
+        type: string
+  workflow_dispatch:
+    inputs:
+      records:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  project:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout the governed contract
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Project accepted records
+        shell: bash
+        env:
+          RECORDS: ${{ inputs.records }}
+          OUT: ${{ inputs.out }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, subprocess, sys
+          records = json.loads(os.environ["RECORDS"])
+          if not isinstance(records, list) or not records:
+              sys.exit("records must be a non-empty JSON array")
+          for record in records:
+              if not isinstance(record, str) or not record.startswith("docs/release-acceptance/"):
+                  sys.exit(f"unapproved record path: {record!r}")
+          args = ["python3", "scripts/project-release.py", "--out", os.environ["OUT"]]
+          for record in records:
+              args += ["--acceptance", record]
+          subprocess.run(args, check=True)
+          PY
+      - name: Upload public index
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: public-index
+          path: ${{ inputs.out }}
+          retention-days: 90
+          include-hidden-files: true

@@ -1,0 +1,134 @@
+# Reusable full-integration contract (issue #114 section 7.1).
+#
+# Runs real consumer regressions against fixed, public runtime artifacts
+# (CLI + stdlib Bundle). Missing approved artifacts are UNVERIFIED, never PASS.
+name: integration
+
+on:
+  workflow_call:
+    inputs:
+      root_ref:
+        required: true
+        type: string
+      cli_url:
+        required: true
+        type: string
+      cli_sha256:
+        required: true
+        type: string
+      bundle_url:
+        required: false
+        default: ""
+        type: string
+      bundle_sha256:
+        required: false
+        default: ""
+        type: string
+      components:
+        description: JSON array of component ids, or [] for all planned active leaves
+        required: false
+        default: "[]"
+        type: string
+  workflow_dispatch:
+    inputs:
+      cli_url:
+        required: true
+        type: string
+      cli_sha256:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    name: ecosystem integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    env:
+      MARQDO_CI_OUT: ${{ github.workspace }}/integration-out
+    steps:
+      - name: Checkout candidate source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Checkout the governed contract
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: cflmy/marqdo
+          ref: ${{ inputs.root_ref || github.sha }}
+          path: .contract
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Verify public source map
+        shell: bash
+        run: python3 .contract/scripts/public/verify-source-map.py --repo-dir .
+      - name: Fetch approved CLI runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .contract/scripts/public/fetch-runtime.py \
+            --url "${{ inputs.cli_url }}" --sha256 "${{ inputs.cli_sha256 }}" \
+            --out "$RUNNER_TEMP/cli-runtime"
+          mkdir -p "$RUNNER_TEMP/cli"
+          case "$(basename "${{ inputs.cli_url }}")" in
+            *.tar.gz|*.tgz) tar -xzf "$RUNNER_TEMP/cli-runtime" -C "$RUNNER_TEMP/cli" ;;
+            *.zip) unzip -q "$RUNNER_TEMP/cli-runtime" -d "$RUNNER_TEMP/cli" ;;
+            *) cp "$RUNNER_TEMP/cli-runtime" "$RUNNER_TEMP/cli/marqdo" ;;
+          esac
+          # The release archive is nested (marqdo-<version>-<target>/marqdo), so
+          # resolve the executable instead of assuming a flat extraction.
+          cli_binary="$(find "$RUNNER_TEMP/cli" -maxdepth 3 -type f -name marqdo -print -quit)"
+          test -n "$cli_binary"
+          chmod +x "$cli_binary"
+          echo "MARQDO_BIN=$(realpath "$cli_binary")" >> "$GITHUB_ENV"
+      - name: Fetch approved stdlib Bundle
+        if: inputs.bundle_url != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .contract/scripts/public/fetch-runtime.py \
+            --url "${{ inputs.bundle_url }}" --sha256 "${{ inputs.bundle_sha256 }}" \
+            --out "$RUNNER_TEMP/bundle-runtime"
+          mkdir -p "$RUNNER_TEMP/bundle"
+          case "$(basename "${{ inputs.bundle_url }}")" in
+            *.tar.gz|*.tgz) tar -xzf "$RUNNER_TEMP/bundle-runtime" -C "$RUNNER_TEMP/bundle" ;;
+            *.zip) unzip -q "$RUNNER_TEMP/bundle-runtime" -d "$RUNNER_TEMP/bundle" ;;
+            *) echo "unsupported approved Bundle archive: ${{ inputs.bundle_url }}" >&2; exit 1 ;;
+          esac
+          test -f "$RUNNER_TEMP/bundle/stdlib.json"
+          echo "MARQDO_STDLIB_DIR=$RUNNER_TEMP/bundle" >> "$GITHUB_ENV"
+          echo "MARQDO_TEST_STDLIB_BUNDLE=$RUNNER_TEMP/bundle" >> "$GITHUB_ENV"
+      - name: Resolve integration plan
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="${GITHUB_REPOSITORY#*/}"
+          python3 .contract/scripts/public/plan.py --repo "$repo" --component all \
+            --out integration-plan.json
+      - name: Run integration plan
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .contract/scripts/public/run-plan.py --plan integration-plan.json \
+            --work-dir "$GITHUB_WORKSPACE" --allow-missing
+      - name: Record UNVERIFIED items
+        shell: bash
+        run: |
+          mkdir -p "$MARQDO_CI_OUT"
+          {
+            echo "source_sha=$(git rev-parse HEAD)"
+            echo "cli_sha256=${{ inputs.cli_sha256 }}"
+            echo "bundle_sha256=${{ inputs.bundle_sha256 }}"
+            echo "run_id=${GITHUB_RUN_ID}"
+          } > "$MARQDO_CI_OUT/integration-identity.txt"
+      - name: Upload integration evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: integration-evidence
+          path: ${{ env.MARQDO_CI_OUT }}
+          retention-days: 30
+          include-hidden-files: true

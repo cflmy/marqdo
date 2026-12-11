@@ -1,0 +1,129 @@
+{
+  "components": [],
+  "generated": [
+    {
+      "kind": "governed-workflow",
+      "path": ".github/workflows/bootstrap.yml"
+    },
+    {
+      "kind": "governed-workflow",
+      "path": ".github/workflows/candidate.yml"
+    },
+    {
+      "kind": "governed-workflow",
+      "path": ".github/workflows/component-ci.yml"
+    },
+    {
+      "kind": "governed-workflow",
+      "path": ".github/workflows/integration.yml"
+    },
+    {
+      "kind": "governed-workflow",
+      "path": ".github/workflows/mirror.yml"
+    },
+    {
+      "kind": "governed-workflow",
+      "path": ".github/workflows/mqdh-native.yml"
+    },
+    {
+      "kind": "governed-workflow",
+      "path": ".github/workflows/platform-build.yml"
+    },
+    {
+      "kind": "governed-workflow",
+      "path": ".github/workflows/project-release.yml"
+    },
+    {
+      "kind": "governed-workflow",
+      "path": ".github/workflows/reconcile.yml"
+    },
+    {
+      "kind": "governed-workflow",
+      "path": ".github/workflows/release.yml"
+    },
+    {
+      "kind": "governed-workflow",
+      "path": ".github/workflows/site-data.yml"
+    },
+    {
+      "kind": "public-index",
+      "path": "PUBLIC_SOURCE_MAP.json"
+    }
+  ],
+  "projected_tree_digest": "sha256:204f3131d7decf578ea94432b7ebfee47f45d59f04cf6e22fb1cadc99cbbace0",
+  "projection_policy_digest": "sha256:ecc8cb290ba975e07a5864f341dafdc6a352f6bf2e120a63b6e1d2c1b16360ca",
+  "public_repository": "marqdo",
+  "schema": "marqdo.public-source-map",
+  "schema_version": 1,
+  "source": {
+    "root_sha": "689d92694c06a60ac900fe048011cf65744577ee"
+  },
+  "transforms": [
+    {
+      "path": ".github/workflows/site-data.yml",
+      "projected_digest": "sha256:85b45f410c438f6d6f64fab903416e64e5607bee01ac9bceda4b1f5661cc94a6",
+      "replacements": 1,
+      "source_digest": "sha256:661c6dd4a87991773c7b7214eae3d6bbd0027a2cf14c0dd6d944ca455c10cfb6"
+    },
+    {
+      "path": "README.md",
+      "projected_digest": "sha256:b313571fddcf5b9fa1efcdf8042e6642e6390683c4e8fee14970bf0ebb05ad20",
+      "replacements": 1,
+      "source_digest": "sha256:776498a79b5763728cf5b030c613b3701922cbca9fc586b938aa25b1b8c7cf9f"
+    },
+    {
+      "path": "ci/public/workflows/site-data.yml",
+      "projected_digest": "sha256:85b45f410c438f6d6f64fab903416e64e5607bee01ac9bceda4b1f5661cc94a6",
+      "replacements": 1,
+      "source_digest": "sha256:661c6dd4a87991773c7b7214eae3d6bbd0027a2cf14c0dd6d944ca455c10cfb6"
+    },
+    {
+      "path": "docs/RELEASE-POLICY.md",
+      "projected_digest": "sha256:8334cec3ddae47fce1ec8f9e913f630b4dccb07f4153af4a7bb26094d7c012f3",
+      "replacements": 2,
+      "source_digest": "sha256:d29874ba264fe88ebdae1eaf64511394aa6d9ca387e7ced0fc042488d57b5367"
+    },
+    {
+      "path": "docs/REPOSITORY-CONVENTIONS.md",
+      "projected_digest": "sha256:694b396638f0b99f39f309b10cc9aa5d84aa9b24e1c84cd3bb4d2b4c15c23a93",
+      "replacements": 3,
+      "source_digest": "sha256:57411cb27c32ef3b1d7b9556f336dfb01ad577963aab6fb713fcbf13a1e8060d"
+    },
+    {
+      "path": "docs/REPOSITORY-TASKS.md",
+      "projected_digest": "sha256:4635bf18affcc1e8deedec562b1fab87d237a5ea09200c119bc7500d16cecac2",
+      "replacements": 1,
+      "source_digest": "sha256:65c87df7c73c0911e154d1e0c4100242d3f549e5caae1af65849307a882e9807"
+    },
+    {
+      "path": "docs/adr/0001-hierarchical-ecosystem-and-web-domain.md",
+      "projected_digest": "sha256:7bcf3b6025938aeb3fe44e55acf50e129fbe2540f50203ec55f7fca69b0749b7",
+      "replacements": 3,
+      "source_digest": "sha256:691ad71b4110bec5f648553febe74877fc131fac6fbf531df307184fe5206b69"
+    },
+    {
+      "path": "docs/adr/0002-application-layer-and-harness-admission.md",
+      "projected_digest": "sha256:f719b8478ff383f4887afb3e9e12d0a9ff682da2a0674eb4fefff487753ce50b",
+      "replacements": 2,
+      "source_digest": "sha256:b0edda8dded1c225fa6ba875cf60b0f4fd592b2fa249cbd189bc53ca204b1a17"
+    },
+    {
+      "path": "docs/adr/0003-public-projection-and-github-actions.md",
+      "projected_digest": "sha256:6ea58f1b544201a2c2bd4ad5006a0bbf9588816c5649cb86f7d87a08d9d43c07",
+      "replacements": 2,
+      "source_digest": "sha256:46d94b20c5521883165420a2d306ee63301870d01a1aadfc463c5222eeb6c20e"
+    },
+    {
+      "path": "scripts/component-release/release.py",
+      "projected_digest": "sha256:492a477e277bd61c5202f8778e984cef023985e3f749da8d8d0c30b215d72683",
+      "replacements": 1,
+      "source_digest": "sha256:578977e653e42cba403299bb4e9e75022ca2f01aafefe2cf44eda7ef0aa98fd9"
+    },
+    {
+      "path": "scripts/project-release.py",
+      "projected_digest": "sha256:0fcac13600d74b948b7b046f1d65500d42e2929358d43fe14d00eebfbbf09b71",
+      "replacements": 1,
+      "source_digest": "sha256:4190e824d3ce1f9a25fbd7dbbdb0d2f2402bb6e669e024cb31531e0dca0f52f5"
+    }
+  ]
+}
