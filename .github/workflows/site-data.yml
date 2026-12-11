@@ -1,0 +1,72 @@
+# Automatic public-data projection for the website.
+#
+# Runs after a published release (repository_dispatch), on a schedule and on
+# demand. It never treats the internal Gitea feed as a release source: facts
+# come from the public GitHub releases, then the site consumes the immutable
+# data release over HTTPS. This replaces the hand-run snapshot+deploy loop.
+name: site-data
+on:
+  workflow_dispatch:
+  repository_dispatch:
+    types: [release-published]
+  schedule:
+    - cron: "23 */6 * * *"
+permissions:
+  contents: write
+jobs:
+  project:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the current production snapshot
+        run: |
+          set -euo pipefail
+          mkdir -p prev/snapshots
+          curl -fsS https://marqdo.com/data/current.json -o prev/current.json
+          sha="$(jq -er .sha256 prev/current.json)"
+          curl -fsS "https://marqdo.com/data/snapshots/$sha.json" -o "prev/snapshots/$sha.json"
+      - name: Build verified public release facts
+        env:
+          MARQDO_GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 scripts/public/release-facts.py \
+            --repositories marqdo-cli,marqdo-std,marqdo-tool,marqdo-ext \
+            --root-sha "$GITHUB_SHA" --out facts.json
+      - name: Merge accepted and independent releases
+        run: |
+          set -euo pipefail
+          python3 scripts/public/merge-snapshots.py \
+            --accepted prev --previous prev --facts facts.json \
+            --out out --verified-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --revision 0
+          new="$(jq -er .sha256 out/current.json)"
+          old="$(jq -er .sha256 prev/current.json)"
+          echo "old=$old" >> "$GITHUB_ENV"
+          echo "new=$new" >> "$GITHUB_ENV"
+      - name: Publish the immutable data release
+        if: env.old != env.new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="data-$(date -u +%Y%m%d%H%M%S)"
+          echo "tag=$tag" >> "$GITHUB_ENV"
+          gh release create "$tag" out/current.json "out/$new.json" \
+            --title "Public data $tag" \
+            --notes "Public release projection for the website (GitHub facts only; no Gitea release source)." \
+            --prerelease
+      - name: Trigger the site production pipeline
+        if: env.old != env.new
+        env:
+          WOODPECKER_TOKEN: ${{ secrets.WOODPECKER_TOKEN }}
+        run: |
+          set -euo pipefail
+          base="https://github.com/${{ github.repository }}/releases/download/$tag"
+          root="$(jq -er .root_source_sha "out/$new.json")"
+          payload="$(jq -nc --arg r "$root" --arg b "$base" \
+            '{branch:"main",variables:{MARQDO_DATA_ROOT_SHA:$r,MARQDO_DATA_RELEASE:$b}}')"
+          curl -fsS -X POST \
+            -H "Authorization: Bearer $WOODPECKER_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "$payload" \
+            "https://github.com/cflmy/marqdo/actions"

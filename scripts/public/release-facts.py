@@ -32,7 +32,15 @@ TARGET = re.compile(r"(x86_64-unknown-linux-gnu|x86_64-pc-windows-msvc|aarch64-a
 COMPONENTS = {
     "marqdo-cli": {"v": "cli"},
     "marqdo-tool": {"knowledge-v": "knowledge", "view-v": "view", "lint-v": "lint", "prove-v": "prove"},
-    "marqdo-std": {"stdlib-v": "std-bundle"},
+    "marqdo-std": {
+        "stdlib-v": "std",
+        "std-collections-v": "std-collections",
+        "std-data-v": "std-data",
+        "std-fs-v": "std-fs",
+        "std-io-v": "std-io",
+        "std-system-v": "std-system",
+        "std-text-v": "std-text",
+    },
     "marqdo-ext": {"web-design-v": "web-design", "web-preview-v": "web-preview"},
 }
 
@@ -117,6 +125,9 @@ def asset_rows(release: dict) -> list[dict]:
     rows = []
     for asset in release.get("assets") or []:
         name = asset.get("name")
+        if name == "release-evidence.json":
+            # The evidence index cannot include its own digest.
+            continue
         digest = asset.get("digest")
         if not isinstance(name, str) or not isinstance(digest, str) or not DIGEST.fullmatch(digest):
             fail(f"{release.get('tag_name')}: asset {name!r} has no sha256 digest")
@@ -177,12 +188,23 @@ def main(argv: list[str]) -> int:
             if run is None:
                 continue
             assets = asset_rows(release)
+            if component == "std" or component.startswith("std-"):
+                # Std Bundle/leaf packages are platform-independent source
+                # archives; the website contract names that target `source`.
+                for asset in assets:
+                    if asset["target"] == "any":
+                        asset["target"] = "source"
             ci_url = run.get("html_url")
             index = evidence_digest(f"cflmy/{repo}", component, tag, source_sha, assets, ci_url)
+            version = tag.split("-v", 1)[1] if "-v" in tag else tag.removeprefix("v")
+            evidence_url = (f"https://github.com/{owner}/{repo}/releases/download/"
+                            f"{urllib.parse.quote(tag)}/release-evidence.json")
             results.append({
                 "component": component,
                 "repository": f"cflmy/{repo}",
                 "tag": tag,
+                "version": version,
+                "evidence_url": evidence_url,
                 "status": "pending",
                 "published_at": release.get("published_at"),
                 "source_sha": source_sha,
