@@ -2,8 +2,8 @@
   "schema": "marqdo.approved-runtimes",
   "schema_version": 1,
   "state": "accepted",
-  "reason": "The published foundation CLI 3.1.1-beta.2 (versionless public protocols, ADR-0077) and the independently released stdlib-v3.1.1-beta.1 Bundle are the public runtime inputs for downstream consumer CI. The Bundle was assembled from the 3.1.1-beta.1 std baseline at std main 170e1991, whose six active leaves pass against beta.2; the Foreign process supervision requiring an unreleased CLI is held out of this std line. Root acceptance/recommendation remains separate (marqdo#172).",
-  "current": "runtime-3.1.1-beta.2",
+  "reason": "The published CLI 3.1.1-beta.3 (explicit-parameter span fix) and the independently released stdlib-v3.1.1-beta.1 Bundle are the public runtime inputs for downstream consumer CI.",
+  "current": "runtime-3.1.1-beta.3",
   "records": [
     {
       "pair_id": "runtime-3.1.0-beta.1",
@@ -117,6 +117,68 @@
         "manifest_sha256": "sha256:e42e2b2a6bf61470cceca7109ec3bf8c5a095a038ea33b4f8d6fe902965cb2f0"
       },
       "internal_source_sha": "ecfe10b879d78a80678b36ea35d865212030f66c"
+    },
+    {
+      "pair_id": "runtime-3.1.1-beta.3",
+      "state": "accepted",
+      "version": "3.1.1-beta.3",
+      "channel": "beta",
+      "repository": "cflmy/marqdo-cli",
+      "tag": "v3.1.1-beta.3",
+      "tag_commit": "92d7829e23001acdae9e6896f95cdc9101db55f5",
+      "source_sha": "92d7829e23001acdae9e6896f95cdc9101db55f5",
+      "cli": {
+        "assets": [
+          {
+            "platform": "ubuntu-24.04",
+            "url": "https://github.com/cflmy/marqdo-cli/releases/download/v3.1.1-beta.3/marqdo-3.1.1-beta.3-x86_64-unknown-linux-gnu.tar.gz",
+            "sha256": "sha256:299f658b73d8fbed8df57e6a98dd8b3952d52ac174629a503bccf09e07bf7234",
+            "binary_sha256": "sha256:f7c01d230f9ed471cec6a7f7181c8629f9de303c54f40aeb45916d518effcf0c",
+            "worker_sha256": "sha256:b935966dc137db00e96247477c8c76a305471aa7e48d0a5605402be131c44745"
+          },
+          {
+            "platform": "windows-2022",
+            "url": "https://github.com/cflmy/marqdo-cli/releases/download/v3.1.1-beta.3/marqdo-3.1.1-beta.3-x86_64-pc-windows-msvc.zip",
+            "sha256": "sha256:50b878eaf3e41b8cb9c6886851ad80e2124d8e9e0c65ba1313a6a1bf347c480f",
+            "size_bytes": 4488169
+          },
+          {
+            "platform": "macos-15",
+            "url": "https://github.com/cflmy/marqdo-cli/releases/download/v3.1.1-beta.3/marqdo-3.1.1-beta.3-aarch64-apple-darwin.tar.gz",
+            "sha256": "sha256:e44232ff0e8ac097b39548b04a5d312d13bf550ae24734dc0176954429dee8d2",
+            "size_bytes": 4569597
+          }
+        ]
+      },
+      "evidence": {
+        "release": "https://github.com/cflmy/marqdo-cli/releases/tag/v3.1.1-beta.3",
+        "workflow": "release",
+        "run_id": "48693958430",
+        "run_attempt": "1",
+        "platform_append": [
+          {
+            "platform": "windows-2022",
+            "run_id": "48694373448",
+            "status": "success",
+            "archive_sha256": "sha256:50b878eaf3e41b8cb9c6886851ad80e2124d8e9e0c65ba1313a6a1bf347c480f"
+          },
+          {
+            "platform": "macos-15",
+            "run_id": "48694384586",
+            "status": "success",
+            "archive_sha256": "sha256:e44232ff0e8ac097b39548b04a5d312d13bf550ae24734dc0176954429dee8d2"
+          }
+        ],
+        "note": "Linux publish run created the release and assets; Windows/macOS append runs published the same tag and commit. Anonymous read-back was re-verified directly for Linux; platform runs completed successfully."
+      },
+      "bundle": {
+        "name": "marqdo-stdlib",
+        "version": "3.1.1-beta.1",
+        "url": "https://github.com/cflmy/marqdo-std/releases/download/stdlib-v3.1.1-beta.1/marqdo-stdlib-3.1.1-beta.1.tar.gz",
+        "sha256": "sha256:e0d9de4135aea5a4777381d39409bd512cdc46ab1e8119fb3f9de0be1fb71206",
+        "release": "https://github.com/cflmy/marqdo-std/releases/tag/stdlib-v3.1.1-beta.1",
+        "manifest_sha256": "sha256:e42e2b2a6bf61470cceca7109ec3bf8c5a095a038ea33b4f8d6fe902965cb2f0"
+      }
     }
   ]
 }

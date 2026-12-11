@@ -23,7 +23,7 @@
 | 组件 | GitHub | Gitee |
 | --- | --- | --- |
 | Marqdo CLI + Provider Worker | [v3.1.1-beta.2](https://github.com/cflmy/marqdo-cli/releases/tag/v3.1.1-beta.2) | [v3.1.1-beta.2](https://gitee.com/cflmy/marqdo-cli/releases/tag/v3.1.1-beta.2) |
-| Std Bundle | [stdlib-v3.1.0-beta.1](https://github.com/cflmy/marqdo-std/releases/tag/stdlib-v3.1.0-beta.1) | [stdlib-v3.1.0-beta.1](https://gitee.com/cflmy/marqdo-std/releases/tag/stdlib-v3.1.0-beta.1) |
+| Std Bundle | [stdlib-v3.1.1-beta.1](https://github.com/cflmy/marqdo-std/releases/tag/stdlib-v3.1.1-beta.1) | [stdlib-v3.1.1-beta.1](https://gitee.com/cflmy/marqdo-std/releases/tag/stdlib-v3.1.1-beta.1) |
 | MQDH 桌面工作台 | [mqdh-v3.1.1-beta.1](https://github.com/cflmy/marqdo-app/releases/tag/mqdh-v3.1.1-beta.1) | [mqdh-v3.1.1-beta.1](https://gitee.com/cflmy/marqdo-app/releases/tag/mqdh-v3.1.1-beta.1) |
 
 ## 治理树（内部，最多两级 Gitlink）
