@@ -22,9 +22,11 @@
 
 | 组件 | GitHub | Gitee |
 | --- | --- | --- |
-| Marqdo CLI + Provider Worker | [v3.1.1-beta.2](https://github.com/cflmy/marqdo-cli/releases/tag/v3.1.1-beta.2) | [v3.1.1-beta.2](https://gitee.com/cflmy/marqdo-cli/releases/tag/v3.1.1-beta.2) |
+| Marqdo CLI + Provider Worker | [v3.1.1-beta.3](https://github.com/cflmy/marqdo-cli/releases/tag/v3.1.1-beta.3) | [v3.1.1-beta.3](https://gitee.com/cflmy/marqdo-cli/releases/tag/v3.1.1-beta.3) |
 | Std Bundle | [stdlib-v3.1.1-beta.1](https://github.com/cflmy/marqdo-std/releases/tag/stdlib-v3.1.1-beta.1) | [stdlib-v3.1.1-beta.1](https://gitee.com/cflmy/marqdo-std/releases/tag/stdlib-v3.1.1-beta.1) |
 | MQDH 桌面工作台 | [mqdh-v3.1.1-beta.1](https://github.com/cflmy/marqdo-app/releases/tag/mqdh-v3.1.1-beta.1) | [mqdh-v3.1.1-beta.1](https://gitee.com/cflmy/marqdo-app/releases/tag/mqdh-v3.1.1-beta.1) |
+
+独立组件发行（不改变上方根组合推荐）：CLI `3.1.1-beta.3`（2026-12-11，Linux supported / Windows、macOS build-verified）与 Knowledge `3.1.1-beta.2`（2026-12-11）。根生态接受与推荐另行记录。
 
 ## 治理树（内部，最多两级 Gitlink）
 
