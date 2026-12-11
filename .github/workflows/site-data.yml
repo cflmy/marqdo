@@ -51,7 +51,7 @@ jobs:
           set -euo pipefail
           tag="data-$(date -u +%Y%m%d%H%M%S)"
           echo "tag=$tag" >> "$GITHUB_ENV"
-          gh release create "$tag" out/current.json "out/$new.json" \
+          gh release create "$tag" out/current.json "out/snapshots/$new.json" \
             --title "Public data $tag" \
             --notes "Public release projection for the website (GitHub facts only; no Gitea release source)." \
             --prerelease
@@ -62,7 +62,7 @@ jobs:
         run: |
           set -euo pipefail
           base="https://github.com/${{ github.repository }}/releases/download/$tag"
-          root="$(jq -er .root_source_sha "out/$new.json")"
+          root="$(jq -er .root_source_sha "out/snapshots/$new.json")"
           payload="$(jq -nc --arg r "$root" --arg b "$base" \
             '{branch:"main",variables:{MARQDO_DATA_ROOT_SHA:$r,MARQDO_DATA_RELEASE:$b}}')"
           curl -fsS -X POST \
