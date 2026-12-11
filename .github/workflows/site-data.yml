@@ -65,8 +65,22 @@ jobs:
           root="$(jq -er .root_source_sha "out/snapshots/$new.json")"
           payload="$(jq -nc --arg r "$root" --arg b "$base" \
             '{branch:"main",variables:{MARQDO_DATA_ROOT_SHA:$r,MARQDO_DATA_RELEASE:$b}}')"
-          curl -fsS -X POST \
-            -H "Authorization: Bearer $WOODPECKER_TOKEN" \
-            -H "Content-Type: application/json" \
-            -d "$payload" \
-            "https://github.com/cflmy/marqdo/actions"
+          # A pipeline may still be running for the same repository; retry the
+          # manual trigger instead of failing the data release.
+          for attempt in $(seq 1 40); do
+            code="$(curl -sS -o trigger.json -w '%{http_code}' -X POST \
+              -H "Authorization: Bearer $WOODPECKER_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d "$payload" \
+              "https://github.com/cflmy/marqdo/actions")"
+            if [ "$code" = "200" ]; then
+              cat trigger.json
+              break
+            fi
+            if [ "$code" != "422" ] && [ "$code" != "409" ]; then
+              cat trigger.json >&2
+              exit 1
+            fi
+            sleep 15
+          done
+          test "$code" = "200"
