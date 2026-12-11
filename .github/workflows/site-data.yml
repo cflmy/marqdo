@@ -67,7 +67,7 @@ jobs:
             '{branch:"main",variables:{MARQDO_DATA_ROOT_SHA:$r,MARQDO_DATA_RELEASE:$b}}')"
           # A pipeline may still be running for the same repository; retry the
           # manual trigger instead of failing the data release.
-          for attempt in $(seq 1 40); do
+          for attempt in $(seq 1 240); do
             code="$(curl -sS -o trigger.json -w '%{http_code}' -X POST \
               -H "Authorization: Bearer $WOODPECKER_TOKEN" \
               -H "Content-Type: application/json" \

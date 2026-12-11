@@ -50,20 +50,20 @@
       "path": "PUBLIC_SOURCE_MAP.json"
     }
   ],
-  "projected_tree_digest": "sha256:c15661110e223a544aca03ca0f7c606e788fca30cac3529f8f13e4c43330a692",
+  "projected_tree_digest": "sha256:eec0376a0ca314a98016184f255c61788d487851f39ec3479d545179de02bb70",
   "projection_policy_digest": "sha256:ecc8cb290ba975e07a5864f341dafdc6a352f6bf2e120a63b6e1d2c1b16360ca",
   "public_repository": "marqdo",
   "schema": "marqdo.public-source-map",
   "schema_version": 1,
   "source": {
-    "root_sha": "463c1f7a8783944d88294d6e35635c48c7ea5cf0"
+    "root_sha": "5916bafd74b78ecb2a48fd3c0adafbb1c5e19699"
   },
   "transforms": [
     {
       "path": ".github/workflows/site-data.yml",
-      "projected_digest": "sha256:a494e27b807dae60031b72ac43442cb784bfb0de55459a27714eea7e6d34f5e4",
+      "projected_digest": "sha256:e21245e45c132dad8340fcb62db74313dfa33663a1f54de91f314034cae9927f",
       "replacements": 1,
-      "source_digest": "sha256:266b9c02a78bc07cb96418690e3a22cc60f4a25638a7066ebef520ae00ec2326"
+      "source_digest": "sha256:9da9369ad5ff338400a7418aa8f215e2d67c8327a09fb72d55ca5c687437ff0a"
     },
     {
       "path": "README.md",
@@ -73,9 +73,9 @@
     },
     {
       "path": "ci/public/workflows/site-data.yml",
-      "projected_digest": "sha256:a494e27b807dae60031b72ac43442cb784bfb0de55459a27714eea7e6d34f5e4",
+      "projected_digest": "sha256:e21245e45c132dad8340fcb62db74313dfa33663a1f54de91f314034cae9927f",
       "replacements": 1,
-      "source_digest": "sha256:266b9c02a78bc07cb96418690e3a22cc60f4a25638a7066ebef520ae00ec2326"
+      "source_digest": "sha256:9da9369ad5ff338400a7418aa8f215e2d67c8327a09fb72d55ca5c687437ff0a"
     },
     {
       "path": "docs/RELEASE-POLICY.md",
