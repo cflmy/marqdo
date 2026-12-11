@@ -77,9 +77,11 @@ jobs:
         if: env.old != env.new
         env:
           WOODPECKER_TOKEN: ${{ secrets.WOODPECKER_TOKEN }}
+          S3_PUBLIC_BASE: ${{ secrets.S3_PUBLIC_BASE }}
+          S3_BUCKET: ${{ secrets.S3_BUCKET }}
         run: |
           set -euo pipefail
-          base="$S3_BASE"
+          base="${S3_PUBLIC_BASE:-https://s3.cflmy.cn}/${S3_BUCKET:-marqdo}/public-data/$tag"
           root="$(jq -er .root_source_sha "out/snapshots/$new.json")"
           payload="$(jq -nc --arg r "$root" --arg b "$base" \
             '{branch:"main",variables:{MARQDO_DATA_ROOT_SHA:$r,MARQDO_DATA_RELEASE:$b}}')"
