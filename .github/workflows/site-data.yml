@@ -72,6 +72,12 @@ jobs:
             "s3://$S3_BUCKET/$prefix/current.json" --only-show-errors
           aws --endpoint-url "$S3_ENDPOINT" s3 cp "out/snapshots/$new.json" \
             "s3://$S3_BUCKET/$prefix/$new.json" --only-show-errors
+          # Mutable latest pointer for the Woodpecker cron deploy. The
+          # snapshot itself remains content-addressed and verified.
+          aws --endpoint-url "$S3_ENDPOINT" s3 cp out/current.json \
+            "s3://$S3_BUCKET/public-data/latest/current.json" --only-show-errors
+          aws --endpoint-url "$S3_ENDPOINT" s3 cp "out/snapshots/$new.json" \
+            "s3://$S3_BUCKET/public-data/latest/$new.json" --only-show-errors
           echo "S3_BASE=$S3_PUBLIC_BASE/$S3_BUCKET/$prefix" >> "$GITHUB_ENV"
       - name: Trigger the site production pipeline
         if: env.old != env.new
@@ -88,7 +94,7 @@ jobs:
           # A pipeline may still be running for the same repository; retry the
           # manual trigger instead of failing the data release.
           for attempt in $(seq 1 240); do
-            code="$(curl -sS -o trigger.json -w '%{http_code}' -X POST \
+            code="$(curl -sS --connect-timeout 8 --max-time 30 -o trigger.json -w '%{http_code}' -X POST \
               -H "Authorization: Bearer $WOODPECKER_TOKEN" \
               -H "Content-Type: application/json" \
               -d "$payload" \
@@ -103,4 +109,7 @@ jobs:
             fi
             sleep 15
           done
-          test "$code" = "200"
+          if [ "$code" != "200" ]; then
+            echo "::warning::site trigger did not start; the Woodpecker cron will pick up S3 latest"
+          fi
+          exit 0
