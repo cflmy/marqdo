@@ -50,20 +50,20 @@
       "path": "PUBLIC_SOURCE_MAP.json"
     }
   ],
-  "projected_tree_digest": "sha256:e9c934b4e886f7e65164f071b3908a3686752ebec9b42d1623f9c96a8d19e060",
+  "projected_tree_digest": "sha256:f46a6de8ebc558285af7afbd495661b4f0364b7c2deadaeb61833afb407e740c",
   "projection_policy_digest": "sha256:ecc8cb290ba975e07a5864f341dafdc6a352f6bf2e120a63b6e1d2c1b16360ca",
   "public_repository": "marqdo",
   "schema": "marqdo.public-source-map",
   "schema_version": 1,
   "source": {
-    "root_sha": "62430876dc849fa8fa4cdca0bfd45b5d1c987f5f"
+    "root_sha": "cc95e7e995dae215c44d495ba616ac0440117e45"
   },
   "transforms": [
     {
       "path": ".github/workflows/site-data.yml",
-      "projected_digest": "sha256:e871adf94a64ac77a9480b9d7dec13d6e348011e136bb213d0e42a72706e2aa0",
+      "projected_digest": "sha256:85b45f410c438f6d6f64fab903416e64e5607bee01ac9bceda4b1f5661cc94a6",
       "replacements": 1,
-      "source_digest": "sha256:12b8486ee67eba68d5afcd8d4353ab73072a94b6aa2032ec937cbaf9b9c79a85"
+      "source_digest": "sha256:661c6dd4a87991773c7b7214eae3d6bbd0027a2cf14c0dd6d944ca455c10cfb6"
     },
     {
       "path": "README.md",
@@ -73,9 +73,9 @@
     },
     {
       "path": "ci/public/workflows/site-data.yml",
-      "projected_digest": "sha256:e871adf94a64ac77a9480b9d7dec13d6e348011e136bb213d0e42a72706e2aa0",
+      "projected_digest": "sha256:85b45f410c438f6d6f64fab903416e64e5607bee01ac9bceda4b1f5661cc94a6",
       "replacements": 1,
-      "source_digest": "sha256:12b8486ee67eba68d5afcd8d4353ab73072a94b6aa2032ec937cbaf9b9c79a85"
+      "source_digest": "sha256:661c6dd4a87991773c7b7214eae3d6bbd0027a2cf14c0dd6d944ca455c10cfb6"
     },
     {
       "path": "docs/RELEASE-POLICY.md",
@@ -121,9 +121,9 @@
     },
     {
       "path": "scripts/project-release.py",
-      "projected_digest": "sha256:cc193eec567a88567b2b760561d09e8c62d6702f1a9f3e05be997a0faa80029f",
+      "projected_digest": "sha256:4b16c64ec99a23fab22f848b0c03f13eaa0f408fb8523524993fd287bc03c75a",
       "replacements": 1,
-      "source_digest": "sha256:b520579b7e5f67bd84221d16c5cc649990b4df895b8852b16972713ebd04a6dd"
+      "source_digest": "sha256:2565ce5b8abdb6ab7b7414a5b187f33904ea4a92624fc6d59623c775938b5eae"
     }
   ]
 }

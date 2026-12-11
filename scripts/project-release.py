@@ -94,7 +94,8 @@ def official_url(value, what: str) -> str:
     require(prefix == "https:", f"{what} must be https: {value!r}")
     require(not any(ch in value for ch in "%\\ "), f"{what} must not contain encoded/space paths")
     origin = value.split("/", 3)[:3]
-    require("/".join(origin) in (FORGE, CI, "https://marqdo.com"), f"{what} has a non-official origin: {value}")
+    require("/".join(origin) in (FORGE, CI, "https://marqdo.com", "https://github.com"),
+            f"{what} has a non-official origin: {value}")
     require(not value.endswith("/") or value.count("/") > 3, f"{what} must name a path")
     return value
 
@@ -562,7 +563,7 @@ def build_snapshot(acceptances: list[dict], report: dict, components: list[dict]
                     "sha256": asset["sha256"],
                     "target": asset["target"],
                     "kind": kind,
-                    "download_url": f"{FORGE}/{release['repository']}/releases/download/{release['tag']}/{asset['name']}",
+                    "download_url": f"https://github.com/{release['repository']}/releases/download/{release['tag']}/{asset['name']}",
                     "platform_status": asset_platform(kind, asset["target"]),
                     "runtime_requirements": (runtime_requirements(asset["target"])
                                              if kind == "archive" else []),
@@ -585,8 +586,8 @@ def build_snapshot(acceptances: list[dict], report: dict, components: list[dict]
                 "channel": channel_of(release_version),
                 "source_sha": release["source_sha"],
                 "published_at": utc_z(release["published_at"], "published_at"),
-                "release_url": f"{FORGE}/{release['repository']}/releases/tag/{release['tag']}",
-                "evidence_url": f"{FORGE}/{release['repository']}/releases/download/{release['tag']}/release-evidence.json",
+                "release_url": f"https://github.com/{release['repository']}/releases/tag/{release['tag']}",
+                "evidence_url": f"https://github.com/{release['repository']}/releases/download/{release['tag']}/release-evidence.json",
                 "evidence_sha256": release["index_sha256"],
                 "distribution_state": "available",
                 "integration_state": "accepted",

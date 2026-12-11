@@ -143,6 +143,11 @@ def main() -> int:
                 "assets": assets,
             }
         snapshot["releases"] = sorted(releases.values(), key=lambda row: row["release_id"])
+    for row in snapshot["releases"]:
+        urls = f"{row.get('release_url', '')} {row.get('evidence_url', '')} " + " ".join(
+            str(asset.get("download_url", "")) for asset in row.get("assets", []))
+        if "git.cflmy.cn" in urls:
+            raise SystemExit(f"{row['release_id']}: internal Gitea release URL is not a public source")
     snapshot["snapshot_revision"] = args.revision
     text = (json.dumps(snapshot, ensure_ascii=False, indent=2, sort_keys=True)
             + "\n").encode("utf-8")

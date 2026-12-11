@@ -10,7 +10,7 @@ on:
   repository_dispatch:
     types: [release-published]
   schedule:
-    - cron: "23 */6 * * *"
+    - cron: "*/15 * * * *"
 permissions:
   contents: write
 jobs:
