@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""Build deterministic release facts from the public GitHub channel.
+
+The legacy `reconcile-releases.py` required a Gitea/Woodpecker evidence index.
+The public release channel is GitHub Actions; this tool derives the same
+facts from the published release: tag -> source commit, release workflow run,
+and each asset's size/SHA-256 (GitHub's `digest` field). It emits the
+`marqdo.release-reconcile.v1` shape consumed by `project-release.py`, with a
+deterministic evidence digest over those facts.
+
+Read-only: it never tags, publishes, mirrors or edits a release.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+import base64
+
+GITHUB_API = "https://api.github.com"
+SHA = re.compile(r"[0-9a-f]{40}")
+DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
+TARGET = re.compile(r"(x86_64-unknown-linux-gnu|x86_64-pc-windows-msvc|aarch64-apple-darwin)")
+
+# public repository/tag prefix -> root component id
+COMPONENTS = {
+    "marqdo-cli": {"v": "cli"},
+    "marqdo-tool": {"knowledge-v": "knowledge", "view-v": "view", "lint-v": "lint", "prove-v": "prove"},
+    "marqdo-std": {"stdlib-v": "std-bundle"},
+    "marqdo-ext": {"web-design-v": "web-design", "web-preview-v": "web-preview"},
+}
+
+
+def fail(message: str) -> "NoReturn":
+    print(f"release-facts: FAIL: {message}", file=sys.stderr)
+    raise SystemExit(1)
+
+
+def request(path: str):
+    headers = {"User-Agent": "marqdo-release-facts/1",
+               "Accept": "application/vnd.github+json"}
+    token = os.environ.get("MARQDO_GITHUB_TOKEN")
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(GITHUB_API + path, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=120) as response:
+            return json.loads(response.read().decode() or "{}")
+    except urllib.error.HTTPError as error:
+        fail(f"HTTP {error.code} for {path}")
+
+
+def release_commit(repo: str, tag: str, target_commitish: str) -> str:
+    if isinstance(target_commitish, str) and SHA.fullmatch(target_commitish):
+        return target_commitish
+    ref = request(f"/repos/{os.environ.get('MARQDO_PUBLIC_OWNER', 'cflmy')}/{repo}/git/ref/tags/{urllib.parse.quote(tag)}")
+    obj = ref.get("object") or {}
+    if obj.get("type") == "tag":
+        peeled = request(f"/repos/{os.environ.get('MARQDO_PUBLIC_OWNER', 'cflmy')}/{repo}/git/tags/{obj.get('sha')}")
+        obj = peeled.get("object") or {}
+    sha = obj.get("sha")
+    if not isinstance(sha, str) or not SHA.fullmatch(sha):
+        fail(f"{repo} {tag}: cannot resolve the tag commit")
+    return sha
+
+
+def workflow_run(repo: str, sha: str) -> dict:
+    data = request(f"/repos/{os.environ.get('MARQDO_PUBLIC_OWNER', 'cflmy')}/{repo}/actions/runs"
+                   f"?head_sha={sha}&per_page=20")
+    runs = data.get("workflow_runs") if isinstance(data, dict) else None
+    for run in runs or []:
+        if run.get("name") == "release" and run.get("conclusion") == "success":
+            return run
+    return None
+
+
+def source_map_sha(repo: str, tag: str, component: str) -> str | None:
+    """Map the public release commit to the internal component commit."""
+    owner = os.environ.get("MARQDO_PUBLIC_OWNER", "cflmy")
+    path = f"/repos/{owner}/{repo}/contents/SOURCE_MAP.json?ref={urllib.parse.quote(tag)}"
+    try:
+        data = request(path)
+    except SystemExit:
+        return None
+    content = data.get("content") if isinstance(data, dict) else None
+    if not isinstance(content, str):
+        return None
+    try:
+        mapping = json.loads(base64.b64decode(content).decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return None
+    for item in mapping.get("components") or []:
+        if item.get("id") == component:
+            sha = item.get("source_sha")
+            if isinstance(sha, str) and SHA.fullmatch(sha):
+                return sha
+    return None
+
+
+def component_for(repo: str, tag: str) -> str | None:
+    table = COMPONENTS.get(repo)
+    if not table:
+        return None
+    for prefix, component in sorted(table.items(), key=lambda item: -len(item[0])):
+        if tag.startswith(prefix):
+            return component
+    return None
+
+
+def asset_rows(release: dict) -> list[dict]:
+    rows = []
+    for asset in release.get("assets") or []:
+        name = asset.get("name")
+        digest = asset.get("digest")
+        if not isinstance(name, str) or not isinstance(digest, str) or not DIGEST.fullmatch(digest):
+            fail(f"{release.get('tag_name')}: asset {name!r} has no sha256 digest")
+        target = TARGET.search(name)
+        rows.append({
+            "name": name,
+            "size": int(asset.get("size", 0)),
+            "sha256": digest.removeprefix("sha256:"),
+            "target": target.group(1) if target else "any",
+        })
+    if not rows:
+        fail(f"{release.get('tag_name')}: release has no assets")
+    return sorted(rows, key=lambda row: row["name"])
+
+
+def evidence_digest(repository: str, component: str, tag: str, source_sha: str,
+                    assets: list[dict], ci_url: str) -> str:
+    payload = {
+        "repository": repository,
+        "component_id": component,
+        "tag": tag,
+        "source_sha": source_sha,
+        "ci": {"url": ci_url},
+        "assets": assets,
+        "dependencies": [],
+    }
+    text = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repositories", required=True,
+                        help="comma separated public repository names")
+    parser.add_argument("--root-sha", required=True)
+    parser.add_argument("--out", required=True)
+    args = parser.parse_args(argv)
+    if not SHA.fullmatch(args.root_sha):
+        fail("--root-sha must be a full commit SHA")
+    owner = os.environ.get("MARQDO_PUBLIC_OWNER", "cflmy")
+    results = []
+    for repo in [item.strip() for item in args.repositories.split(",") if item.strip()]:
+        releases = request(f"/repos/{owner}/{repo}/releases?per_page=100")
+        if not isinstance(releases, list):
+            fail(f"{repo}: release listing is not a list")
+        for release in releases:
+            if release.get("draft"):
+                continue
+            tag = release.get("tag_name")
+            if not isinstance(tag, str):
+                continue
+            component = component_for(repo, tag)
+            if component is None:
+                continue
+            public_sha = release_commit(repo, tag, release.get("target_commitish"))
+            source_sha = source_map_sha(repo, tag, component) or public_sha
+            run = workflow_run(repo, public_sha)
+            if run is None:
+                continue
+            assets = asset_rows(release)
+            ci_url = run.get("html_url")
+            index = evidence_digest(f"cflmy/{repo}", component, tag, source_sha, assets, ci_url)
+            results.append({
+                "component": component,
+                "repository": f"cflmy/{repo}",
+                "tag": tag,
+                "status": "pending",
+                "published_at": release.get("published_at"),
+                "source_sha": source_sha,
+                "index_sha256": index,
+                "ci": {"url": ci_url},
+                "dependencies": [],
+                "assets": assets,
+            })
+    report = {
+        "schema": "marqdo.release-reconcile.v1",
+        "schema_version": 1,
+        "root_repository": "cflmy/marqdo",
+        "root_sha": args.root_sha,
+        "apply": False,
+        "scan_complete": True,
+        "scan_errors": {},
+        "results": sorted(results, key=lambda item: (item["repository"], item["tag"])),
+        "counts": {"results": len(results)},
+    }
+    with open(args.out, "w", encoding="utf-8") as handle:
+        json.dump(report, handle, ensure_ascii=False, indent=2, sort_keys=True)
+        handle.write("\n")
+    print(f"release-facts: {len(results)} release(s) verified")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
