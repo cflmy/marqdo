@@ -1,8 +1,8 @@
 {
   "schema": "marqdo.public-source-index",
   "schema_version": 1,
-  "source_root_sha": "3b33202ea756b251cd77db2c81848291b8a1fbd3",
-  "projection_policy_digest": "sha256:4fd5b81305461b6a8a8612edf2c42bf0acc0c1b43479981cff15ca020577319d",
+  "source_root_sha": "3b7863a10497660b90006c97cb3121b17fbea5ab",
+  "projection_policy_digest": "sha256:90dd6e0bccd40a1c0c1d333cbb16fb3239358e39011ca7800de7417cd694fe35",
   "repositories": [
     {
       "name": "marqdo-cli",

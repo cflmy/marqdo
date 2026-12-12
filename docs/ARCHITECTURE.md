@@ -49,7 +49,9 @@ marqdo                          # 根：治理 / 发行索引 / 公共投影 / �
 │   └── view/ knowledge/ prove/ lint/ conformance/
 └── apps/                       # marqdo-app 领域聚合（domain，release=none）
     ├── harness/                # marqdo-app-harness，kind=app，release=optional
-    └── site/                   # 官网部署仓，kind=app，source_visibility=internal
+    ├── site/                   # 官网部署
+    ├── dsh-cflmy-wiki/          # DSH 只读 Wiki 接入
+    └── dsh-marqdo/             # DSH 用户级 Marqdo 环境
 ```
 
 - **根**只登记 `cli` 与四个领域聚合；领域后代只在领域仓库自己的 `components.toml` 登记。根不再直接登记标准库、扩展、Tool 或应用叶。
@@ -60,7 +62,7 @@ marqdo                          # 根：治理 / 发行索引 / 公共投影 / �
 - **`planned` 纪律**：已有仓库可以通过 gitlink 固定已发布的开发提交。尚无提交的仓库登记在 内部迁移台账 `docs/MIGRATION.md`。组件通过联合验收后才晋升为 `active` 并登记实际 `entry`。将直属组件迁入领域时，在同一根候选转移清单和 gitlink，保证一个组件只有一个父级。
 - **聚合准入**：功能拆分须至少有一种独立价值（独立维护责任、显著不同依赖/安全/平台边界、独立版本与制品、可重复独立验收）。若两个仓库几乎每个 PR 都必须一起改动且接口未稳定，应先收敛合同或合并，不能无限拆分。
 
-**当前状态**（以 内部根 catalog `components.toml` 与 内部迁移台账 `docs/MIGRATION.md` 为准）：根有 `cli` 与 `std`、`ext`、`tool`、`app` 四个 active 领域。Std 有六个已交付源码的 active 组件（collections/data/fs/io/system/text）与三个 planned（core/encoding/net）；Ext 有 18 个 planned 扩展叶（http/regex/archive 已有源码的显式 Package）与 active 的 Web Design/Preview；Tool 的 view/knowledge/prove/lint/conformance 为 active；App 的 app-harness 与官网部署叶为 active。
+**当前状态**（以 内部根 catalog `components.toml` 与 内部迁移台账 `docs/MIGRATION.md` 为准）：根有 `cli` 与 `std`、`ext`、`tool`、`app` 四个 active 领域。Std 有六个已交付源码的 active 组件（collections/data/fs/io/system/text）与三个 planned（core/encoding/net）；Ext 有 18 个 planned 扩展叶（http/regex/archive 已有源码的显式 Package）与 active 的 Web Design/Preview；Tool 的 view/knowledge/prove/lint/conformance 为 active；应用领域的实际状态以该领域 catalog 为准。
 
 ## 公共源码投影
 
@@ -172,7 +174,7 @@ Web 的产品定义是**文档原生、可交互的前端设计原型及工程�
 | 独立产品 | 组件能独立构建；只有实际产品需要才创建新仓库 | 各级 |
 | 现行合同唯一 | 不引入旧协议 fallback、版本数组、旧语法探测；配对候选一次切换 | 各级 |
 | 默认安装规模 | 基础制品不引入可选 Tool/领域环境；体积、构建时间及依赖增长记录基线 | 根/Stdlib |
-| 范围控制 | 每个 PR 关联责任工单、复现与验收；无关重构拆独立任务 | 各级 |
+| 范围控制 | 提交记录说明责任、改动和验收；无关重构拆独立任务 | 各级 |
 
 每次架构变更须回答：谁是唯一责任方？是否必须新增公开边界？如何证明现有机制不足？能否在单仓修复？新功能能否独立测试？删除或替代了什么？回答不明确则不进入开发。
 

@@ -2,7 +2,9 @@
 
 本文件把 [marqdo#10](https://github.com/cflmy/marqdo/issues) 与 [marqdo#114](https://github.com/cflmy/marqdo/issues) 及既有架构/开发/迁移文档中的仓库组织要求整理为**可执行的仓库规范**，供主仓库、领域聚合仓和功能仓共同遵守。它不新建第二套权威：仓库身份仍以 `components.toml` + Git tree/gitlink + `.gitmodules` 为准，合同仍以各仓现行规范为准，流程细节以 [DEVELOPMENT.md](DEVELOPMENT.md)、[ARCHITECTURE.md](ARCHITECTURE.md)、[REPOSITORY-TASKS.md](REPOSITORY-TASKS.md)、内部迁移台账 `docs/MIGRATION.md` 为准。
 
-## 1. 目的：防膨胀，而不是少文件
+默认分支、提交方式和文档精简遵循[开发治理](development-governance.mq.md)。
+
+## 1. 仓库职责与规模
 
 建立子仓库的唯一理由是形成**明确职责、独立开发闭环和可追溯协作**；不是为了减少单仓文件数量。任何新增仓库、目录层级、合同、清单、构建入口或发布线都必须证明：
 
@@ -47,7 +49,7 @@
 └── docs/ 或 spec/            # 公开接口/合同/证据
 ```
 
-允许复用现有脚本名（如 `scripts/test.sh`、`scripts/acceptance.sh`、`scripts/package-tool.sh`），远程 CI 由根治理的 GitHub Actions 计划执行本仓入口，与发布权限分离。 `entry` 必须真实存在、可本地执行、非交互、默认无网络写副作用。构建产物、缓存、日志只写声明输出（如 `MARQDO_CI_OUT`），不得污染源码树；不得提交 `target/`、`dist/`、浏览器产物、凭证或本地绝对路径。
+允许复用现有脚本名（如 `scripts/test.sh`、`scripts/acceptance.sh`、`scripts/package-tool.sh`），公共组件的 CI 由根治理的 GitHub Actions 执行，与发布权限分离。 `entry` 必须真实存在、可本地执行、非交互、默认无网络写副作用。构建产物、缓存、日志只写声明输出（如 `MARQDO_CI_OUT`），不得污染源码树；不得提交 `target/`、`dist/`、浏览器产物、凭证或本地绝对路径。
 
 ## 5. `AGENTS.md` 规范
 
@@ -80,9 +82,9 @@
 - 每个 active 功能仓必须能在**全新临时目录独立 clone**、无父仓、无兄弟源码、无隐式 PATH/缓存的情况下完成声明的构建与测试；可从公开权威来源下载固定 SHA/摘要的依赖，冷安装阶段禁网。
 - 依赖 CLI 的组件用绝对 `MARQDO_BIN` 并验证相应 `SOURCE_SHA`/制品；需要外部 Bundle 时用显式 `MARQDO_STDLIB_DIR`，不得用它替代最终发行默认 Bundle 检查。
 - 工具链、镜像、锁文件、target、CI 脚本变化必须进入缓存 key；cache hit 不是 PASS；测试脚本与持有发布密钥的脚本分离。
-- 普通 push/PR 只做检查与回归；发布仅消费**准确同 SHA** 的受保护 tag/批准工作流；不得用历史 PASS、浮动分支或 tag 名代替。CI 权威只有 GitHub Actions（Woodpecker 已退出），公共 workflow 由根治理、经投影生成，功能仓不得用 nested `.github` 工作流接管顶层发布。
+- 公共组件的源码验收与发布分别留证。GitHub Actions 只发布与受保护 tag 或批准工作流同 SHA 的制品，公共 workflow 由根治理并经投影生成。官网沿用 Woodpecker 到 EdgeOne 的生产发布，DSH 插件由维护者在冻结提交上执行各自独立检查和 npm 发布，记录 tag、registry 的 gitHead 与制品摘要。
 - 正式发布必须记录：tag→完整 source SHA、真实 CI 证据、资产 basename/size/sha256、实际依赖身份、平台。发布后通知失败只重试通知，不重复发布或覆盖已公开资产。
-- 应用（`kind = "app"`）发行使用应用自身的 `mqdh-release.json` + `release-evidence.json`（`app.source_sha`、平台、归档 size/sha256、已测试运行时依赖 SHA）。根 `reconcile-releases.py` 对 app 发行走同一核验路径（tag→SHA、同 SHA GitHub Actions run/job、资产匿名逐字节回读、依赖与根 gitlink 一致），不得另建第二套发行协议；应用可以固定一个与产品版本不同的运行时发行版本。
+- MQDH 发行使用自己的 `mqdh-release.json` + `release-evidence.json`（`app.source_sha`、平台、归档 size/sha256、已测试运行时依赖 SHA）。根 `reconcile-releases.py` 对 app 发行走同一核验路径（tag→SHA、同 SHA GitHub Actions run/job、资产匿名逐字节回读、依赖与根 gitlink 一致），不得另建第二套发行协议；应用可以固定一个与产品版本不同的运行时发行版本。
 - 大资产（如应用归档）必须从公开 Release 匿名回读并核对 size/sha256；存储/CDN 吞吐不足时可用并发范围请求，但完整性只能由摘要判定，不得用“上传成功”代替回读。
 - 每个 release 只对应一个有效的根追踪 Issue；被后续发行取代的追踪任务在 Issue 中记录 `superseded` 原因后关闭，同一消费者不得并存两套“当前”上游任务。
 
@@ -95,7 +97,7 @@
 3. 消费者已对特定候选组合验证/接入；
 4. 领域或根主分支/正式发行已接受该组合。
 
-晋升顺序：组件提交 C2（组件 PR + 组件 CI）→ 领域提交 B2（领域 PR 更新子 gitlink + 领域验收）→ 根提交 A2（根 PR 更新领域 gitlink + 递归布局/受影响组合/冷安装）。先推送子仓提交，再更新父级 gitlink；父级 PR 只改计划中的 gitlink/catalog/证据，不夹带子仓源码。禁止自动合并、自动提升或把通知成功当作下游已处理。
+晋升顺序：组件提交与验收 C2 → 领域固定 gitlink 与验收 B2 → 根固定领域 gitlink 与递归验收 A2。先推子仓再更新父仓，父仓只接收职责范围内的 gitlink、catalog 和证据。
 
 ## 8. 单一事实源
 
@@ -104,7 +106,7 @@
 | 源码组合 | 根 Git tree 的 gitlink（递归）+ `.gitmodules` 权威远端 |
 | 仓库职责/依赖/影响 | 各级 `components.toml` 的 `kind/state/entry/requires/checks_with` |
 | 组件真实依赖 | 各仓 Cargo.lock/Cargo.toml、`marqdo.yaml`/`marqdo.lock`、现行 Tool/Bundle manifest |
-| 发布身份与资产 | GitHub 原始 Release/tag、发布证据与 SHA-256；镜像可用性单独记录 |
+| 发布身份与资产 | 公共组件用 GitHub 原始 Release/tag 和 SHA-256；DSH 插件用 npm registry、源码 tag 和制品摘要 |
 | CI 结果 | GitHub Actions 真实 workflow run/job 与同 SHA 证据 |
 | 推进/缺陷/搁置 | Gitea Issue/PR/评论（进度与一次性结论不进仓库文档） |
 | 证据唯一性 | 同一事实只保留一处权威（Release/接受记录/CI 日志）；`docs/evidence/` 只记当次执行细节，被取代时标注 `superseded` 并链接现行权威 |
@@ -128,7 +130,7 @@
 
 **新仓/激活**：唯一职责？现有仓为何不能承担？谁消费？entry/测试/证据/发布方式齐全？planned 未计入完成率？根 catalog 与 `.gitmodules` 一致？
 
-**子仓 PR**：只改本仓？未复制/越界？合同变更在唯一权威仓？依赖以固定身份验证？证据可复现？没有假 PASS/未验证声明？
+**子仓提交**：只改本仓？未复制/越界？合同变更在唯一权威仓？依赖以固定身份验证？证据可复现？没有假 PASS/未验证声明？
 
 **领域/根晋升**：只改计划 gitlink/catalog/证据？固定完整 SHA？递归布局通过？受影响消费者同候选通过？冷安装/回滚已记录？
 
@@ -138,7 +140,7 @@
 
 - 内部多仓，外部领域聚合：六个公共仓（`marqdo`、`marqdo-cli`、`marqdo-std`、`marqdo-ext`、`marqdo-tool`、`marqdo-app`）由根唯一投影器生成，**不为功能叶单独建镜像仓**。
 - 公共 tree 必须是普通源码树：无 gitlink、无私有远端、无凭证/私有路径/内部部署配置；每个公开仓带 `SOURCE_MAP.json` 记录内部源 SHA、源/投影 tree 摘要与转换摘要，且不包含自身 public commit SHA。
-- 官网部署叶 `app-site` 在应用 catalog 声明 `source_visibility = "internal"`。官网源码、gitlink、远端和条目均留在内部治理树，官网独立通过 Woodpecker 部署至 EdgeOne。公共组件资产仍由 GitHub Actions 构建和发布。
+- 官网与两个 DSH 插件在应用 catalog 声明 `source_visibility = "internal"`，源码、gitlink、远端与条目留在内部治理树。独立发布产物由官网与各 npm 包各自交付。
 - GitHub 与 Gitee 推送同一 commit 对象；Gitee 只镜像 GitHub Release 的原字节与 tag，不构建、不签名、不重新压缩、不覆盖冲突资产。
 - 公共 tag 使用组件发行工作流声明的格式，见 [发行政策](RELEASE-POLICY.md)。领域仓不产生隐式领域版本。
 - 普通用户路径不得依赖内部 Gitea、内部 CI 或私有网络；新增组件先进入内部领域 catalog，公开组件由投影器自动展开。
@@ -152,4 +154,4 @@
 
 ## 12. 例外与记录
 
-任何偏离本规范的例外（例如临时 planned 实现、平台限制、无法运行的 strict/perf 门禁）必须在工单/ADR 中记录：原因、责任者、复查日期、退出条件；不得以"先这样"长期沉积。规范本身变更走根仓库 PR + Issue/ADR，并同步模板与检查器。
+任何偏离本规范的例外（例如临时 planned 实现、平台限制、无法运行的 strict/perf 门禁）必须在工单/ADR 中记录：原因、责任者、复查日期、退出条件；不得以"先这样"长期沉积。规范变更更新根仓权威文稿、受影响的模板与检查器。

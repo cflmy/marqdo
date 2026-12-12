@@ -1,10 +1,12 @@
 # Marqdo 维护指引
 
+按[开发治理](docs/development-governance.mq.md)走单一默认主线。常规改动用清晰、已验证的提交直推，额外分支需开发者批准。持久知识更新到现有权威 Marqdo 文稿，临时过程记录留在工单或忽略目录。
+
 1. 先读 [智能体领取与交付工单](docs/DEVELOPMENT.md#智能体领取与交付工单)，用 [责任仓库](docs/REPOSITORY-TASKS.md)、[架构](docs/ARCHITECTURE.md) 与 catalog 确定唯一所有者。找代码、合同或验收入口时，先用 [知识索引](docs/KNOWLEDGE-INDEX.md) 查询文档与源码路径，再从窄范围读源码，不要从全仓搜索开始。
 2. 保留工作区已有改动。在责任仓围绕工单的最小复现、权威合同和验收修改；涉及公共语言语义在 CLI 走 ADR，Web 作者语义只在 [marqdo-ext 的作者合同](https://github.com/cflmy/marqdo-ext/blob/main/domains/web/docs/WEB-DESIGN.md) 走 ADR，Design/Preview 同候选验证。
-3. 组件独立 CI 与 C2→B2→A2 组合晋升分别记录。先推子仓，再更新精确 gitlink。GitHub Actions 是唯一权威 CI；用公共投影身份和实际 run/job 回写内部候选状态。
+3. 组件独立 CI 与 C2→B2→A2 组合晋升分别记录。先推子仓，再更新精确 gitlink。公共组件以 GitHub Actions 的实际 run/job 和公共投影身份为验收证据。
 4. Web 原型遵循现有语言与作者合同：解释有限、确定、离线。生产业务与真实网络、数据库、认证归目标应用；禁止新增 Web 核心语法、复制解析器、注入 HTML 或业务 JS。
-5. 发行合同及独立发行、根接受、镜像、官网投影边界见 [发行政策](docs/RELEASE-POLICY.md)。准备发版时可按 [使用 Wiki MCP 查阅开发资料](docs/DEVELOPMENT.md#使用-wiki-mcp-查阅开发资料) 读取操作手册，再核对本次工单、冻结候选与实际工作流。候选命令、FAIL/UNVERIFIED、进度与取代关系写在相应 Issue/PR。
+5. 发行合同及独立发行、根接受、镜像、官网投影边界见 [发行政策](docs/RELEASE-POLICY.md)。准备发版时可按 [使用 Wiki MCP 查阅开发资料](docs/DEVELOPMENT.md#使用-wiki-mcp-查阅开发资料) 读取操作手册，再核对本次工单、冻结候选与实际工作流。验收命令与结果写在提交或责任工单。
 
 ## 公共协议长期演进（强制）
 

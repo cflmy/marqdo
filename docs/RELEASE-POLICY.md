@@ -198,7 +198,7 @@ Bundle 记录的每个组件源 SHA = 根 gitlink；资产与 `release-evidence.
 
 ## 8. CI 与权限边界
 
-- 内部源码、Issue 与合并权威仍在自建 Gitea；**公共源码、官方 Release 与 CI/CD 只有一套实现**：GitHub Actions 是唯一构建/测试/打包/发布平台，GitHub 是原始 Release 渠道，Gitee 是同一字节的国内镜像。Woodpecker、Gitea Actions、Gitee Go 与任何第二远程构建均退出生产与候选验收。公共 runner 不持有 Gitea 凭证。
+- 内部源码、Issue 与合并权威仍在自建 Gitea；**公共源码、官方 Release 与 CI/CD 只有一套实现**：GitHub Actions 是唯一构建/测试/打包/发布平台，GitHub 是原始 Release 渠道，Gitee 是同一字节的国内镜像。官网部署和 DSH 插件的 npm 分发按[仓库规范](REPOSITORY-CONVENTIONS.md#6-独立-cicd-与证据)独立交付。公共 runner 不持有 Gitea 凭证。
 - Reconcile 只读核验并协调追踪 Issue，不合并、不推送、不扩大权限。
 - 发布权限、签名密钥与真实模型 Secret 只在受保护的 GitHub environment/维护者处；本政策不授予
   任何自动化发版权限。tag/Release 需要维护者在冻结 SHA 上明确批准；PR/fork 工作流
@@ -215,7 +215,7 @@ Bundle 记录的每个组件源 SHA = 根 gitlink；资产与 `release-evidence.
 
 ## 10. 变更与回滚
 
-- 本政策的修改走主仓库 PR；与既有 `docs/DEVELOPMENT.md`、组件发布文档冲突时以
+- 本政策由主仓库维护。与既有 `docs/DEVELOPMENT.md`、组件发布文档冲突时以
   本文为准，并同步修订冲突段落，不并行维护两套现行门禁。
 - 回滚使用新的根集成提交恢复上一组通过的 gitlink；不改写已发布 tag/资产。
 - 已接受范围出现安全/数据问题或证据失效时，先阻断源下载，再更新分发状态与

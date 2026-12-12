@@ -1,15 +1,15 @@
 # 开发、验收与发行
 
-生态采用**逐层候选晋升**：功能仓库修实现，领域聚合仓库固定组合并做领域验收，主仓库固定整个递归树并做生态验收。任何一层失败都停在该层，不让未验证组合进入受保护的分支；回退根 gitlink 即可复现上一个已接受组合，不重写子仓库历史。
+日常提交、分支与文档遵循[开发治理](development-governance.mq.md)。跨仓按组件、领域、根依次验证和固定提交，回退根 gitlink 可复现上一组已接受组合。
 
-**CI 权威只有 GitHub Actions**：内部 Gitea 保留源码、工单与合并权威；公共候选由唯一投影器 `scripts/project-source.py` 生成到 GitHub 公共仓后触发 Actions。内部候选状态核对 GitHub run/job 与公开映射，不使用 Woodpecker（已退出）或第二套构建平台。
+内部 Gitea 是源码和工单权威，公共组件由 GitHub Actions 验收。官网和 DSH 插件的独立交付按[仓库规范](REPOSITORY-CONVENTIONS.md#6-独立-cicd-与证据)执行。
 
 ## 智能体领取与交付工单
 
 1. 从工作目录的 `AGENTS.md` 起读沿途适用的指引，再看本仓 README、当前工单及较新的关联决策。用 [责任路由](REPOSITORY-TASKS.md) 和 catalog 确认第一个违反公开合同的所有者，核对当前工作树、分支和固定 SHA，保留已有修改。
 2. 按任务读取权威合同、最小复现、受影响实现和现有正反例；只有接口、依赖、安全、发布或现有证据无法解释现象时扩大阅读范围。找实现、合同或验收入口时先用[知识索引](KNOWLEDGE-INDEX.md)（`marqdo knowledge query`）取得文档与源码路径，再读实际源码；索引命中只是候选与证据定位。文档链接用于定位，明确依赖由相应合同、清单或判定规则给出。
-3. 在责任仓复用或创建工单，按 内部变更模板 `.gitea/ISSUE_TEMPLATE/change.md` 写清候选身份、最小复现、期望、范围、验收和消费者。追到上游阻塞时，在上游记录最小缺口，并在消费者工单写入组合回归条件。
-4. 先复现，再做最小修改，执行本仓实际入口及受影响消费者验收。给出精确 SHA、制品摘要、平台、命令、退出码、日志定位和未验证项。修改意图、公开合同、实现或验收标准时，在 PR 中写清各自的变化与依据；需要变更验收标准时保留原标准与变更决定的追溯。
+3. 按改动范围在提交或现有工单写清意图、复现和验收。需要正式追踪时使用内部变更模板 `.gitea/ISSUE_TEMPLATE/change.md`。追到上游阻塞时，在上游记录最小缺口，并在消费者工单写入组合回归条件。
+4. 先复现，再做最小修改，执行本仓实际入口及受影响消费者验收。给出精确 SHA、制品摘要、平台、命令、退出码、日志定位和未验证项。修改公开合同或验收标准时，在提交或责任工单中写清变化和依据；需要变更验收标准时保留原标准与变更决定的追溯。
 5. 工单以批准的现行合同和对应候选的实际证据结算。已完成的注明证据后关闭；部分交付的先创建或复用责任仓的可验收后续单，双向挂链后关闭旧单；被后续决定替代的标注生效依据，保留历史结论。未交付且仍有效的条件继续跟踪。进展记录放 Issue/PR 评论；稳定决策和可复现验收入口更新到唯一权威文档。
 
 ### 使用 Wiki MCP 查阅开发资料
@@ -66,11 +66,11 @@ CLI 投影与预算以 `spec/diagnostics.md` 为准；各组件只扩展自己�
 
 ```text
 功能提交 C2（功能仓库，通过组件 CI）
-  -> 领域 PR 将 gitlink 更新到 C2，通过领域 CI，形成 B2
-  -> 主仓库 PR 将领域 gitlink 更新到 B2，通过根递归校验与受影响组合验收，形成 A2
+  -> 领域提交固定 C2，通过领域验收，形成 B2
+  -> 主仓库提交固定 B2，通过递归校验与受影响组合验收，形成 A2
 ```
 
-- 子模块的 detached HEAD 只用于复现与集成；开发应在子仓库独立创建分支后推送，禁止 `git submodule update --remote` 在发布/验收中追踪浮动分支。
+- 在子仓库从默认分支最近的提交开发，验证后直接推送到该默认分支。父仓验收始终检出 gitlink 固定的 SHA。
 - 同一份公共合同切换需要多个组件同步变化时，在一个候选组合中提交整组 gitlink，配对候选联调通过后再晋升；不允许主分支出现半套协议。
 - 领域激活（planned → active）的门禁：参与激活的组件具备真实 `entry` 与候选提交，领域 `components.toml` 与 gitlink 一致，领域 CI 和根递归校验通过，Design/Preview 等有依赖关系的组件获得同候选证据。已发布的开发提交可先作为 `planned` 子模块固定。
 
@@ -137,7 +137,7 @@ bash scripts/integration.sh                # 生态候选：真实 CLI 制品 + 
 
 ## 自动化权限
 
-先实现人工触发与 PR/CI 门禁，不开发自动 Agent 管理平台。候选通知的授权校验由根 `scripts/candidate-notify.py` 承担：只接受规范化通知（仓库、类型、head/base SHA、CI 状态与 URL），校验仓库在根图远端允许列表内、提交在本地对象库可达、组件候选的 base 必须是 accepted 根图当前固定的 SHA、CI 为允许主机上的 success 且必须是 https；按 `(repository, head SHA)` 去重，拒绝重放，accepted 基线变化时标记 `revalidate` 并要求重跑门禁；影响范围复用 `scripts/impact.py`，无法确定时全量。校验器只输出计划（`auto_promote=false`、`auto_merge=false`、仅创建候选分支需人工评审），不合并、不推送、不扩权。Webhook 只作通知（记录仓库、完整 SHA、CI URL）；上级通过 API 验证存在性、审批与权限后再创建候选 PR，不得自动合入或提升权限。
+候选通知的授权校验由根 `scripts/candidate-notify.py` 承担：只接受规范化通知（仓库、类型、head/base SHA、CI 状态与 URL），校验仓库在根图远端允许列表内、提交在本地对象库可达、组件候选的 base 必须是 accepted 根图当前固定的 SHA、CI 为允许主机上的 success 且必须是 https；按 `(repository, head SHA)` 去重，拒绝重放，accepted 基线变化时标记 `revalidate` 并要求重跑门禁；影响范围复用 `scripts/impact.py`，无法确定时全量。校验器只输出计划（`auto_promote=false`、`auto_merge=false`、`create_candidate_branch=false`），不合并、不推送、不扩权。Webhook 只作通知（记录仓库、完整 SHA、CI URL）；维护者复核通知后可按最新主线接收固定候选。额外分支走开发者批准。
 
 经过授权的 webhook 入口由根 `scripts/webhook-adapter.py` 实现：先以仓库 webhook secret 校验 `X-Gitea-Signature`（HMAC-SHA256）原始 body，再只接受 `push`（非删除）与 `pull_request`（opened/synchronized/reopened）事件；仓库必须来自 accepted 根图的远端允许列表，base 使用 accepted 图当前固定 SHA（payload base 只作 hint），CI 聚合要求至少一个状态且全部 success、URL 为允许 CI 主机上的 https。校验通过后交给同一 `candidate-notify.py` 做可达性/去重/重放/基线重验与影响分析，输出计划（不合并、不推送、不建 PR）。通知丢失的恢复由同一脚本 `--reconcile` 承担：扫描允许列表仓库的开放 PR 与 head statuses，对未入账的成功候选执行同一验证（幂等状态文件，重复运行只报 duplicate）；API transient 错误有限退避重试，401/403 立即失败，不把触发成功当作下游已处理。外部不可信 PR、未批准 gitlink 或脚本不得在拥有跨仓库写权限/发版密钥的 runner 中运行；区分只读 checkout/test token、受限 issue/PR token、受保护发布权限。日志不得输出凭证、完整 Analysis 或生产 API key。
 

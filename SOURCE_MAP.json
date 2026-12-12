@@ -50,13 +50,13 @@
       "path": "PUBLIC_SOURCE_MAP.json"
     }
   ],
-  "projected_tree_digest": "sha256:ab1f809a4f18c8cd31ee8c606b8a392e9d7b8a227df62c6dff6f0c616fa0c55d",
-  "projection_policy_digest": "sha256:4fd5b81305461b6a8a8612edf2c42bf0acc0c1b43479981cff15ca020577319d",
+  "projected_tree_digest": "sha256:cc39ade422290be1c1eac772bc9ff5b1ee17d5a4c3c75472a5753974f9ac13db",
+  "projection_policy_digest": "sha256:90dd6e0bccd40a1c0c1d333cbb16fb3239358e39011ca7800de7417cd694fe35",
   "public_repository": "marqdo",
   "schema": "marqdo.public-source-map",
   "schema_version": 1,
   "source": {
-    "root_sha": "3b33202ea756b251cd77db2c81848291b8a1fbd3"
+    "root_sha": "3b7863a10497660b90006c97cb3121b17fbea5ab"
   },
   "transforms": [
     {
@@ -67,21 +67,21 @@
     },
     {
       "path": "docs/RELEASE-POLICY.md",
-      "projected_digest": "sha256:91f8727da5ec79d1b96eb16311cb73da13a731fa804e83e2e758ec588f7fe84d",
+      "projected_digest": "sha256:e10261d30d3acbf6b9c8cf019581511b2504e24395df0e46f4c2049a26e295e3",
       "replacements": 2,
-      "source_digest": "sha256:ead3ebfe523754bc6563463cf4e62afbb00af6549aa196742cb97095bf352632"
+      "source_digest": "sha256:d6d5b87ad478f9a8726af8b9508cfc4a21a7d0cb1e802b1a1c49e137438e2e4d"
     },
     {
       "path": "docs/REPOSITORY-CONVENTIONS.md",
-      "projected_digest": "sha256:09f26f4c011cfae0c2ad8d3664e9cd6fddef8b84cd5ea294a9a10e859de15fb4",
+      "projected_digest": "sha256:095b329268be690ea4d3c7fd999be075e236c111f896d5d4ec703ceb3c22dad4",
       "replacements": 3,
-      "source_digest": "sha256:da3a6429e82f07e22b1032f739c7b79d997d874addccd54f0a11f05e6c4ffd11"
+      "source_digest": "sha256:e7c2c1bd27b911f4444ab362fc3947d78b602a295363cc58417b5a879a0fe3db"
     },
     {
       "path": "docs/REPOSITORY-TASKS.md",
-      "projected_digest": "sha256:22e23477463f43219fdb65df303e65eeb5d0f8962cbc841b95f9b1221fb78dc7",
+      "projected_digest": "sha256:f13dd625330ff4d196512f5a41f838e20112bb84fa91049a0a98fe7e47b24690",
       "replacements": 1,
-      "source_digest": "sha256:e6269fda2922f63ad60e294d141c8a1f560ef323096a50cb166031f365f3bc6a"
+      "source_digest": "sha256:e92840e3f28f8db0eb8a680b00ca753366410978970d6d893dbf1669a7f173a2"
     },
     {
       "path": "docs/adr/0001-hierarchical-ecosystem-and-web-domain.md",
