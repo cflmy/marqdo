@@ -48,7 +48,8 @@ marqdo                          # 根：治理 / 发行索引 / 公共投影 / �
 ├── tools/                      # marqdo-tool 领域聚合（domain，release=none）
 │   └── view/ knowledge/ prove/ lint/ conformance/
 └── apps/                       # marqdo-app 领域聚合（domain，release=none）
-    └── harness/                # marqdo-app-harness，kind=app，release=optional
+    ├── harness/                # marqdo-app-harness，kind=app，release=optional
+    └── site/                   # 官网部署仓，kind=app，source_visibility=internal
 ```
 
 - **根**只登记 `cli` 与四个领域聚合；领域后代只在领域仓库自己的 `components.toml` 登记。根不再直接登记标准库、扩展、Tool 或应用叶。
@@ -59,7 +60,7 @@ marqdo                          # 根：治理 / 发行索引 / 公共投影 / �
 - **`planned` 纪律**：已有仓库可以通过 gitlink 固定已发布的开发提交。尚无提交的仓库登记在 内部迁移台账 `docs/MIGRATION.md`。组件通过联合验收后才晋升为 `active` 并登记实际 `entry`。将直属组件迁入领域时，在同一根候选转移清单和 gitlink，保证一个组件只有一个父级。
 - **聚合准入**：功能拆分须至少有一种独立价值（独立维护责任、显著不同依赖/安全/平台边界、独立版本与制品、可重复独立验收）。若两个仓库几乎每个 PR 都必须一起改动且接口未稳定，应先收敛合同或合并，不能无限拆分。
 
-**当前状态**（以 内部根 catalog `components.toml` 与 内部迁移台账 `docs/MIGRATION.md` 为准）：根有 `cli` 与 `std`、`ext`、`tool`、`app` 四个 active 领域。Std 有六个已交付源码的 active 组件（collections/data/fs/io/system/text）与三个 planned（core/encoding/net）；Ext 有 18 个 planned 扩展叶（http/regex/archive 已有源码的显式 Package）与 active 的 Web Design/Preview；Tool 的 view/knowledge/prove/lint/conformance 为 active；App 的 app-harness 为 active 产品叶。
+**当前状态**（以 内部根 catalog `components.toml` 与 内部迁移台账 `docs/MIGRATION.md` 为准）：根有 `cli` 与 `std`、`ext`、`tool`、`app` 四个 active 领域。Std 有六个已交付源码的 active 组件（collections/data/fs/io/system/text）与三个 planned（core/encoding/net）；Ext 有 18 个 planned 扩展叶（http/regex/archive 已有源码的显式 Package）与 active 的 Web Design/Preview；Tool 的 view/knowledge/prove/lint/conformance 为 active；App 的 app-harness 与官网部署叶为 active。
 
 ## 公共源码投影
 

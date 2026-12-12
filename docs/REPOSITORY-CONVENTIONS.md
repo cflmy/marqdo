@@ -138,9 +138,10 @@
 
 - 内部多仓，外部领域聚合：六个公共仓（`marqdo`、`marqdo-cli`、`marqdo-std`、`marqdo-ext`、`marqdo-tool`、`marqdo-app`）由根唯一投影器生成，**不为功能叶单独建镜像仓**。
 - 公共 tree 必须是普通源码树：无 gitlink、无私有远端、无凭证/私有路径/内部部署配置；每个公开仓带 `SOURCE_MAP.json` 记录内部源 SHA、源/投影 tree 摘要与转换摘要，且不包含自身 public commit SHA。
+- 官网部署叶 `app-site` 在应用 catalog 声明 `source_visibility = "internal"`。官网源码、gitlink、远端和条目均留在内部治理树，官网独立通过 Woodpecker 部署至 EdgeOne。公共组件资产仍由 GitHub Actions 构建和发布。
 - GitHub 与 Gitee 推送同一 commit 对象；Gitee 只镜像 GitHub Release 的原字节与 tag，不构建、不签名、不重新压缩、不覆盖冲突资产。
 - 公共 tag 使用组件发行工作流声明的格式，见 [发行政策](RELEASE-POLICY.md)。领域仓不产生隐式领域版本。
-- 普通用户路径不得依赖内部 Gitea、内部 CI 或私有网络；新增组件先进入内部领域 catalog，公共投影自动展开。
+- 普通用户路径不得依赖内部 Gitea、内部 CI 或私有网络；新增组件先进入内部领域 catalog，公开组件由投影器自动展开。
 
 ## 11. 工具与检查
 

@@ -330,7 +330,7 @@ def load_components(repo: Path, revision: str) -> tuple[list[dict], dict[str, st
     seen: set[str] = set()
 
     def walk(path: Path, sha: str, depth: int) -> None:
-        catalog = impact.read_catalog(path, sha, "root" if depth == 0 else path.name)
+        catalog = impact.public_components(impact.read_catalog(path, sha, "root" if depth == 0 else path.name))
         entries = impact.tree_entries(path, sha)
         urls = impact.submodule_urls(path, sha)
         for component in catalog:
@@ -944,7 +944,7 @@ def main(argv: list[str]) -> int:
                 include_independent=args.include_independent_releases,
                 independent_repositories=set(args.independent_repository or []))
         result = write_outputs(args.out_dir, snapshot, args.revision, verified_at, previous=args.previous_public_data)
-    except ProjectionError as error:
+    except (impact.ImpactError, ProjectionError) as error:
         print(f"project-release: {error}", file=sys.stderr)
         return 1
     print(json.dumps({"schema": "marqdo.public-release-projection.v1",
