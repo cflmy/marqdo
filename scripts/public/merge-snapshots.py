@@ -127,6 +127,11 @@ def main() -> int:
         facts = read_json(args.facts)
         components = {row["id"] for row in snapshot["components"]}
         releases = {row["release_id"]: row for row in snapshot["releases"]}
+        retained_releases = {
+            member["release_id"]
+            for offer in snapshot["offers"]
+            for member in offer["components"]
+        }
         for entry in facts.get("results", []):
             component = entry.get("component")
             if component not in components:
@@ -135,6 +140,11 @@ def main() -> int:
             if not isinstance(version, str):
                 continue
             rid = f"{component}-{version}"
+            # A verified independent release may refresh discovery metadata.
+            # Accepted or offered releases carry the exact dependency assets
+            # of the acceptance projection, including evidence attachments.
+            if rid in retained_releases or releases.get(rid, {}).get("integration_state") == "accepted":
+                continue
             assets = []
             for asset in entry.get("assets", []):
                 name = asset.get("name", "")
