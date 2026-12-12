@@ -13,18 +13,33 @@ on:
     - cron: "*/15 * * * *"
 permissions:
   contents: write
+concurrency:
+  group: site-data
+  cancel-in-progress: false
 jobs:
   project:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Read the current production snapshot
+      - name: Read the production and staged snapshots
         run: |
           set -euo pipefail
-          mkdir -p prev/snapshots
-          curl -fsS https://marqdo.com/data/current.json -o prev/current.json
-          sha="$(jq -er .sha256 prev/current.json)"
-          curl -fsS "https://marqdo.com/data/snapshots/$sha.json" -o "prev/snapshots/$sha.json"
+          mkdir -p production/snapshots staged/snapshots
+          latest="https://s3.cflmy.cn/marqdo/public-data/latest"
+          curl -fsS --retry 3 --max-time 45 https://marqdo.com/data/current.json -o production/current.json
+          sha="$(jq -er '.sha256 | select(test("^[a-f0-9]{64}$"))' production/current.json)"
+          curl -fsS --retry 3 --max-time 45 "https://marqdo.com/data/snapshots/$sha.json" -o "production/snapshots/$sha.json"
+          status="$(curl -sS --retry 3 --max-time 45 -o staged/current.json -w '%{http_code}' "$latest/current.json")"
+          case "$status" in
+            200)
+              sha="$(jq -er '.sha256 | select(test("^[a-f0-9]{64}$"))' staged/current.json)"
+              curl -fsS --retry 3 --max-time 45 "$latest/$sha.json" -o "staged/snapshots/$sha.json"
+              echo 'PREVIOUS_DATA=staged' >> "$GITHUB_ENV"
+              echo 'STAGED_DATA_EXISTS=true' >> "$GITHUB_ENV"
+              ;;
+            404) echo 'PREVIOUS_DATA=production' >> "$GITHUB_ENV" ;;
+            *) echo "::error::S3 latest pointer returned HTTP $status"; exit 1 ;;
+          esac
       - name: Build verified public release facts
         env:
           MARQDO_GITHUB_TOKEN: ${{ github.token }}
@@ -36,15 +51,24 @@ jobs:
       - name: Merge accepted and independent releases
         run: |
           set -euo pipefail
+          revision="$(jq -ser '(map(.revision) | max) + 1' production/current.json "$PREVIOUS_DATA/current.json")"
           python3 scripts/public/merge-snapshots.py \
-            --accepted prev --previous prev --facts facts.json \
-            --out out --verified-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --revision 0
+            --accepted production --previous "$PREVIOUS_DATA" --facts facts.json \
+            --out out --verified-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --revision "$revision"
           new="$(jq -er .sha256 out/current.json)"
-          old="$(jq -er .sha256 prev/current.json)"
-          echo "old=$old" >> "$GITHUB_ENV"
+          old="$(jq -er .sha256 "$PREVIOUS_DATA/current.json")"
+          jq -S 'del(.snapshot_revision)' "$PREVIOUS_DATA/snapshots/$old.json" > previous-content.json
+          jq -S 'del(.snapshot_revision)' "out/snapshots/$new.json" > candidate-content.json
+          staged_revision="$(jq -er .revision "$PREVIOUS_DATA/current.json")"
+          if [ "${STAGED_DATA_EXISTS:-}" = true ] && [ "$staged_revision" -eq "$((revision - 1))" ] \
+              && cmp -s previous-content.json candidate-content.json; then
+            echo 'data_changed=false' >> "$GITHUB_ENV"
+          else
+            echo 'data_changed=true' >> "$GITHUB_ENV"
+          fi
           echo "new=$new" >> "$GITHUB_ENV"
       - name: Publish the immutable data release
-        if: env.old != env.new
+        if: env.data_changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -56,60 +80,27 @@ jobs:
             --notes "Public release projection for the website (GitHub facts only; no Gitea release source)." \
             --prerelease
       - name: Upload the projection to S3
-        if: env.old != env.new
+        if: env.data_changed == 'true'
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_KEY }}
           AWS_DEFAULT_REGION: us-east-1
           S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
           S3_BUCKET: ${{ secrets.S3_BUCKET }}
-          S3_PUBLIC_BASE: ${{ secrets.S3_PUBLIC_BASE }}
         run: |
           set -euo pipefail
           pip install --quiet awscli
           prefix="public-data/$tag"
-          aws --endpoint-url "$S3_ENDPOINT" s3 cp out/current.json \
-            "s3://$S3_BUCKET/$prefix/current.json" --only-show-errors
           aws --endpoint-url "$S3_ENDPOINT" s3 cp "out/snapshots/$new.json" \
             "s3://$S3_BUCKET/$prefix/$new.json" --only-show-errors
-          # Mutable latest pointer for the Woodpecker cron deploy. The
-          # snapshot itself remains content-addressed and verified.
           aws --endpoint-url "$S3_ENDPOINT" s3 cp out/current.json \
-            "s3://$S3_BUCKET/public-data/latest/current.json" --only-show-errors
+            "s3://$S3_BUCKET/$prefix/current.json" --only-show-errors
+          # The site polls latest. Publish the immutable object before making
+          # it reachable through the mutable pointer.
           aws --endpoint-url "$S3_ENDPOINT" s3 cp "out/snapshots/$new.json" \
             "s3://$S3_BUCKET/public-data/latest/$new.json" --only-show-errors
-          echo "S3_BASE=$S3_PUBLIC_BASE/$S3_BUCKET/$prefix" >> "$GITHUB_ENV"
-      - name: Trigger the site production pipeline
-        if: env.old != env.new
-        env:
-          WOODPECKER_TOKEN: ${{ secrets.WOODPECKER_TOKEN }}
-          S3_PUBLIC_BASE: ${{ secrets.S3_PUBLIC_BASE }}
-          S3_BUCKET: ${{ secrets.S3_BUCKET }}
-        run: |
-          set -euo pipefail
-          base="${S3_PUBLIC_BASE:-https://s3.cflmy.cn}/${S3_BUCKET:-marqdo}/public-data/$tag"
-          root="$(jq -er .root_source_sha "out/snapshots/$new.json")"
-          payload="$(jq -nc --arg r "$root" --arg b "$base" \
-            '{branch:"main",variables:{MARQDO_DATA_ROOT_SHA:$r,MARQDO_DATA_RELEASE:$b}}')"
-          # A pipeline may still be running for the same repository; retry the
-          # manual trigger instead of failing the data release.
-          for attempt in $(seq 1 240); do
-            code="$(curl -sS --connect-timeout 8 --max-time 30 -o trigger.json -w '%{http_code}' -X POST \
-              -H "Authorization: Bearer $WOODPECKER_TOKEN" \
-              -H "Content-Type: application/json" \
-              -d "$payload" \
-              "https://github.com/cflmy/marqdo/actions")"
-            if [ "$code" = "200" ]; then
-              cat trigger.json
-              break
-            fi
-            if [ "$code" != "422" ] && [ "$code" != "409" ]; then
-              cat trigger.json >&2
-              exit 1
-            fi
-            sleep 15
-          done
-          if [ "$code" != "200" ]; then
-            echo "::warning::site trigger did not start; the Woodpecker cron will pick up S3 latest"
-          fi
-          exit 0
+          curl -fsS --retry 3 --max-time 45 \
+            "https://s3.cflmy.cn/marqdo/public-data/latest/$new.json" -o uploaded-snapshot.json
+          printf '%s  uploaded-snapshot.json\n' "$new" | sha256sum --check
+          aws --endpoint-url "$S3_ENDPOINT" s3 cp out/current.json \
+            "s3://$S3_BUCKET/public-data/latest/current.json" --only-show-errors

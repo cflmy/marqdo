@@ -1,6 +1,6 @@
 # 责任仓库与工单入口
 
-从根 catalog（内部 `components.toml`）和各领域的 catalog 找组件、直接依赖与验收入口，用 Git tree 和各层 `.gitmodules` 确认固定提交与权威远端。职责边界见 [架构](ARCHITECTURE.md)，历史改名见内部迁移台账 `docs/MIGRATION.md`。
+从根 catalog（内部 `components.toml`）和各领域的 catalog 找组件、直接依赖与验收入口，用 Git tree 和各层 `.gitmodules` 确认固定提交与权威远端。先查[知识索引](KNOWLEDGE-INDEX.md)定位相关合同与源码路径，再进入具体仓库。职责边界见 [架构](ARCHITECTURE.md)，历史改名见内部迁移台账 `docs/MIGRATION.md`。
 
 | 责任仓库 | 接收的工单 |
 | --- | --- |

@@ -24,7 +24,7 @@ Marqdo 的**内部源码权威**是自建 Git（内部地址不对公共开放�
 - **协议身份**（`marqdo.analysis`、`marqdo.observation`、`marqdo.cli-tool`、`marqdo.environment`、`marqdo.diagnostic`）命名唯一现行合同，制品不携带 `schema_version`、`api_revision`、`generation` 或递增 revision；
 - **能力身份**（如 `marqdo.diagnostic.guidance`）表达可独立消费的语义；普通能力增长只新增身份与测试，不改变协议身份，不要求无关组件迁移或重新发行。
 
-Value Wire、插件 C ABI、Provider manifest、package lock、Markdown profile 保留各自独立的布局/格式标识；它们不是协议代际，也不用于协议协商。扩展使用唯一有界 wrapper（挂载点白名单、`{critical,data}`、稳定命名、预算）；核心字段严格校验，未知非关键扩展可安全忽略，未知关键扩展必须拒绝相关操作。能力报告来自 CLI 当前构建/安装事实（`inspect --environment --json`，形如 `{features}`），Tool manifest 只用“协议身份 + 精确能力列表”声明真实依赖，不允许版本猜测、协议探测或旧解码 fallback；版本化旧制品明确拒绝。
+Value Wire、插件 C ABI、Provider manifest、package lock、Markdown profile 保留各自独立的布局/格式标识；它们不是协议代际，也不用于协议协商。根治理/发行记录（`docs/release-acceptance/*.json`、公共快照、reconcile 报告、`SOURCE_MAP.json` 等）是各自校验器所有的版本化数据制品，其 `schema_version` 不属于公共协议，也不参与协议协商或兼容读取。扩展使用唯一有界 wrapper（挂载点白名单、`{critical,data}`、稳定命名、预算）；核心字段严格校验，未知非关键扩展可安全忽略，未知关键扩展必须拒绝相关操作。能力报告来自 CLI 当前构建/安装事实（`inspect --environment --json`，形如 `{features}`），Tool manifest 只用“协议身份 + 精确能力列表”声明真实依赖，不允许版本猜测、协议探测或旧解码 fallback；版本化旧制品明确拒绝。
 
 权威规范与决策在责任仓：CLI `spec/protocol-evolution.md` + ADR-0077（取代 ADR-0075 的代际模型）；各组件只引用并补充自己的独立能力合同，根不建立第二套协议、注册服务或运行时。能力扩张的影响范围、基线兼容矩阵与独立发行规则见 [开发流程](DEVELOPMENT.md#公共协议变更与能力扩展)；可操作诊断作为同一模型的首个官方能力，见 [诊断第一原则](DIAGNOSTICS-PRINCIPLE.md)。
 
@@ -59,7 +59,7 @@ marqdo                          # 根：治理 / 发行索引 / 公共投影 / �
 - **`planned` 纪律**：已有仓库可以通过 gitlink 固定已发布的开发提交。尚无提交的仓库登记在 内部迁移台账 `docs/MIGRATION.md`。组件通过联合验收后才晋升为 `active` 并登记实际 `entry`。将直属组件迁入领域时，在同一根候选转移清单和 gitlink，保证一个组件只有一个父级。
 - **聚合准入**：功能拆分须至少有一种独立价值（独立维护责任、显著不同依赖/安全/平台边界、独立版本与制品、可重复独立验收）。若两个仓库几乎每个 PR 都必须一起改动且接口未稳定，应先收敛合同或合并，不能无限拆分。
 
-**当前状态**（以 内部根 catalog `components.toml` 与 内部迁移台账 `docs/MIGRATION.md` 为准）：根有 `cli` 与 `std`、`ext`、`tool`、`app` 四个 active 领域。Std 有六个已交付源码的 active 组件（collections/data/fs/io/system/text）与三个 planned（core/encoding/net）；Ext 有 18 个扩展叶（http/regex/archive 为已交付源码的显式 Package）与 active 的 Web Design/Preview；Tool 的 view/knowledge/prove/lint/conformance 为 active；App 的 app-harness 为 active 产品叶。
+**当前状态**（以 内部根 catalog `components.toml` 与 内部迁移台账 `docs/MIGRATION.md` 为准）：根有 `cli` 与 `std`、`ext`、`tool`、`app` 四个 active 领域。Std 有六个已交付源码的 active 组件（collections/data/fs/io/system/text）与三个 planned（core/encoding/net）；Ext 有 18 个 planned 扩展叶（http/regex/archive 已有源码的显式 Package）与 active 的 Web Design/Preview；Tool 的 view/knowledge/prove/lint/conformance 为 active；App 的 app-harness 为 active 产品叶。
 
 ## 公共源码投影
 

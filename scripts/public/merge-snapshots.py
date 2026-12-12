@@ -13,6 +13,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
+import sys
 from pathlib import Path
 
 
@@ -26,10 +28,35 @@ def read_json(path: Path) -> dict:
 def load(directory: Path) -> tuple[dict, dict]:
     pointer = read_json(directory / "current.json")
     name = pointer.get("sha256")
-    if not isinstance(name, str) or len(name) != 64:
-        raise SystemExit(f"{directory}: invalid pointer sha256")
-    snapshot = read_json(directory / "snapshots" / f"{name}.json")
+    if (not isinstance(name, str) or not re.fullmatch(r"[a-f0-9]{64}", name)
+            or pointer.get("snapshot") != f"/data/snapshots/{name}.json"):
+        raise SystemExit(f"{directory}: invalid snapshot identity in current.json")
+    path = directory / "snapshots" / f"{name}.json"
+    body = path.read_bytes()
+    if hashlib.sha256(body).hexdigest() != name:
+        raise SystemExit(f"{path}: snapshot bytes do not match current.json sha256")
+    snapshot = json.loads(body)
+    if (not isinstance(snapshot, dict) or snapshot.get("schema_version") != 1
+            or pointer.get("schema_version") != 1 or type(pointer.get("revision")) is not int
+            or pointer["revision"] < 0 or snapshot.get("snapshot_revision") != pointer["revision"]):
+        raise SystemExit(f"{path}: snapshot revision does not match a valid current.json")
     return pointer, snapshot
+
+
+def offer_problem(offer: dict, assets_by_release: dict[str, set[str]]) -> str | None:
+    dependencies = set()
+    for member in offer["components"]:
+        release_id = member["release_id"]
+        if release_id not in assets_by_release:
+            return f"missing release {release_id}"
+        for asset_id in member["asset_ids"]:
+            if asset_id not in assets_by_release[release_id]:
+                return f"asset {asset_id} is absent from dependency {release_id}"
+            dependencies.add(asset_id)
+    for asset_id in offer["primary_asset_ids"]:
+        if asset_id not in dependencies:
+            return f"primary asset {asset_id} is absent from the offer dependencies"
+    return None
 
 
 def merge(accepted: dict, previous: dict) -> dict:
@@ -40,12 +67,21 @@ def merge(accepted: dict, previous: dict) -> dict:
     releases = {row["release_id"]: row for row in previous.get("releases", [])
                 if str(row.get("release_url", "")).startswith("https://github.com/")}
     releases.update({row["release_id"]: row for row in accepted.get("releases", [])})
-    asset_ids = {asset["asset_id"] for row in releases.values()
-                 for asset in row.get("assets", [])}
-    offers = [offer for offer in previous.get("offers", [])
-              if offer.get("product") not in accepted_products
-              and all(asset in asset_ids for asset in offer.get("primary_asset_ids", []))]
-    offers += accepted.get("offers", [])
+    assets_by_release = {rid: {asset["asset_id"] for asset in row["assets"]}
+                         for rid, row in releases.items()}
+    offers = []
+    for offer in accepted.get("offers", []):
+        if problem := offer_problem(offer, assets_by_release):
+            raise SystemExit(f"Accepted offer {offer['offer_id']}: {problem}. "
+                             "Regenerate the accepted projection from its release evidence.")
+        offers.append(offer)
+    for offer in previous.get("offers", []):
+        if offer["product"] in accepted_products:
+            continue
+        if problem := offer_problem(offer, assets_by_release):
+            print(f"Skipping previous offer {offer['offer_id']}: {problem}", file=sys.stderr)
+            continue
+        offers.append(offer)
     offer_ids = {offer["offer_id"] for offer in offers}
     recommendations = [item for item in previous.get("recommendations", [])
                        if item.get("product") not in accepted_products
@@ -84,11 +120,8 @@ def main() -> int:
     parser.add_argument("--facts", type=Path,
                         help="verified public release facts to append as pending rows")
     args = parser.parse_args()
-    accepted_pointer, accepted = load(args.accepted)
-    previous_pointer, previous = load(args.previous)
-    if accepted_pointer.get("revision") != previous_pointer.get("revision"):
-        # Revision is caller-controlled; the accepted projection is the base.
-        pass
+    _, accepted = load(args.accepted)
+    _, previous = load(args.previous)
     snapshot = merge(accepted, previous)
     if args.facts:
         facts = read_json(args.facts)

@@ -1,6 +1,6 @@
 # Marqdo 维护指引
 
-1. 先读 [智能体领取与交付工单](docs/DEVELOPMENT.md#智能体领取与交付工单)，用 [责任仓库](docs/REPOSITORY-TASKS.md)、[架构](docs/ARCHITECTURE.md) 与 catalog 确定唯一所有者。
+1. 先读 [智能体领取与交付工单](docs/DEVELOPMENT.md#智能体领取与交付工单)，用 [责任仓库](docs/REPOSITORY-TASKS.md)、[架构](docs/ARCHITECTURE.md) 与 catalog 确定唯一所有者。找代码、合同或验收入口时，先用 [知识索引](docs/KNOWLEDGE-INDEX.md) 查询文档与源码路径，再从窄范围读源码，不要从全仓搜索开始。
 2. 保留工作区已有改动。在责任仓围绕工单的最小复现、权威合同和验收修改；涉及公共语言语义在 CLI 走 ADR，Web 作者语义只在 [marqdo-ext 的作者合同](https://github.com/cflmy/marqdo-ext/blob/main/domains/web/docs/WEB-DESIGN.md) 走 ADR，Design/Preview 同候选验证。
 3. 组件独立 CI 与 C2→B2→A2 组合晋升分别记录。先推子仓，再更新精确 gitlink。GitHub Actions 是唯一权威 CI；用公共投影身份和实际 run/job 回写内部候选状态。
 4. Web 原型遵循现有语言与作者合同：解释有限、确定、离线。生产业务与真实网络、数据库、认证归目标应用；禁止新增 Web 核心语法、复制解析器、注入 HTML 或业务 JS。
@@ -8,7 +8,7 @@
 
 ## 公共协议长期演进（强制）
 
-任何新增公共能力，先检查现行稳定核心与显式扩展点，再决定是否新增合同。公共协议**不使用版本号**：每个边界只有一套现行合同和一个稳定身份（如 `marqdo.analysis`、`marqdo.observation`、`marqdo.cli-tool`），没有 `schema_version`、`api_revision`、`generation` 或递增 revision。产品 SemVer 只表示发行与依赖锁；能力身份表达可独立消费的语义。普通能力增长只新增命名能力，不改变协议身份，不得要求无关组件修改、重编译或重新发行。
+任何新增公共能力，先检查现行稳定核心与显式扩展点，再决定是否新增合同。公共协议**不使用版本号**：每个边界只有一套现行合同和一个稳定身份（如 `marqdo.analysis`、`marqdo.observation`、`marqdo.cli-tool`），没有 `schema_version`、`api_revision`、`generation` 或递增 revision（发行/索引等治理数据记录自带的 `schema_version` 由各自校验器所有，不属于公共协议；见[架构](docs/ARCHITECTURE.md)的豁免边界）。产品 SemVer 只表示发行与依赖锁；能力身份表达可独立消费的语义。普通能力增长只新增命名能力，不改变协议身份，不得要求无关组件修改、重编译或重新发行。
 
 公共核心语义、必需字段、来源摘要、权限、生命周期及值类型严格校验；未知非关键扩展在合法挂载点和预算内可忽略，未知关键扩展必须拒绝相关操作。扩展具有稳定身份、唯一所有者、数据合同、缺失语义和正负例，不能覆盖核心、授予权限或引入隐式执行。版本化的旧制品必须被当前校验器明确拒绝并给出“用当前 CLI 重新生成”的指引，不得保留双读取器、探测链或旧解码器。
 

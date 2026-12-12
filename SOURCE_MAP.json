@@ -50,38 +50,26 @@
       "path": "PUBLIC_SOURCE_MAP.json"
     }
   ],
-  "projected_tree_digest": "sha256:844ee7fa0139084bfdbf9a957255196e91bb593d940e8b0d3604ada679d38549",
+  "projected_tree_digest": "sha256:9e6cc33b5559ae1beb88fab29f9928606afbe744f77814e0d7205f5b52c5584a",
   "projection_policy_digest": "sha256:ecc8cb290ba975e07a5864f341dafdc6a352f6bf2e120a63b6e1d2c1b16360ca",
   "public_repository": "marqdo",
   "schema": "marqdo.public-source-map",
   "schema_version": 1,
   "source": {
-    "root_sha": "76d3b0930a440bd79c6df16468ce3866f15da756"
+    "root_sha": "19db38fb6c2da57d49434c5b6fe34c1fcdf43f15"
   },
   "transforms": [
     {
-      "path": ".github/workflows/site-data.yml",
-      "projected_digest": "sha256:85b45f410c438f6d6f64fab903416e64e5607bee01ac9bceda4b1f5661cc94a6",
-      "replacements": 1,
-      "source_digest": "sha256:661c6dd4a87991773c7b7214eae3d6bbd0027a2cf14c0dd6d944ca455c10cfb6"
-    },
-    {
       "path": "README.md",
-      "projected_digest": "sha256:b313571fddcf5b9fa1efcdf8042e6642e6390683c4e8fee14970bf0ebb05ad20",
+      "projected_digest": "sha256:348688555f3116ec2f75f10726af900a3141edf4b216d19bcc87b251885002d1",
       "replacements": 1,
-      "source_digest": "sha256:776498a79b5763728cf5b030c613b3701922cbca9fc586b938aa25b1b8c7cf9f"
-    },
-    {
-      "path": "ci/public/workflows/site-data.yml",
-      "projected_digest": "sha256:85b45f410c438f6d6f64fab903416e64e5607bee01ac9bceda4b1f5661cc94a6",
-      "replacements": 1,
-      "source_digest": "sha256:661c6dd4a87991773c7b7214eae3d6bbd0027a2cf14c0dd6d944ca455c10cfb6"
+      "source_digest": "sha256:c65963d9dc973a6556d909dade72bd1856fe9f1383f281f2cab629787d688d1a"
     },
     {
       "path": "docs/RELEASE-POLICY.md",
-      "projected_digest": "sha256:8334cec3ddae47fce1ec8f9e913f630b4dccb07f4153af4a7bb26094d7c012f3",
+      "projected_digest": "sha256:5e66b17212407c048de76987699a3a3b9fcef7241ee3e6979dd149b8fdbc74e1",
       "replacements": 2,
-      "source_digest": "sha256:d29874ba264fe88ebdae1eaf64511394aa6d9ca387e7ced0fc042488d57b5367"
+      "source_digest": "sha256:9abde0202bce90ea99e43cf92333ee559d0744c0e810718e868cc84f178e08a1"
     },
     {
       "path": "docs/REPOSITORY-CONVENTIONS.md",
@@ -91,9 +79,9 @@
     },
     {
       "path": "docs/REPOSITORY-TASKS.md",
-      "projected_digest": "sha256:4635bf18affcc1e8deedec562b1fab87d237a5ea09200c119bc7500d16cecac2",
+      "projected_digest": "sha256:824fbb247c1a06bb00281d53da347b019e3c2eb555c9613a8ce08ea6dc59d2df",
       "replacements": 1,
-      "source_digest": "sha256:65c87df7c73c0911e154d1e0c4100242d3f549e5caae1af65849307a882e9807"
+      "source_digest": "sha256:8840c3d138eb1dbbe26576ac095ed081f1f7222046d702e35f2221b7057f2b73"
     },
     {
       "path": "docs/adr/0001-hierarchical-ecosystem-and-web-domain.md",
