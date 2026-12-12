@@ -7,6 +7,15 @@
 name: site-data
 on:
   workflow_dispatch:
+    inputs:
+      deploy_site:
+        description: Deploy the website now, including when the data is unchanged
+        type: boolean
+        default: false
+      repair_site_hook:
+        description: Recreate the signed website push webhook in Woodpecker
+        type: boolean
+        default: false
   repository_dispatch:
     types: [release-published]
   schedule:
@@ -104,3 +113,62 @@ jobs:
           printf '%s  uploaded-snapshot.json\n' "$new" | sha256sum --check
           aws --endpoint-url "$S3_ENDPOINT" s3 cp out/current.json \
             "s3://$S3_BUCKET/public-data/latest/current.json" --only-show-errors
+      - name: Request website deployment
+        if: github.ref == 'refs/heads/main' && (env.data_changed == 'true' || inputs.deploy_site || inputs.repair_site_hook)
+        env:
+          SITE_DEPLOY_API: ${{ vars.MARQDO_SITE_DEPLOY_API }}
+          SITE_DEPLOY_TOKEN: ${{ secrets.WOODPECKER_TOKEN }}
+          DEPLOY_SITE: ${{ inputs.deploy_site }}
+          REPAIR_SITE_HOOK: ${{ inputs.repair_site_hook }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$SITE_DEPLOY_API" =~ ^https://[a-zA-Z0-9.-]+/api/repos/[1-9][0-9]*$ ]] || [ -z "$SITE_DEPLOY_TOKEN" ]; then
+            echo "::error::Set MARQDO_SITE_DEPLOY_API to the HTTPS website repository API and configure WOODPECKER_TOKEN."
+            exit 1
+          fi
+          post() {
+            curl -sS --proto '=https' --connect-timeout 8 --max-time 25 -X POST \
+              -H "Authorization: Bearer $SITE_DEPLOY_TOKEN" -w '%{http_code}' "$@"
+          }
+          repair_failed=false
+          if [ "$REPAIR_SITE_HOOK" = true ]; then
+            repair_status="$(post -o /dev/null "$SITE_DEPLOY_API/repair")"
+            if [ "$repair_status" = 204 ]; then
+              echo 'Woodpecker recreated the website push webhook.'
+            else
+              echo "::error::Woodpecker could not repair the website webhook (HTTP $repair_status). Check repository admin rights."
+              repair_failed=true
+            fi
+          fi
+          if [ "$data_changed" = true ] || [ "$DEPLOY_SITE" = true ]; then
+            if [ "$data_changed" = true ]; then
+              release_base="https://s3.cflmy.cn/marqdo/public-data/$tag"
+              payload="$(jq -nc --arg base "$release_base" \
+                '{branch:"main",workflow:"deploy-edgeone",variables:{MARQDO_DATA_RELEASE:$base}}')"
+            else
+              payload='{"branch":"main","workflow":"deploy-edgeone"}'
+            fi
+            for attempt in 1 2 3 4; do
+              status="$(post -o pipeline.json -H 'Content-Type: application/json' \
+                --data "$payload" "$SITE_DEPLOY_API/pipelines")"
+              case "$status" in
+                200|201)
+                  number="$(jq -er '.number | select(type == "number" and . > 0)' pipeline.json)"
+                  echo "Woodpecker accepted website deployment #$number."
+                  break
+                  ;;
+                409)
+                  if [ "$attempt" = 4 ]; then
+                    echo "::error::Woodpecker already has a conflicting website deployment. Retry the manual dispatch after it finishes."
+                    exit 1
+                  fi
+                  sleep 15
+                  ;;
+                *)
+                  echo "::error::Woodpecker rejected the website deployment (HTTP $status). Check the API endpoint and token permissions."
+                  exit 1
+                  ;;
+              esac
+            done
+          fi
+          [ "$repair_failed" = false ]
