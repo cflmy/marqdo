@@ -176,7 +176,7 @@ bash scripts/integration.sh                # 生态候选：真实 CLI 制品 + 
 | 官网的 `release-evidence.json` 返回 404，快照已有证据摘要 | 核对原始 Release 的标签、资产列表与实际成功的生产发布作业。用 `scripts/public/release-facts.py evidence` 生成紧凑索引并与官网的 `evidence_sha256` 逐字节核对。维护者批准后，在 CLI 或 Tool 默认分支派发 `release-evidence.yml`，提供 `tag`、`source_sha`、`run_id` 和 `evidence_sha256`。该作业只追加缺失的证据文件，拒绝覆盖；若已有同字节文件则只核验。 |
 | 对象存储已有冻结镜像清单 | 继续使用该清单核验原始资产。新增证据文件按需要单独同步，保留原清单、标签和原始制品字节。 |
 
-修复官网证据链接后，从正式域名匿名读取 `/data/current.json` 和快照，校验快照 SHA-256，再读取该发行行的 `evidence_url`，比对响应 SHA-256 与 `evidence_sha256`。索引中的资产列表排除索引自身。对照修复前后的标签和现有附件摘要，并回写实际运行链接。[beta.4 发行审计工单](https://github.com/cflmy/marqdo/issues)
+修复官网证据链接后，从正式域名匿名读取 `/data/current.json` 和快照，校验快照 SHA-256，再读取该发行行的 `evidence_url`，比对响应 SHA-256 与 `evidence_sha256`。索引中的资产列表排除索引自身。具有 `release-identity.txt` 的发行可用 `scripts/public/verify-release-facts.py` 从实测字节重建同一索引。独立 CLI 用归档内的 `RELEASE_INFO.json`、原始发布作业和关联校验和复核。对照修复前后的标签和现有附件摘要，并回写实际运行链接。[beta.4 发行审计工单](https://github.com/cflmy/marqdo/issues)
 
 ## Web 领域开发约束
 

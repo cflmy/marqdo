@@ -23,11 +23,11 @@ import urllib.parse
 import urllib.request
 import base64
 
+from release_evidence import EVIDENCE_NAME, asset_target, evidence_bytes
+
 GITHUB_API = "https://api.github.com"
 SHA = re.compile(r"[0-9a-f]{40}")
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
-TARGET = re.compile(r"(x86_64-unknown-linux-gnu|x86_64-pc-windows-msvc|aarch64-apple-darwin)")
-EVIDENCE_NAME = "release-evidence.json"
 
 # public repository/tag prefix -> root component id
 COMPONENTS = {
@@ -137,33 +137,15 @@ def asset_rows(release: dict, component: str) -> list[dict]:
                 or type(size) is not int or size < 0):
             fail(f"{release.get('tag_name')}: invalid or duplicate asset {name!r}; check its published size and SHA-256")
         names.add(name)
-        target = TARGET.search(name)
-        platform = target.group(1) if target else "any"
-        if not target and (component == "std" or component.startswith("std-")):
-            platform = "source"
         rows.append({
             "name": name,
             "size": size,
             "sha256": digest.removeprefix("sha256:"),
-            "target": platform,
+            "target": asset_target(name, component),
         })
     if not rows:
         fail(f"{release.get('tag_name')}: release has no assets")
     return sorted(rows, key=lambda row: row["name"])
-
-
-def evidence_bytes(repository: str, component: str, tag: str, source_sha: str,
-                   assets: list[dict], ci_url: str) -> bytes:
-    payload = {
-        "repository": repository,
-        "component_id": component,
-        "tag": tag,
-        "source_sha": source_sha,
-        "ci": {"url": ci_url},
-        "assets": assets,
-        "dependencies": [],
-    }
-    return json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
 
 
 def published_evidence(release: dict) -> dict | None:

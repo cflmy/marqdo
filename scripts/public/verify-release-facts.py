@@ -32,6 +32,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from release_evidence import EVIDENCE_NAME, asset_target, evidence_bytes, evidence_document
+
 GITHUB_API = "https://api.github.com"
 GITHUB = "https://github.com"
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -43,7 +45,6 @@ REPOSITORIES = {
     "cflmy/marqdo-app": "app-harness",
 }
 TOOL_COMPONENTS = {"view", "knowledge", "prove", "lint", "conformance"}
-EVIDENCE_NAME = "release-evidence.json"
 USER_AGENT = "marqdo-release-facts/1"
 
 
@@ -130,22 +131,35 @@ def parse_identity(data: bytes) -> dict:
     return fields
 
 
-def asset_target(name: str, platform: str) -> str:
-    """Every release asset belongs to the platform recorded in the identity."""
-    return platform
+def unique_fields(pairs: list[tuple[str, object]]) -> dict:
+    fields: dict = {}
+    for key, value in pairs:
+        require(key not in fields, f"{EVIDENCE_NAME}: duplicate field {key!r}")
+        fields[key] = value
+    return fields
 
 
-def evidence_bytes(entry: dict) -> bytes:
-    payload = {
-        "assets": sorted(entry["evidence_assets"], key=lambda asset: asset["name"]),
-        "ci": entry["ci"],
-        "component_id": entry["component"],
-        "dependencies": entry["dependencies"],
-        "repository": entry["repository"],
-        "source_sha": entry["source_sha"],
-        "tag": entry["tag"],
-    }
-    return (json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
+def verify_published_evidence(data: bytes, expected: dict, ci: dict,
+                              platform: str, dependencies: list[dict]) -> list[dict]:
+    label = f"{expected['repository']} {expected['tag']}: published {EVIDENCE_NAME}"
+    try:
+        document = json.loads(data.decode("utf-8"), object_pairs_hook=unique_fields)
+    except ValueError as error:
+        raise FactsError(f"{label} does not match the frozen assets: {error}") from error
+    require(isinstance(document, dict), f"{label} must be a JSON object")
+
+    # Some published indexes record the CI source and run number alongside the
+    # URL, and use the verified release-identity platform for the whole set.
+    if document.get("ci") == ci:
+        expected = {**expected, "ci": ci}
+        original_targets = [dict(asset, target=platform) for asset in expected["assets"]]
+        if document.get("assets") == original_targets:
+            expected["assets"] = original_targets
+    if document.get("dependencies") == dependencies:
+        expected = {**expected, "dependencies": dependencies}
+    require(json.dumps(document, sort_keys=True) == json.dumps(expected, sort_keys=True),
+            f"{label} does not match the frozen assets")
+    return expected["assets"]
 
 
 def report_entry(repository: str, component: str, version: str, tag: str, source_sha: str,
@@ -224,7 +238,6 @@ def verify_release(spec: dict, token: str | None) -> dict:
             f"{repository} {tag}: identity source {fields['source_sha']} != tag commit {source_sha}")
     run_id = int(fields["run_url"].rsplit("/", 1)[1])
     ci = {"pipeline_number": run_id, "url": fields["run_url"], "source_sha": source_sha}
-    platform = fields["platform"]
 
     for name, item in measured.items():
         if not name.endswith(".sha256"):
@@ -238,33 +251,27 @@ def verify_release(spec: dict, token: str | None) -> dict:
         expected = item["data"].decode("ascii", "strict").split()[0].lower()
         require(HEX.fullmatch(expected) and measured[target]["sha256"] == expected,
                 f"{repository} {tag}: checksum {name} does not match {target}")
-    existing_index = measured.get(EVIDENCE_NAME)
-    evidence_assets = []
-    for name, item in measured.items():
-        if name == EVIDENCE_NAME:
-            continue
-        evidence_assets.append({"name": name, "size": item["size"], "sha256": item["sha256"],
-                                "target": asset_target(name, platform)})
+    evidence_assets = [
+        {"name": name, "size": item["size"], "sha256": item["sha256"],
+         "target": asset_target(name, component)}
+        for name, item in measured.items()
+        if name != EVIDENCE_NAME
+    ]
     dependencies = []
     if component in TOOL_COMPONENTS or REPOSITORIES.get(repository) == "cli":
         dependencies = [spec.get("dependency", {})] if spec.get("dependency") else []
+    existing_index = measured.get(EVIDENCE_NAME)
+    if existing_index:
+        evidence = existing_index["data"]
+        expected = evidence_document(repository, component, tag, source_sha, evidence_assets, ci["url"])
+        evidence_assets = verify_published_evidence(evidence, expected, ci, fields["platform"], dependencies)
+    else:
+        evidence = evidence_bytes(repository, component, tag, source_sha, evidence_assets, ci["url"])
     entry = report_entry(repository, component, version, tag, source_sha,
                          release.get("published_at") or release.get("created_at"),
-                         ci, evidence_assets, b"")
+                         ci, evidence_assets, evidence)
     entry["dependencies"] = dependencies
-    if existing_index is not None:
-        # Re-verification is idempotent: a published evidence index must equal
-        # the bytes the frozen assets produce, otherwise the release is
-        # immutable-inconsistent and verification fails closed.
-        candidate = evidence_bytes({**entry, "evidence_assets": evidence_assets})
-        require(existing_index["sha256"] == hashlib.sha256(candidate).hexdigest()
-                and existing_index["size"] == len(candidate),
-                f"{repository} {tag}: published release-evidence.json does not match the frozen assets")
-    # The evidence index describes the frozen assets; it never lists itself, so
-    # the digest stays a pure function of the verified release bytes.
-    entry["evidence"] = evidence_bytes(entry)
-    entry["index_sha256"] = hashlib.sha256(entry["evidence"]).hexdigest()
-    entry["evidence_size"] = len(entry["evidence"])
+    entry["evidence_size"] = len(evidence)
     return entry
 
 
