@@ -74,13 +74,20 @@ jobs:
           curl -fsS --retry 3 --max-time 45 "$base/$ACCEPTANCE_SHA.json" -o "acceptance/snapshots/$ACCEPTANCE_SHA.json"
           printf '%s  acceptance/snapshots/%s.json\n' "$ACCEPTANCE_SHA" "$ACCEPTANCE_SHA" | sha256sum --check
           snapshot="acceptance/snapshots/$ACCEPTANCE_SHA.json"
-          test "$(jq -er .root_source_sha "$snapshot")" = "$(jq -er .source.root_sha SOURCE_MAP.json)"
+          candidate_root="$(jq -er .root_source_sha "$snapshot")"
+          projected_root="$(jq -er .source.root_sha SOURCE_MAP.json)"
+          if [ "$candidate_root" != "$projected_root" ]; then
+            echo "::error::Acceptance candidate root $candidate_root does not match this projection's root $projected_root."
+            exit 1
+          fi
           jq -er '.offers[].acceptance_ref' "$snapshot" | while IFS= read -r url; do
             prefix='https://github.com/cflmy/marqdo/blob/main/docs/release-acceptance/'
-            [[ "$url" == "$prefix"* ]]
             name="${url#"$prefix"}"
-            [[ "$name" =~ ^[A-Za-z0-9.-]+\.json$ ]]
-            test -f "docs/release-acceptance/$name"
+            if [[ "$url" != "$prefix"* || ! "$name" =~ ^[A-Za-z0-9._-]+\.json$ ]] ||
+               [ ! -f "docs/release-acceptance/$name" ]; then
+              echo "::error::An acceptance offer does not reference a committed record in docs/release-acceptance."
+              exit 1
+            fi
           done
           accepted_at="$(jq -er .generated_at "$snapshot")"
           [[ "$accepted_at" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]]
