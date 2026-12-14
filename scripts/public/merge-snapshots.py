@@ -5,7 +5,7 @@ The accepted snapshot carries the newly accepted product scope (for example the
 three CLI platforms). The previous snapshot carries verified rows for components
 that are not re-accepted in this round (Std Bundle, Tools, Extensions and the
 application). Both inputs are generated projections; this tool only unions
-their immutable rows, replaces the accepted product's offers/recommendations,
+their immutable rows, replaces recommendations for the accepted channel/platform,
 and writes the next `/data/` pointer+snapshot pair deterministically.
 """
 from __future__ import annotations
@@ -60,7 +60,11 @@ def offer_problem(offer: dict, assets_by_release: dict[str, set[str]]) -> str | 
 
 
 def merge(accepted: dict, previous: dict) -> dict:
-    accepted_products = {offer["product"] for offer in accepted.get("offers", [])}
+    known_offers = {offer["offer_id"] for offer in accepted.get("offers", [])}
+    def recommendation_key(row: dict) -> tuple[str, str, str]:
+        return row["product"], row["channel"], row["target"]
+
+    accepted_slots = {recommendation_key(row) for row in accepted.get("recommendations", [])}
     # Keep only current public GitHub rows from the previous snapshot. Legacy
     # internal-feed rows use old repository identities that the website parser
     # must not consume.
@@ -76,7 +80,7 @@ def merge(accepted: dict, previous: dict) -> dict:
                              "Regenerate the accepted projection from its release evidence.")
         offers.append(offer)
     for offer in previous.get("offers", []):
-        if offer["product"] in accepted_products:
+        if offer["offer_id"] in known_offers:
             continue
         if problem := offer_problem(offer, assets_by_release):
             print(f"Skipping previous offer {offer['offer_id']}: {problem}", file=sys.stderr)
@@ -84,7 +88,7 @@ def merge(accepted: dict, previous: dict) -> dict:
         offers.append(offer)
     offer_ids = {offer["offer_id"] for offer in offers}
     recommendations = [item for item in previous.get("recommendations", [])
-                       if item.get("product") not in accepted_products
+                       if recommendation_key(item) not in accepted_slots
                        and item.get("offer_id") in offer_ids]
     recommendations += accepted.get("recommendations", [])
     components = {row["id"]: row for row in previous.get("components", [])}

@@ -1,0 +1,136 @@
+{
+  "schema": "marqdo.release-acceptance",
+  "schema_version": 1,
+  "product": "mqdh",
+  "channel": "beta",
+  "version": "3.1.1-beta.1",
+  "platform": {
+    "target": "x86_64-unknown-linux-gnu",
+    "os": "linux",
+    "arch": "x86_64",
+    "minimum_runtime": "Ubuntu 24.04 / Debian 12 (glibc 2.39)"
+  },
+  "root_base_sha": "d60d9c6a0c08fadf33c5fef54bc719a497ee4aee",
+  "acceptance_url": "https://github.com/cflmy/marqdo/releases/download/v3.1.1-beta.1/release-acceptance-mqdh-linux.json",
+  "root_release_url": "https://github.com/cflmy/marqdo/releases/tag/v3.1.1-beta.1",
+  "install_guide_url": "https://github.com/cflmy/marqdo-app/blob/e802683ab77c963699a3cbc69b0180015d4c6d66/harness/docs/mqdh/DISTRIBUTION.md",
+  "components": [
+    {
+      "id": "app-harness",
+      "release": {
+        "repository": "cflmy/marqdo-app",
+        "tag": "mqdh-v3.1.1-beta.1",
+        "version": "3.1.1-beta.1",
+        "source_sha": "712626b8e45ed41495eedc2e0418fb6903668cd5",
+        "public_source_sha": "e802683ab77c963699a3cbc69b0180015d4c6d66",
+        "index_sha256": "0d7af3db1380a5450fc7a7df0717262c742ff79c67039964078d5fb03a527b96"
+      },
+      "assets": [
+        {
+          "name": "mqdh-app-3.1.1-beta.1-x86_64-unknown-linux-gnu-aba627c43dd2885aabe0d5ee6d9dcec81b1c424cef05adfced2f8c665ed2928b.tar.gz",
+          "size": 42200302,
+          "sha256": "aba627c43dd2885aabe0d5ee6d9dcec81b1c424cef05adfced2f8c665ed2928b",
+          "target": "x86_64-unknown-linux-gnu"
+        },
+        {
+          "name": "mqdh-node-24.22.3-x86_64-unknown-linux-gnu-a06fefb9744a647f9cc311ac83a3e828035477eb5d7eacadd3fabdf7f123bbd3.tar.gz",
+          "size": 44836109,
+          "sha256": "a06fefb9744a647f9cc311ac83a3e828035477eb5d7eacadd3fabdf7f123bbd3",
+          "target": "x86_64-unknown-linux-gnu"
+        },
+        {
+          "name": "mqdh-3.1.1-beta.1-linux-x86_64.deb",
+          "size": 2185202,
+          "sha256": "188195ef0897b30ad14128171797b63255f71042849710505cacdecb0b94a386",
+          "target": "x86_64-unknown-linux-gnu"
+        },
+        {
+          "name": "mqdh-release.json",
+          "size": 1804,
+          "sha256": "8b3ca4b4cbde0bbd9057c3202419ed0fe68ce04172dbcb6bfb59c1407bb42603",
+          "target": "x86_64-unknown-linux-gnu"
+        },
+        {
+          "name": "release-evidence.json",
+          "size": 2847,
+          "sha256": "0d7af3db1380a5450fc7a7df0717262c742ff79c67039964078d5fb03a527b96",
+          "target": "x86_64-unknown-linux-gnu"
+        }
+      ]
+    },
+    {
+      "id": "cli",
+      "release": {
+        "repository": "cflmy/marqdo-cli",
+        "tag": "v3.1.1-beta.2",
+        "version": "3.1.1-beta.2",
+        "source_sha": "fe8ae06915a060aa26dc4b47ccc3732fe83fa6ff",
+        "public_source_sha": "97fc603da8cb0fa4bd62a161ba7e869331c89102",
+        "index_sha256": "a47cb519a700af34369e12fb9d2ef1edacf8db8729a37393195ee72333589ed1"
+      },
+      "assets": [
+        {
+          "name": "marqdo-3.1.1-beta.2-x86_64-unknown-linux-gnu.tar.gz",
+          "size": 5074723,
+          "sha256": "8d1f903441c19857b295e9ee0b6e20df777d8d549ef2183e2af6054bcccb4567",
+          "target": "x86_64-unknown-linux-gnu"
+        },
+        {
+          "name": "release-evidence.json",
+          "size": 1041,
+          "sha256": "a47cb519a700af34369e12fb9d2ef1edacf8db8729a37393195ee72333589ed1",
+          "target": "x86_64-unknown-linux-gnu"
+        }
+      ]
+    }
+  ],
+  "enabled_capabilities": [
+    "native-desktop-shell",
+    "managed-application-update",
+    "managed-node-runtime",
+    "ecosystem-bootstrap",
+    "document-check-run-call",
+    "private-knowledge",
+    "cflmy-wiki-knowledge-plugin",
+    "view-reader",
+    "tool-install",
+    "app-update-discovery"
+  ],
+  "excluded_capabilities": [
+    "release signing and OS installer signing",
+    "real-model conversation gate",
+    "second clean host acceptance",
+    "Gitee large-asset mirror"
+  ],
+  "required_gates": {
+    "component_ci": "PASS",
+    "installer_smoke": "PASS",
+    "managed_layer_update": "PASS",
+    "npm_cold_install": "PASS",
+    "download_readback": "PASS",
+    "s3_mirror": "PASS"
+  },
+  "deferred": [
+    {
+      "item": "real-model-conversation",
+      "state": "UNVERIFIED",
+      "scope": "model-capability",
+      "tracker": "https://github.com/cflmy/marqdo-app/issues",
+      "reason": "no real-model end-to-end acceptance was run for this beta",
+      "risk": "Wiki retrieval and ordinary-task behavior are covered by prompt/composition tests only",
+      "revisit": "controlled real-model acceptance"
+    },
+    {
+      "item": "second-clean-host",
+      "state": "UNVERIFIED",
+      "scope": "linux-x86_64",
+      "tracker": "https://github.com/cflmy/marqdo-app/issues",
+      "reason": "the installer smoke ran on the GitHub-hosted build runner only",
+      "risk": "a second environment could reveal host-specific gaps",
+      "revisit": "independent clean host install and smoke"
+    }
+  ],
+  "decision": "accepted",
+  "reviewer": "cflmy",
+  "accepted_at": "2026-12-10T02:30:00Z"
+}

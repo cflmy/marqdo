@@ -165,6 +165,18 @@ bash scripts/integration.sh                # 生态候选：真实 CLI 制品 + 
 - 基础安装组合选择已验证的独立 CLI／Worker 和独立 Std Bundle，按各自版本与摘要装配。发布失败保留日志，修复只影响对应组件和平台。发行标签及已发布资产保持不可变，集成回滚用新提交恢复上一组通过的 gitlink。
 - 公共预发布按“产品 × 平台 × 版本 × 实际能力范围”接受；适用范围化门禁、平台状态、延期记录与公开发行数据投影以 [公开发行政策](RELEASE-POLICY.md) 为准。本节的分层晋升用于候选集成，不表示每次 Beta/RC 都必须同时发布全部组件或全部平台；Stable 与多平台义务不因 Beta 的范围化接受而取消。
 
+### 根组合推荐验收
+
+在根公共仓的默认分支运行 `integration.yml` 的 `published_runtime` 入口。输入为 CLI、Knowledge 和 Std Bundle 的公开标签、构建 SHA 及证据 SHA-256。每个原生 job 读取已发布归档，验证包内身份，用同一套 CLI、Bundle 和工具做冷安装、运行、Unicode 编译与查询及过期数据库拒绝。接受记录只覆盖实际通过的目标平台。
+
+用根主线的冻结 gitlink 和逐项回读报告生成接受快照。Std Bundle 的来源以 `bundle-evidence.json` 和该公开提交的 `SOURCE_MAP.json` 核对到根及各叶组件的固定提交。把接受候选指针与快照按内容摘要暂存，再在主线派发 `site-data.yml` 的 `acceptance_sha256`。数据工作流验证根投影与接受记录，合并既有公开发行，更新相同产品、渠道和平台的推荐。以线上快照以及下载页实际展示完成验收。
+
+### Install the recommended runtime
+
+1. 在[官网下载](https://marqdo.com/download/)选择平台并下载 CLI。按对应接受记录在[发行页](https://marqdo.com/releases/)选择同目标的 Knowledge 和指定 Std Bundle，并对照发行资产的 SHA-256 校验归档。
+2. 将 CLI 解压到同一个目录并保留相邻的 Provider Worker。执行 `marqdo --version` 检查 CLI 可启动。解压 Std Bundle，将 `MARQDO_STDLIB_DIR` 设置为含 `stdlib.json` 的目录。
+3. 解压 Knowledge 并执行 `marqdo tool install <工具目录>/tool.json`。执行 `marqdo knowledge --version`，然后在文稿目录执行 `marqdo knowledge compile .` 和 `marqdo knowledge check .`。
+
 ## 发布问题与恢复
 
 发版前用 `marqdo knowledge query "发行与回滚" --exact` 和 `marqdo knowledge query "公开发行政策"` 定位现行合同。恢复时固定原始 tag、公开构建 SHA、实际发布 run 和资产摘要。每次尝试的退出状态、原因、恢复证据和未验收范围写在责任工单。

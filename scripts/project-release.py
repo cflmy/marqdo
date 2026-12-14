@@ -189,11 +189,8 @@ def load_acceptance(path: Path) -> dict:
         require(set(release) <= {"repository", "tag", "source_sha", "index_sha256", "version",
                                  "projection_source_sha"},
                 f"{path}: accepted release has unknown fields")
-        require(isinstance(release["tag"], str) and TAG.fullmatch(release["tag"]), f"{path}: invalid release tag")
-        # The top-level record version is authoritative for the product; an
-        # application product may pin a differently versioned runtime release.
-        require(release["tag"] in {f"v{release_version}", f"mqdh-v{release_version}"},
-                f"{path}: release tag does not match version {release_version}")
+        require(isinstance(release["tag"], str) and BASENAME.fullmatch(release["tag"]),
+                f"{path}: invalid release tag")
         require(isinstance(release["source_sha"], str) and SHA.fullmatch(release["source_sha"]),
                 f"{path}: invalid release source SHA")
         require(isinstance(release["index_sha256"], str) and HEX.fullmatch(release["index_sha256"]),
@@ -236,6 +233,7 @@ def normalize(entry: dict) -> dict:
         "tag": entry["tag"],
         "source_sha": entry["source_sha"],
         "index_sha256": entry["index_sha256"],
+        "evidence_url": entry.get("evidence_url"),
         "ci": entry["ci"],
         "assets": sorted(entry["assets"], key=lambda asset: asset["name"]),
         "dependencies": sorted(entry["dependencies"], key=lambda dep: dep["id"]),
@@ -255,9 +253,15 @@ def validate(acceptance: dict, report: dict, graph: dict[str, dict], pins: dict[
         release = component["release"]
         version = release.get("version", acceptance["version"])
         kind = identity["kind"]
-        expected_tag = f"mqdh-v{version}" if kind == "app" else f"v{version}"
+        expected_tag = expected_public_tag(component_id, version, kind)
         require(release["tag"] == expected_tag,
                 f"{component_id}: {kind} release tag {release['tag']} != {expected_tag}")
+        public_repositories = {expected_public_repository(component_id, kind)}
+        if component_id == "app-harness":
+            # Older approved application records name the original leaf repository.
+            public_repositories.add("cflmy/marqdo-app-harness")
+        require(release["repository"] in public_repositories,
+                f"{component_id}: release repository does not match the public catalog")
         pinned = pins[component_id]
         projected = release.get("projection_source_sha", release["source_sha"])
         require(pinned == projected,
@@ -267,6 +271,11 @@ def validate(acceptance: dict, report: dict, graph: dict[str, dict], pins: dict[
                 f"{component_id}: reconcile source SHA mismatch")
         require(entry["index_sha256"] == release["index_sha256"],
                 f"{component_id}: release evidence digest mismatch")
+        evidence_url = entry["evidence_url"]
+        if evidence_url is not None:
+            require(evidence_url in expected_public_evidence(release["repository"], component_id,
+                                                            version, kind, expected_tag),
+                    f"{component_id}: unexpected public evidence URL {evidence_url}")
         accepted_assets = component.get("assets")
         published = {(item["name"], item["size"], item["sha256"], item["target"]) for item in entry["assets"]}
         if accepted_assets is not None:
@@ -288,9 +297,10 @@ def validate(acceptance: dict, report: dict, graph: dict[str, dict], pins: dict[
                            if asset_kind(item["name"]) in ("archive", "installer")]
         require(platform_assets,
                 f"{component_id}: accepted scope has no archive or installer for {target}")
+        expected_target = "source" if component_id == "std" else target
         for asset in platform_assets:
-            require(asset["target"] == target,
-                    f"{component_id}: asset {asset['name']} target {asset['target']} != {target}")
+            require(asset["target"] == expected_target,
+                    f"{component_id}: asset {asset['name']} target {asset['target']} != {expected_target}")
         for dependency in entry["dependencies"]:
             require(dependency["id"] in graph, f"{component_id}: unknown Bundle dependency {dependency['id']!r}")
             require(pins.get(dependency["id"]) == dependency["source_sha"],
@@ -423,7 +433,7 @@ def asset_kind(name: str) -> str:
 
 
 def asset_platform(kind: str, target: str) -> str:
-    return "supported" if kind in ("archive", "installer") else "not-applicable"
+    return "supported" if kind in ("archive", "installer") and target != "source" else "not-applicable"
 
 
 def asset_target_from_name(name: str) -> str | None:
@@ -558,6 +568,12 @@ def build_snapshot(acceptances: list[dict], report: dict, components: list[dict]
                 kind = asset_kind(asset["name"])
                 aid = f"{rid}-{asset['name']}"
                 require(ID.fullmatch(aid), f"invalid asset id {aid}")
+                status = asset_platform(kind, asset["target"])
+                if status == "supported" and asset["name"] not in accepted_names:
+                    status = "build-verified"
+                runtime = runtime_requirements(asset["target"]) if kind == "archive" else []
+                if kind == "archive" and status == "supported" and asset["target"] == target:
+                    runtime = [runtime[0], acceptance["platform"]["minimum_runtime"]]
                 row = {
                     "asset_id": aid,
                     "name": asset["name"],
@@ -566,9 +582,8 @@ def build_snapshot(acceptances: list[dict], report: dict, components: list[dict]
                     "target": asset["target"],
                     "kind": kind,
                     "download_url": f"https://github.com/{release['repository']}/releases/download/{release['tag']}/{asset['name']}",
-                    "platform_status": asset_platform(kind, asset["target"]),
-                    "runtime_requirements": (runtime_requirements(asset["target"])
-                                             if kind == "archive" else []),
+                    "platform_status": status,
+                    "runtime_requirements": runtime,
                     "signature_state": "unsigned",
                 }
                 asset_rows.append(row)
@@ -589,7 +604,8 @@ def build_snapshot(acceptances: list[dict], report: dict, components: list[dict]
                 "source_sha": release["source_sha"],
                 "published_at": utc_z(release["published_at"], "published_at"),
                 "release_url": f"https://github.com/{release['repository']}/releases/tag/{release['tag']}",
-                "evidence_url": f"https://github.com/{release['repository']}/releases/download/{release['tag']}/release-evidence.json",
+                "evidence_url": release["evidence_url"] or (
+                    f"https://github.com/{release['repository']}/releases/download/{release['tag']}/release-evidence.json"),
                 "evidence_sha256": release["index_sha256"],
                 "distribution_state": "available",
                 "integration_state": "accepted",
@@ -604,12 +620,15 @@ def build_snapshot(acceptances: list[dict], report: dict, components: list[dict]
                         f"release {rid} has inconsistent facts across acceptance records")
                 union = {asset["asset_id"]: asset for asset in existing["assets"]}
                 for asset in asset_rows:
-                    merged = union.setdefault(asset["asset_id"], asset)
-                    require(merged == asset,
+                    merged = union.get(asset["asset_id"], asset)
+                    reporting_keys = {"platform_status", "runtime_requirements"}
+                    require({k: v for k, v in merged.items() if k not in reporting_keys}
+                            == {k: v for k, v in asset.items() if k not in reporting_keys},
                             f"release {rid} has inconsistent asset {asset['name']} across acceptance records")
+                    union[asset["asset_id"]] = asset if asset["platform_status"] == "supported" else merged
                 rows[rid] = {**existing, "assets": sorted(union.values(),
                                                           key=lambda asset: asset["asset_id"])}
-            block_assets[rid] = [asset["asset_id"] for asset in asset_rows]
+            block_assets[rid] = [asset["asset_id"] for asset in asset_rows if asset["name"] in accepted_names]
             accepted_rows[rid] = installer_ids or archive_ids
             refs.update({row["release_url"], row["evidence_url"], release["ci"]["url"],
                          acceptance["acceptance_url"], acceptance["root_release_url"]})
@@ -620,9 +639,14 @@ def build_snapshot(acceptances: list[dict], report: dict, components: list[dict]
             component_id = rows[rid]["component_id"]
             require(component_id in by_component, f"accepted release {component_id} is not in the catalog")
             application = component_id in app_components
-            if application:
+            if application or (component_id == "cli" and acceptance["product"] == "marqdo"):
                 primary.extend(accepted_rows[rid])
-            installation = "included" if application or acceptance["product"] == "marqdo" else "managed"
+            if component_id == "std":
+                installation = "manual"
+            elif application or (component_id == "cli" and acceptance["product"] == "marqdo"):
+                installation = "included"
+            else:
+                installation = "managed"
             members.append({
                 "release_id": rid,
                 "installation": installation,
@@ -630,7 +654,8 @@ def build_snapshot(acceptances: list[dict], report: dict, components: list[dict]
             })
         if not primary:
             for rid in sorted(accepted_rows):
-                primary.extend(accepted_rows[rid])
+                if rows[rid]["component_id"] != "std":
+                    primary.extend(accepted_rows[rid])
         require(primary, f"{acceptance['product']}: accepted scope has no primary archive asset")
 
         offer_id = f"{acceptance['product']}-{version}-{target}"
