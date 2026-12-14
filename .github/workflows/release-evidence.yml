@@ -1,0 +1,75 @@
+# Append evidence to an existing release using a maintainer-approved digest.
+# The caller owns the release and supplies its repository-scoped GitHub token.
+name: release evidence
+
+on:
+  workflow_call:
+    inputs:
+      root_ref:
+        required: true
+        type: string
+      tag:
+        required: true
+        type: string
+      source_sha:
+        required: true
+        type: string
+      run_id:
+        required: true
+        type: string
+      evidence_sha256:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  supplement:
+    if: github.ref_name == github.event.repository.default_branch
+    name: verify and append release evidence
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: official-release
+    concurrency:
+      group: release-${{ github.repository }}-${{ inputs.tag }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Checkout the exact release evidence contract
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: cflmy/marqdo
+          ref: ${{ inputs.root_ref }}
+          persist-credentials: false
+      - name: Verify, append and anonymously read back the evidence
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MARQDO_GITHUB_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          RUN_ID: ${{ inputs.run_id }}
+          EVIDENCE_SHA256: ${{ inputs.evidence_sha256 }}
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/release-evidence.json"
+          args=(evidence --repository "$GITHUB_REPOSITORY" --tag "$TAG"
+            --source-sha "$SOURCE_SHA" --run-id "$RUN_ID"
+            --sha256 "$EVIDENCE_SHA256" --out "$evidence")
+          state="$(python3 scripts/public/release-facts.py "${args[@]}")"
+          if [ "$state" = missing ]; then
+            gh release upload "$TAG" "$evidence" --repo "$GITHUB_REPOSITORY"
+          else
+            test "$state" = present
+          fi
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/release-evidence.json"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+            --retry 5 --retry-all-errors --retry-max-time 90 --max-time 30 \
+            "$url?readback=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" -o "$RUNNER_TEMP/evidence-public.json"
+          cmp "$evidence" "$RUNNER_TEMP/evidence-public.json"
+          test "$(python3 scripts/public/release-facts.py "${args[@]}")" = present
+          printf 'Public evidence verified at %s\n' "$url"

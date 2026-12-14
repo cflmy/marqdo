@@ -165,6 +165,19 @@ bash scripts/integration.sh                # 生态候选：真实 CLI 制品 + 
 - 基础安装组合选择已验证的独立 CLI／Worker 和独立 Std Bundle，按各自版本与摘要装配。发布失败保留日志，修复只影响对应组件和平台。发行标签及已发布资产保持不可变，集成回滚用新提交恢复上一组通过的 gitlink。
 - 公共预发布按“产品 × 平台 × 版本 × 实际能力范围”接受；适用范围化门禁、平台状态、延期记录与公开发行数据投影以 [公开发行政策](RELEASE-POLICY.md) 为准。本节的分层晋升用于候选集成，不表示每次 Beta/RC 都必须同时发布全部组件或全部平台；Stable 与多平台义务不因 Beta 的范围化接受而取消。
 
+## 发布问题与恢复
+
+发版前用 `marqdo knowledge query "发行与回滚" --exact` 和 `marqdo knowledge query "公开发行政策"` 定位现行合同。恢复时固定原始 tag、公开构建 SHA、实际发布 run 和资产摘要。每次尝试的退出状态、原因、恢复证据和未验收范围写在责任工单。
+
+| 现象 | 复核与恢复 |
+| --- | --- |
+| 发布作业匿名回读出现 HTTP 403 限流，上传步骤已成功 | 先核对公开标签、已上传资产和 SHA-256。确认是限流后，在同一冻结运行上重跑失败作业，保留首次失败和重试通过的记录。 |
+| Gitee 镜像遇到连接重置或 TLS 握手超时 | 等待失败作业结束，查询 Gitee 已有标签和附件。用 `scripts/public/mirror-gitee.py` 补齐缺失附件，匿名逐件核对。公开 Git 历史和资产可经 `ghproxy.cflmy.top` 回读，认证写入使用目标服务。 |
+| 官网的 `release-evidence.json` 返回 404，快照已有证据摘要 | 核对原始 Release 的标签、资产列表与实际成功的生产发布作业。用 `scripts/public/release-facts.py evidence` 生成紧凑索引并与官网的 `evidence_sha256` 逐字节核对。维护者批准后，在 CLI 或 Tool 默认分支派发 `release-evidence.yml`，提供 `tag`、`source_sha`、`run_id` 和 `evidence_sha256`。该作业只追加缺失的证据文件，拒绝覆盖；若已有同字节文件则只核验。 |
+| 对象存储已有冻结镜像清单 | 继续使用该清单核验原始资产。新增证据文件按需要单独同步，保留原清单、标签和原始制品字节。 |
+
+修复官网证据链接后，从正式域名匿名读取 `/data/current.json` 和快照，校验快照 SHA-256，再读取该发行行的 `evidence_url`，比对响应 SHA-256 与 `evidence_sha256`。索引中的资产列表排除索引自身。对照修复前后的标签和现有附件摘要，并回写实际运行链接。[beta.4 发行审计工单](https://github.com/cflmy/marqdo/issues)
+
 ## Web 领域开发约束
 
 - 唯一作者合同是 `marqdo-ext` 的 [WEB-DESIGN.md](https://github.com/cflmy/marqdo-ext/blob/main/domains/web/docs/WEB-DESIGN.md)；Design 是唯一解释实现，Preview 不另加解析规则。合同变更在该领域走 ADR，并让 Design/Preview 以配对候选一次切换。

@@ -27,6 +27,7 @@ GITHUB_API = "https://api.github.com"
 SHA = re.compile(r"[0-9a-f]{40}")
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 TARGET = re.compile(r"(x86_64-unknown-linux-gnu|x86_64-pc-windows-msvc|aarch64-apple-darwin)")
+EVIDENCE_NAME = "release-evidence.json"
 
 # public repository/tag prefix -> root component id
 COMPONENTS = {
@@ -64,7 +65,7 @@ def request(path: str):
         fail(f"HTTP {error.code} for {path}")
 
 
-def release_commit(repo: str, tag: str, target_commitish: str) -> str:
+def release_commit(repo: str, tag: str, target_commitish: str | None = None) -> str:
     if isinstance(target_commitish, str) and SHA.fullmatch(target_commitish):
         return target_commitish
     ref = request(f"/repos/{os.environ.get('MARQDO_PUBLIC_OWNER', 'cflmy')}/{repo}/git/ref/tags/{urllib.parse.quote(tag)}")
@@ -73,7 +74,7 @@ def release_commit(repo: str, tag: str, target_commitish: str) -> str:
         peeled = request(f"/repos/{os.environ.get('MARQDO_PUBLIC_OWNER', 'cflmy')}/{repo}/git/tags/{obj.get('sha')}")
         obj = peeled.get("object") or {}
     sha = obj.get("sha")
-    if not isinstance(sha, str) or not SHA.fullmatch(sha):
+    if obj.get("type") != "commit" or not isinstance(sha, str) or not SHA.fullmatch(sha):
         fail(f"{repo} {tag}: cannot resolve the tag commit")
     return sha
 
@@ -121,30 +122,38 @@ def component_for(repo: str, tag: str) -> str | None:
     return None
 
 
-def asset_rows(release: dict) -> list[dict]:
+def asset_rows(release: dict, component: str) -> list[dict]:
     rows = []
+    names = set()
     for asset in release.get("assets") or []:
         name = asset.get("name")
-        if name == "release-evidence.json":
+        if name == EVIDENCE_NAME:
             # The evidence index cannot include its own digest.
             continue
         digest = asset.get("digest")
-        if not isinstance(name, str) or not isinstance(digest, str) or not DIGEST.fullmatch(digest):
-            fail(f"{release.get('tag_name')}: asset {name!r} has no sha256 digest")
+        size = asset.get("size")
+        if (not isinstance(name, str) or not name or name in names
+                or not isinstance(digest, str) or not DIGEST.fullmatch(digest)
+                or type(size) is not int or size < 0):
+            fail(f"{release.get('tag_name')}: invalid or duplicate asset {name!r}; check its published size and SHA-256")
+        names.add(name)
         target = TARGET.search(name)
+        platform = target.group(1) if target else "any"
+        if not target and (component == "std" or component.startswith("std-")):
+            platform = "source"
         rows.append({
             "name": name,
-            "size": int(asset.get("size", 0)),
+            "size": size,
             "sha256": digest.removeprefix("sha256:"),
-            "target": target.group(1) if target else "any",
+            "target": platform,
         })
     if not rows:
         fail(f"{release.get('tag_name')}: release has no assets")
     return sorted(rows, key=lambda row: row["name"])
 
 
-def evidence_digest(repository: str, component: str, tag: str, source_sha: str,
-                    assets: list[dict], ci_url: str) -> str:
+def evidence_bytes(repository: str, component: str, tag: str, source_sha: str,
+                   assets: list[dict], ci_url: str) -> bytes:
     payload = {
         "repository": repository,
         "component_id": component,
@@ -154,11 +163,75 @@ def evidence_digest(repository: str, component: str, tag: str, source_sha: str,
         "assets": assets,
         "dependencies": [],
     }
-    text = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+    return json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+def published_evidence(release: dict) -> dict | None:
+    matches = [asset for asset in release.get("assets") or [] if asset.get("name") == EVIDENCE_NAME]
+    if not matches:
+        return None
+    asset = matches[0]
+    digest = asset.get("digest")
+    if (len(matches) != 1 or not isinstance(digest, str) or not DIGEST.fullmatch(digest)
+            or asset.get("state") != "uploaded"):
+        fail(f"{release.get('tag_name')}: {EVIDENCE_NAME} does not have a unique uploaded SHA-256")
+    return asset
+
+
+def prepare_evidence(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description="Prepare a missing release evidence index from an approved public release.")
+    parser.add_argument("--repository", required=True)
+    parser.add_argument("--tag", required=True)
+    parser.add_argument("--source-sha", required=True)
+    parser.add_argument("--run-id", required=True, type=int)
+    parser.add_argument("--sha256", required=True)
+    parser.add_argument("--out", required=True)
+    args = parser.parse_args(argv)
+    owner, _, repo = args.repository.partition("/")
+    component = component_for(repo, args.tag)
+    if (owner != os.environ.get("MARQDO_PUBLIC_OWNER", "cflmy") or not component
+            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", args.tag)
+            or not SHA.fullmatch(args.source_sha) or args.run_id <= 0
+            or not re.fullmatch(r"[0-9a-f]{64}", args.sha256)):
+        fail("supply a registered repository and tag, a full source SHA, a release run ID and the approved evidence SHA-256")
+
+    api = f"/repos/{args.repository}"
+    release = request(f"{api}/releases/tags/{urllib.parse.quote(args.tag, safe='')}")
+    if release.get("tag_name") != args.tag or release.get("draft") is not False:
+        fail(f"{args.repository}@{args.tag}: expected an existing public release")
+    actual_source = release_commit(repo, args.tag)
+    if actual_source != args.source_sha:
+        fail(f"{args.tag}: live tag points to {actual_source}; expected {args.source_sha}")
+
+    run_path = f"{api}/actions/runs/{args.run_id}"
+    run = request(run_path)
+    run_url = f"https://github.com/{args.repository}/actions/runs/{args.run_id}"
+    if (run.get("path") != ".github/workflows/release.yml" or run.get("html_url") != run_url
+            or run.get("head_sha") != actual_source or run.get("conclusion") != "success"):
+        fail(f"{run_url}: expected a successful release workflow on {actual_source}")
+    jobs = request(f"{run_path}/jobs?per_page=100").get("jobs", [])
+    if not any(job.get("conclusion") == "success" and job.get("name", "").startswith("publish / publish ")
+               for job in jobs):
+        fail(f"{run_url}: no successful production publish job")
+
+    body = evidence_bytes(args.repository, component, args.tag, actual_source,
+                          asset_rows(release, component), run_url)
+    digest = hashlib.sha256(body).hexdigest()
+    if digest != args.sha256:
+        fail(f"{args.tag}: release evidence SHA-256 is {digest}; expected {args.sha256}. "
+             "Check the live asset list and publish run before retrying.")
+    existing = published_evidence(release)
+    if existing and (existing["digest"] != f"sha256:{digest}" or existing.get("size") != len(body)):
+        fail(f"{args.tag}: existing {EVIDENCE_NAME} differs; preserve the published bytes")
+    with open(args.out, "wb") as handle:
+        handle.write(body)
+    print("present" if existing else "missing")
+    return 0
 
 
 def main(argv: list[str]) -> int:
+    if argv[:1] == ["evidence"]:
+        return prepare_evidence(argv[1:])
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repositories", required=True,
                         help="comma separated public repository names")
@@ -190,21 +263,20 @@ def main(argv: list[str]) -> int:
             run = workflow_run(repo, public_sha)
             if run is None:
                 continue
-            assets = asset_rows(release)
-            if component == "std" or component.startswith("std-"):
-                # Std Bundle/leaf packages are platform-independent source
-                # archives; the website contract names that target `source`.
-                for asset in assets:
-                    if asset["target"] == "any":
-                        asset["target"] = "source"
+            assets = asset_rows(release, component)
             ci_url = run.get("html_url")
-            index = evidence_digest(f"cflmy/{repo}", component, tag, source_sha, assets, ci_url)
+            published = published_evidence(release)
+            if published:
+                index = published["digest"].removeprefix("sha256:")
+            else:
+                body = evidence_bytes(f"{owner}/{repo}", component, tag, source_sha, assets, ci_url)
+                index = hashlib.sha256(body).hexdigest()
             version = tag.split("-v", 1)[1] if "-v" in tag else tag.removeprefix("v")
             evidence_url = (f"https://github.com/{owner}/{repo}/releases/download/"
-                            f"{urllib.parse.quote(tag)}/release-evidence.json")
+                            f"{urllib.parse.quote(tag)}/{EVIDENCE_NAME}")
             results.append({
                 "component": component,
-                "repository": f"cflmy/{repo}",
+                "repository": f"{owner}/{repo}",
                 "tag": tag,
                 "version": version,
                 "evidence_url": evidence_url,
