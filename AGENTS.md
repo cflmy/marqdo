@@ -1,8 +1,10 @@
 # Marqdo 维护指引
 
+开发、候选验收和发布统一走各仓库现有默认分支。先验证提交，再将它快进到责任仓默认分支。公共源码由投影器更新对应默认分支，发行证据绑定该分支上的精确提交。
+
 按[开发治理](docs/development-governance.mq.md)走单一默认主线。常规改动用清晰、已验证的提交直推，额外分支需开发者批准。持久知识更新到现有权威 Marqdo 文稿，临时过程记录留在工单或忽略目录。
 
-1. 先读 [智能体领取与交付工单](docs/DEVELOPMENT.md#智能体领取与交付工单)，用 [责任仓库](docs/REPOSITORY-TASKS.md)、[架构](docs/ARCHITECTURE.md) 与 catalog 确定唯一所有者。找代码、合同或验收入口时，先用 [知识索引](docs/KNOWLEDGE-INDEX.md) 查询文档与源码路径，再从窄范围读源码，不要从全仓搜索开始。
+1. 先读 [智能体领取与交付工单](docs/DEVELOPMENT.md#智能体领取与交付工单)，用 [责任仓库](docs/REPOSITORY-TASKS.md)、[架构](docs/ARCHITECTURE.md) 与 catalog 确定唯一所有者。查询代码、合同、工单入口或验收证据时，优先用知识编译生成的索引执行 `marqdo knowledge query`。按命中的来源路径核对现行规范、源码及实际 CI 证据。索引过期时按 [知识索引](docs/KNOWLEDGE-INDEX.md) 重编译并重查，缺少命中时沿责任仓文档缩小搜索范围。
 2. 保留工作区已有改动。在责任仓围绕工单的最小复现、权威合同和验收修改；涉及公共语言语义在 CLI 走 ADR，Web 作者语义只在 [marqdo-ext 的作者合同](https://github.com/cflmy/marqdo-ext/blob/main/domains/web/docs/WEB-DESIGN.md) 走 ADR，Design/Preview 同候选验证。
 3. 组件独立 CI 与 C2→B2→A2 组合晋升分别记录。先推子仓，再更新精确 gitlink。公共组件以 GitHub Actions 的实际 run/job 和公共投影身份为验收证据。
 4. Web 原型遵循现有语言与作者合同：解释有限、确定、离线。生产业务与真实网络、数据库、认证归目标应用；禁止新增 Web 核心语法、复制解析器、注入 HTML 或业务 JS。
