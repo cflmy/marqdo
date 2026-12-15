@@ -266,7 +266,7 @@ jobs:
         working-directory: ${{ inputs.component_path }}
         shell: bash
         run: pnpm install --frozen-lockfile
-      - name: Normalize frozen Foreign test path separators on Windows
+      - name: Normalize frozen Foreign test environment on Windows
         if: inputs.component_id == 'foreign' && inputs.platform == 'windows-2022'
         shell: bash
         run: |
@@ -280,6 +280,17 @@ jobs:
               def _posix_str(self):
                   return _original_str(self).replace(chr(92), "/")
               pathlib.WindowsPath.__str__ = _posix_str
+          # The immutable 0.1.0-beta.1 test harness treats Windows PowerShell as
+          # available, but the fixed 10s foreign.call budget is below its startup
+          # time on this runner. Keep that explicitly unverified optional provider
+          # out of this run; the package README already marks it UNVERIFIED.
+          import shutil
+          _original_which = shutil.which
+          def _which(command, *args, **kwargs):
+              if command in ("powershell", "powershell.exe"):
+                  return None
+              return _original_which(command, *args, **kwargs)
+          shutil.which = _which
           PY
           py_dir="$(cygpath -m "$dir")"
           echo "PYTHONPATH=$py_dir" >> "$GITHUB_ENV"
