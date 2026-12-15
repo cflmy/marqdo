@@ -179,7 +179,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/cli"
           case "$(basename "${{ inputs.cli_url }}")" in
             *.tar.gz|*.tgz) tar -xzf "$RUNNER_TEMP/cli-runtime" -C "$RUNNER_TEMP/cli" ;;
-            *.zip) unzip -q "$RUNNER_TEMP/cli-runtime" -d "$RUNNER_TEMP/cli" ;;
+            *.zip) python3 -m zipfile -e "$RUNNER_TEMP/cli-runtime" "$RUNNER_TEMP/cli" ;;
             *) cp "$RUNNER_TEMP/cli-runtime" "$RUNNER_TEMP/cli/marqdo" ;;
           esac
           # The release archive is nested (marqdo-<version>-<target>/marqdo), so
@@ -225,7 +225,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/bundle"
           case "$(basename "${{ inputs.bundle_url }}")" in
             *.tar.gz|*.tgz) tar -xzf "$runtime" -C "$RUNNER_TEMP/bundle" ;;
-            *.zip) unzip -q "$runtime" -d "$RUNNER_TEMP/bundle" ;;
+            *.zip) python3 -m zipfile -e "$runtime" "$RUNNER_TEMP/bundle" ;;
             *) echo "unsupported approved Bundle archive: ${{ inputs.bundle_url }}" >&2; exit 1 ;;
           esac
           python3 - "$RUNNER_TEMP/bundle" <<'PYVERIFY'
