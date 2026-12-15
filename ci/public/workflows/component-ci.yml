@@ -266,6 +266,20 @@ jobs:
         working-directory: ${{ inputs.component_path }}
         shell: bash
         run: pnpm install --frozen-lockfile
+      - name: Normalize frozen Foreign test path separators on Windows
+        if: inputs.component_id == 'foreign' && inputs.platform == 'windows-2022'
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/foreign-test-python"
+          mkdir -p "$dir"
+          cat > "$dir/sitecustomize.py" <<'PY'
+          import pathlib
+          if hasattr(pathlib, "WindowsPath"):
+              pathlib.WindowsPath.__str__ = lambda self: self.as_posix()
+          PY
+          py_dir="$(cygpath -m "$dir")"
+          echo "PYTHONPATH=$py_dir" >> "$GITHUB_ENV"
       - name: Run governed plan
         shell: bash
         run: |
