@@ -276,7 +276,10 @@ jobs:
           cat > "$dir/sitecustomize.py" <<'PY'
           import pathlib
           if hasattr(pathlib, "WindowsPath"):
-              pathlib.WindowsPath.__str__ = lambda self: self.as_posix()
+              _original_str = pathlib.PurePath.__str__
+              def _posix_str(self):
+                  return _original_str(self).replace(chr(92), "/")
+              pathlib.WindowsPath.__str__ = _posix_str
           PY
           py_dir="$(cygpath -m "$dir")"
           echo "PYTHONPATH=$py_dir" >> "$GITHUB_ENV"
