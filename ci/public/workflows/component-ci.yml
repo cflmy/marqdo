@@ -224,7 +224,7 @@ jobs:
             --out "$runtime"
           mkdir -p "$RUNNER_TEMP/bundle"
           case "$(basename "${{ inputs.bundle_url }}")" in
-            *.tar.gz|*.tgz) tar -xzf "$runtime" -C "$RUNNER_TEMP/bundle" ;;
+            *.tar.gz|*.tgz) python3 -c 'import sys,tarfile; tarfile.open(sys.argv[1]).extractall(sys.argv[2])' "$runtime" "$RUNNER_TEMP/bundle" ;;
             *.zip) python3 -m zipfile -e "$runtime" "$RUNNER_TEMP/bundle" ;;
             *) echo "unsupported approved Bundle archive: ${{ inputs.bundle_url }}" >&2; exit 1 ;;
           esac
