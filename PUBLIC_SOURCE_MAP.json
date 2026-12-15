@@ -1,8 +1,8 @@
 {
   "schema": "marqdo.public-source-index",
   "schema_version": 1,
-  "source_root_sha": "502d97e6e0a85a46866eb62336ae121412876f5b",
-  "projection_policy_digest": "sha256:a378bd014fca5048b039bbf6f36f852c6d30c5174aa76eda91fb0eee7ab7fdc9",
+  "source_root_sha": "d171dc9098e241b3c96f1abe47b211b4a53143ac",
+  "projection_policy_digest": "sha256:ecc8cb290ba975e07a5864f341dafdc6a352f6bf2e120a63b6e1d2c1b16360ca",
   "repositories": [
     {
       "name": "marqdo-cli",
@@ -188,7 +188,7 @@
         {
           "id": "foreign",
           "repository": "marqdo-ext-foreign",
-          "source_sha": "fb01a0135a82ab1ef00830d7c618228f1309015d",
+          "source_sha": "375e7c5ec406a13c30a6fa2f5a7ebd4dfac296a7",
           "public_path": "foreign"
         },
         {
@@ -258,6 +258,24 @@
           "repository": "marqdo-app-harness",
           "source_sha": "93ac9823e4037332da54a30b14eb7b48a5c7e523",
           "public_path": "harness"
+        },
+        {
+          "id": "app-site",
+          "repository": "marqdo-app-site",
+          "source_sha": "4d747753ddc46c045076dcbcd34fa391cb58c77a",
+          "public_path": "site"
+        },
+        {
+          "id": "app-dsh-cflmy-wiki",
+          "repository": "marqdo-app-dsh-cflmy-wiki",
+          "source_sha": "21cf26f3ad90594700199d1df29f241a4da8a1c9",
+          "public_path": "dsh-cflmy-wiki"
+        },
+        {
+          "id": "app-dsh-marqdo",
+          "repository": "marqdo-app-dsh-marqdo",
+          "source_sha": "8fb619e3692b2836e854f8fc5ea45e5fdd3cd5b4",
+          "public_path": "dsh-marqdo"
         }
       ]
     }

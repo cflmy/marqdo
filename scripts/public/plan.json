@@ -293,6 +293,24 @@
         "cli": true,
         "bundle": false
       }
+    },
+    "foreign": {
+      "repository": "marqdo-ext",
+      "path": "foreign",
+      "entry": "scripts/ci.sh",
+      "platforms": [
+        "ubuntu-24.04"
+      ],
+      "commands": [
+        {
+          "name": "component-tests",
+          "run": "bash scripts/ci.sh"
+        }
+      ],
+      "requires": {
+        "cli": true,
+        "bundle": true
+      }
     }
   }
 }

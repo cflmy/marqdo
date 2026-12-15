@@ -54,13 +54,13 @@
       "path": "PUBLIC_SOURCE_MAP.json"
     }
   ],
-  "projected_tree_digest": "sha256:22833c89447cf4dc735b48f38045aad6ac92dfda73bbcbcdc8280437a9368e02",
-  "projection_policy_digest": "sha256:a378bd014fca5048b039bbf6f36f852c6d30c5174aa76eda91fb0eee7ab7fdc9",
+  "projected_tree_digest": "sha256:42222cd27ebc267aa36369b3acf77b0858957871d081077a132b79250e3d4212",
+  "projection_policy_digest": "sha256:ecc8cb290ba975e07a5864f341dafdc6a352f6bf2e120a63b6e1d2c1b16360ca",
   "public_repository": "marqdo",
   "schema": "marqdo.public-source-map",
   "schema_version": 1,
   "source": {
-    "root_sha": "502d97e6e0a85a46866eb62336ae121412876f5b"
+    "root_sha": "d171dc9098e241b3c96f1abe47b211b4a53143ac"
   },
   "transforms": [
     {
@@ -110,72 +110,6 @@
       "projected_digest": "sha256:6ea58f1b544201a2c2bd4ad5006a0bbf9588816c5649cb86f7d87a08d9d43c07",
       "replacements": 2,
       "source_digest": "sha256:46d94b20c5521883165420a2d306ee63301870d01a1aadfc463c5222eeb6c20e"
-    },
-    {
-      "path": "docs/release-acceptance/marqdo-linux-x86_64-3.0.0-rc.7.json",
-      "projected_digest": "sha256:afe06f3546c117bfe6fd2c98c5943ecbb18b183bbc615e4eb2386d10c6294645",
-      "replacements": 10,
-      "source_digest": "sha256:bbe5d77ac53c7275edecb81072fbed5f69ab3e4c3f45115feea461b33dc134a4"
-    },
-    {
-      "path": "docs/release-acceptance/marqdo-linux-x86_64-3.1.1-beta.3.json",
-      "projected_digest": "sha256:39c5b400163ebe11121866038ab8193b01bab67749fc3d0b51b5f882a44e0038",
-      "replacements": 3,
-      "source_digest": "sha256:c7e25557e697749232f15907dc026f50444e9daaa91e6ad296e62b913de270f9"
-    },
-    {
-      "path": "docs/release-acceptance/marqdo-macos-aarch64-3.1.1-beta.3.json",
-      "projected_digest": "sha256:788052b92d613cd7f94ed1574ac8a0f02e3bb5b0cc3ad6530e61af92d9557d0e",
-      "replacements": 3,
-      "source_digest": "sha256:6acb944af45822580429a1b9f17ae0cc5bb80b53aa4f9e70871ad608904a46fa"
-    },
-    {
-      "path": "docs/release-acceptance/marqdo-windows-x86_64-3.1.1-beta.3.json",
-      "projected_digest": "sha256:514e4b223f3eef966dbc58c0144de43a1b58687f8c746811b53abf64ac590825",
-      "replacements": 3,
-      "source_digest": "sha256:bdb0e09a13b7968cb60bf9febfa589f9364d26119947423650d4804cbefb65f0"
-    },
-    {
-      "path": "docs/release-acceptance/mqdh-linux-x86_64-0.1.0-beta.1.json",
-      "projected_digest": "sha256:993b029d19ff7956d7a5645023a6863887e1267c383f252754f0a79a83ff3f86",
-      "replacements": 9,
-      "source_digest": "sha256:3bf953485222808fe54eee175bede4125d0eabe23c2a7819fc6e1ddcc4314a72"
-    },
-    {
-      "path": "docs/release-acceptance/mqdh-linux-x86_64-3.1.0-beta.8.json",
-      "projected_digest": "sha256:5b142f106f5f7358afa9864f48734908b4a25db31f3f201fb03835469bd367c3",
-      "replacements": 4,
-      "source_digest": "sha256:abd38daa92de69612917f3137e740fc417d9942db722a3595383259d732a5a02"
-    },
-    {
-      "path": "docs/release-acceptance/mqdh-linux-x86_64-3.1.1-beta.1.json",
-      "projected_digest": "sha256:8b536b7816dc0b08e2d219a158417c0f6280855b6230c53b87b68913d83f3ea0",
-      "replacements": 2,
-      "source_digest": "sha256:04858580a8af39a58bdd707c77984007a1e311e5125e40009f67e0045c861ff3"
-    },
-    {
-      "path": "docs/release-acceptance/mqdh-macos-aarch64-3.1.0-beta.8.json",
-      "projected_digest": "sha256:03ae096e324184b936c07bde624217e1402294e56224378deff04d03abb63751",
-      "replacements": 3,
-      "source_digest": "sha256:6113afd81d7f4966f41997c024e983b65747d9351dafe19ccb78608f16f4af8c"
-    },
-    {
-      "path": "docs/release-acceptance/mqdh-macos-aarch64-3.1.1-beta.1.json",
-      "projected_digest": "sha256:73b9f69e87ca59895672d3e1e1787c8d22eb523a4e791855c463cf1781885179",
-      "replacements": 2,
-      "source_digest": "sha256:1dc960b70fa46d69a3dcebbfd3bafd5e6093709f8370ab5277661427e6b2be4e"
-    },
-    {
-      "path": "docs/release-acceptance/mqdh-windows-x86_64-3.1.0-beta.8.json",
-      "projected_digest": "sha256:8c090aa3a99e38d1046f052baac979092ff0563d359e3204551501a3dd2dc62a",
-      "replacements": 3,
-      "source_digest": "sha256:8bbd494936d1df8790ec4df55ea2dae9b7530c51fea0f492f8886a0603faefb6"
-    },
-    {
-      "path": "docs/release-acceptance/mqdh-windows-x86_64-3.1.1-beta.1.json",
-      "projected_digest": "sha256:8e602b2b04992a5e19db513664f65b6967cd563f5dcfbe7dc695ba86496eeee3",
-      "replacements": 2,
-      "source_digest": "sha256:a907e13d90bb5f44ed4bda514548570263eefc9e0b3fa1d4133cb34b91351252"
     },
     {
       "path": "scripts/component-release/release.py",

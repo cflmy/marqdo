@@ -42,7 +42,7 @@ COMPONENTS = {
         "std-system-v": "std-system",
         "std-text-v": "std-text",
     },
-    "marqdo-ext": {"web-design-v": "web-design", "web-preview-v": "web-preview"},
+    "marqdo-ext": {"foreign-v": "foreign", "web-design-v": "web-design", "web-preview-v": "web-preview"},
 }
 
 

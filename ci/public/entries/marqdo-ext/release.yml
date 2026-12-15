@@ -166,6 +166,37 @@ jobs:
             python3 .contract/scripts/component-release/release.py archive-dir \
               --input "$stage" --name "marqdo-$COMPONENT-$VERSION" --output-dir "$MARQDO_CI_OUT"
           fi
+          if [ "$COMPONENT" = foreign ]; then
+            python3 - <<'PYVERSION'
+          import os, pathlib, re, sys
+          text = pathlib.Path("foreign/marqdo.yaml").read_text(encoding="utf-8")
+          name = re.search(r"^\s*name:\s*([^\s#]+)\s*$", text, re.M)
+          version = re.search(r"^\s*version:\s*([^\s#]+)\s*$", text, re.M)
+          if not name or name.group(1) != "marqdo-ext-foreign":
+              sys.exit("foreign manifest name mismatch")
+          if not version or version.group(1) != os.environ["VERSION"]:
+              sys.exit("foreign manifest version mismatch")
+          PYVERSION
+            stage="$RUNNER_TEMP/$COMPONENT-package"
+            rm -rf "$stage"
+            mkdir -p "$stage"
+            for path in index.mq.md lib providers examples docs tests scripts README.md LICENSE marqdo.yaml; do
+              cp -R "foreign/$path" "$stage/"
+            done
+            find "$stage" \( -name __pycache__ -o -name '*.pyc' \) -prune -exec rm -rf {} +
+            python3 .contract/scripts/component-release/release.py archive-dir \
+              --input "$stage" --name "marqdo-$COMPONENT-$VERSION" --output-dir "$MARQDO_CI_OUT"
+            archive="$MARQDO_CI_OUT/marqdo-$COMPONENT-$VERSION.tar.gz"
+            if tar -tzf "$archive" | grep -Eq '(^|/)(\.git|__pycache__|node_modules|target|dist|\.secrets)(/|$)|\.pyc$|(^|/)\.env'; then
+              echo "foreign source archive contains a forbidden member" >&2
+              exit 1
+            fi
+            smoke="$RUNNER_TEMP/foreign-archive-smoke"
+            rm -rf "$smoke"
+            mkdir -p "$smoke"
+            tar -xzf "$archive" -C "$smoke"
+            (cd "$smoke/marqdo-$COMPONENT-$VERSION" && sh scripts/ci.sh)
+          fi
           find . -maxdepth 3 -name 'release-evidence*.json' -exec cp {} "$MARQDO_CI_OUT/" \; 2>/dev/null || true
           {
             echo "component=$COMPONENT"
