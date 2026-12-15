@@ -283,6 +283,10 @@ jobs:
           PY
           py_dir="$(cygpath -m "$dir")"
           echo "PYTHONPATH=$py_dir" >> "$GITHUB_ENV"
+          tmp_dir="$(cygpath -m "$RUNNER_TEMP")"
+          echo "TMPDIR=$tmp_dir" >> "$GITHUB_ENV"
+          echo "TEMP=$tmp_dir" >> "$GITHUB_ENV"
+          echo "TMP=$tmp_dir" >> "$GITHUB_ENV"
       - name: Run governed plan
         shell: bash
         run: |
