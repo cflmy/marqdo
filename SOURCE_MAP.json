@@ -54,13 +54,13 @@
       "path": "PUBLIC_SOURCE_MAP.json"
     }
   ],
-  "projected_tree_digest": "sha256:93ac035ce478e0a7fd74c76c6c72d826e91f81442823617f334911e82dd1e80a",
+  "projected_tree_digest": "sha256:f5148b9039f4b450275b63e038aa9ae8430f7da11228b592699a722a7ddc4eec",
   "projection_policy_digest": "sha256:ecc8cb290ba975e07a5864f341dafdc6a352f6bf2e120a63b6e1d2c1b16360ca",
   "public_repository": "marqdo",
   "schema": "marqdo.public-source-map",
   "schema_version": 1,
   "source": {
-    "root_sha": "9cd31285f683bcd4d3198ca0154c861c4ee5883a"
+    "root_sha": "e7dee7984b15ee05a6cabd1db01b8b5fce6901b7"
   },
   "transforms": [
     {
@@ -77,9 +77,9 @@
     },
     {
       "path": "docs/RELEASE-POLICY.md",
-      "projected_digest": "sha256:e10261d30d3acbf6b9c8cf019581511b2504e24395df0e46f4c2049a26e295e3",
+      "projected_digest": "sha256:5ce400bb84fc75259565f1622f50587ebee163740b57f96280f17e5b110c4035",
       "replacements": 2,
-      "source_digest": "sha256:d6d5b87ad478f9a8726af8b9508cfc4a21a7d0cb1e802b1a1c49e137438e2e4d"
+      "source_digest": "sha256:e3682ce05a8f92ee2e16b1f5daca47d8f4b0e78aa230724414ad45b4cb589271"
     },
     {
       "path": "docs/REPOSITORY-CONVENTIONS.md",
@@ -119,9 +119,9 @@
     },
     {
       "path": "scripts/project-release.py",
-      "projected_digest": "sha256:128dfe8eb4283c8946aca34bef1c0aa40d698ba889ee010a2800f17f886d339d",
+      "projected_digest": "sha256:a1ddc165a50cf63ca94d553def74b37e1d38342a56f7d61ed12bdf3abf6c64ec",
       "replacements": 1,
-      "source_digest": "sha256:22e19abd7d5b83ced80a2d34ad7f61d9027731bbd3cbe518cfe829a1580390a4"
+      "source_digest": "sha256:85237e2bc157d1249164ed3d628a721177e8d7ef49e2c8a5539631a77d3ccae1"
     }
   ]
 }

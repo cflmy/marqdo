@@ -19,3 +19,4 @@ jobs:
     with:
       root_ref: __PUBLIC_ROOT_REF__
       component: all
+      all_platforms: true

@@ -184,10 +184,14 @@ jobs:
           esac
           # The release archive is nested (marqdo-<version>-<target>/marqdo), so
           # resolve the executable instead of assuming a flat extraction.
-          cli_binary="$(find "$RUNNER_TEMP/cli" -maxdepth 3 -type f -name marqdo -print -quit)"
+          cli_binary="$(find "$RUNNER_TEMP/cli" -maxdepth 3 -type f \( -name marqdo -o -name 'marqdo.exe' \) -print -quit)"
           test -n "$cli_binary"
           chmod +x "$cli_binary"
-          echo "MARQDO_BIN=$(realpath "$cli_binary")" >> "$GITHUB_ENV"
+          if [ "${RUNNER_OS:-}" = "Windows" ]; then
+            echo "MARQDO_BIN=$(cygpath -m "$cli_binary")" >> "$GITHUB_ENV"
+          else
+            echo "MARQDO_BIN=$(realpath "$cli_binary")" >> "$GITHUB_ENV"
+          fi
       - name: Build the stdlib Bundle from the candidate source
         if: inputs.build_bundle
         shell: bash

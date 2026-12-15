@@ -168,7 +168,7 @@ def safe_relative(path: str) -> str:
 
 
 def resolve(plan: dict, repository: str, component: str, platform: str | None,
-            runtimes: dict | None = None) -> dict:
+            runtimes: dict | None = None, *, all_platforms: bool = False) -> dict:
     jobs = []
     approved = accepted_runtime(runtimes) if runtimes is not None else None
     selected = [
@@ -204,7 +204,8 @@ def resolve(plan: dict, repository: str, component: str, platform: str | None,
             raise PlanError(
                 f"{identifier}: build_bundle lanes build their own Bundle and must "
                 "not consume an approved one")
-        for label in (platform or platforms[0],):
+        labels = (platform,) if platform else (platforms if all_platforms else (platforms[0],))
+        for label in labels:
             job = {
                 "component": identifier,
                 "repository": repository,
@@ -226,6 +227,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--repo", required=True, help="public repository name, e.g. marqdo-tool")
     parser.add_argument("--component", default="all")
     parser.add_argument("--platform", default=None)
+    parser.add_argument("--all-platforms", action="store_true",
+                        help="expand every platform declared by the governed plan")
     parser.add_argument("--plan", default=str(PLAN))
     parser.add_argument("--runtimes", default=str(RUNTIMES),
                         help="approved public runtime registry")
@@ -234,7 +237,8 @@ def main(argv: list[str]) -> int:
     try:
         plan = load_plan(Path(args.plan))
         runtimes = load_runtimes(Path(args.runtimes))
-        result = resolve(plan, args.repo, args.component, args.platform, runtimes)
+        result = resolve(plan, args.repo, args.component, args.platform, runtimes,
+                         all_platforms=args.all_platforms)
     except PlanError as error:
         print(f"plan: FAIL: {error}", file=sys.stderr)
         return 1

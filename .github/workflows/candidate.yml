@@ -17,6 +17,11 @@ on:
         required: false
         default: all
         type: string
+      all_platforms:
+        description: Expand every platform declared by the governed plan
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -52,12 +57,13 @@ jobs:
       - name: Resolve governed CI plan
         id: plan
         shell: bash
+        env:
+          ALL_PLATFORMS: ${{ inputs.all_platforms }}
         run: |
           set -euo pipefail
-          python3 .contract/scripts/public/plan.py \
-            --repo "${{ steps.repo.outputs.name }}" \
-            --component "${{ inputs.component }}" \
-            --out plan.json > plan.stdout.json
+          args=(--repo "${{ steps.repo.outputs.name }}" --component "${{ inputs.component }}" --out plan.json)
+          if [ "$ALL_PLATFORMS" = true ]; then args+=(--all-platforms); fi
+          python3 .contract/scripts/public/plan.py "${args[@]}" > plan.stdout.json
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json
           plan = json.load(open("plan.json", encoding="utf-8"))

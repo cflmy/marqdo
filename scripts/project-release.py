@@ -299,6 +299,8 @@ def validate(acceptance: dict, report: dict, graph: dict[str, dict], pins: dict[
                 f"{component_id}: accepted scope has no archive or installer for {target}")
         expected_target = "source" if component_id == "std" else target
         for asset in platform_assets:
+            if kind == "extension" and asset["target"] in ("any", "source"):
+                continue
             require(asset["target"] == expected_target,
                     f"{component_id}: asset {asset['name']} target {asset['target']} != {expected_target}")
         for dependency in entry["dependencies"]:
@@ -433,7 +435,8 @@ def asset_kind(name: str) -> str:
 
 
 def asset_platform(kind: str, target: str) -> str:
-    return "supported" if kind in ("archive", "installer") and target != "source" else "not-applicable"
+    return ("supported" if kind in ("archive", "installer") and target not in ("any", "source")
+            else "not-applicable")
 
 
 def asset_target_from_name(name: str) -> str | None:
