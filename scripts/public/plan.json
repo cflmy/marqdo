@@ -424,6 +424,276 @@
         "cli": true,
         "bundle": true
       }
+    },
+    "crypto": {
+      "repository": "marqdo-ext",
+      "path": "crypto",
+      "entry": "scripts/test.sh",
+      "platforms": [
+        "ubuntu-24.04"
+      ],
+      "commands": [
+        {
+          "name": "component-tests",
+          "run": "bash scripts/test.sh"
+        }
+      ],
+      "requires": {
+        "cli": true,
+        "bundle": true
+      }
+    },
+    "document": {
+      "repository": "marqdo-ext",
+      "path": "document",
+      "entry": "scripts/test.sh",
+      "platforms": [
+        "ubuntu-24.04"
+      ],
+      "commands": [
+        {
+          "name": "component-tests",
+          "run": "bash scripts/test.sh"
+        }
+      ],
+      "requires": {
+        "cli": true,
+        "bundle": true
+      }
+    },
+    "math": {
+      "repository": "marqdo-ext",
+      "path": "math",
+      "entry": "scripts/test.sh",
+      "platforms": [
+        "ubuntu-24.04"
+      ],
+      "commands": [
+        {
+          "name": "component-tests",
+          "run": "bash scripts/test.sh"
+        }
+      ],
+      "requires": {
+        "cli": true,
+        "bundle": true
+      }
+    },
+    "linalg": {
+      "repository": "marqdo-ext",
+      "path": "linalg",
+      "entry": "scripts/test.sh",
+      "platforms": [
+        "ubuntu-24.04"
+      ],
+      "commands": [
+        {
+          "name": "component-tests",
+          "run": "bash scripts/test.sh"
+        }
+      ],
+      "requires": {
+        "cli": true,
+        "bundle": true
+      }
+    },
+    "quantum": {
+      "repository": "marqdo-ext",
+      "path": "quantum",
+      "entry": "scripts/test.sh",
+      "platforms": [
+        "ubuntu-24.04"
+      ],
+      "commands": [
+        {
+          "name": "component-tests",
+          "run": "bash scripts/test.sh"
+        }
+      ],
+      "requires": {
+        "cli": true,
+        "bundle": true
+      }
+    },
+    "cache": {
+      "repository": "marqdo-ext",
+      "path": "cache",
+      "entry": "scripts/test.sh",
+      "platforms": [
+        "ubuntu-24.04"
+      ],
+      "commands": [
+        {
+          "name": "component-tests",
+          "run": "bash scripts/test.sh"
+        }
+      ],
+      "requires": {
+        "cli": true,
+        "bundle": true
+      }
+    },
+    "websocket": {
+      "repository": "marqdo-ext",
+      "path": "websocket",
+      "entry": "scripts/test.sh",
+      "platforms": [
+        "ubuntu-24.04"
+      ],
+      "commands": [
+        {
+          "name": "component-tests",
+          "run": "bash scripts/test.sh"
+        }
+      ],
+      "requires": {
+        "cli": true,
+        "bundle": true
+      }
+    },
+    "datetime": {
+      "repository": "marqdo-ext",
+      "path": "datetime",
+      "entry": "scripts/test.sh",
+      "platforms": [
+        "ubuntu-24.04"
+      ],
+      "commands": [
+        {
+          "name": "component-tests",
+          "run": "bash scripts/test.sh"
+        }
+      ],
+      "requires": {
+        "cli": true,
+        "bundle": true
+      }
+    },
+    "security": {
+      "repository": "marqdo-ext",
+      "path": "security",
+      "entry": "scripts/test.sh",
+      "platforms": [
+        "ubuntu-24.04"
+      ],
+      "commands": [
+        {
+          "name": "component-tests",
+          "run": "bash scripts/test.sh"
+        }
+      ],
+      "requires": {
+        "cli": true,
+        "bundle": true
+      }
+    },
+    "storage": {
+      "repository": "marqdo-ext",
+      "path": "storage",
+      "entry": "scripts/test.sh",
+      "platforms": [
+        "ubuntu-24.04"
+      ],
+      "commands": [
+        {
+          "name": "component-tests",
+          "run": "bash scripts/test.sh"
+        }
+      ],
+      "requires": {
+        "cli": true,
+        "bundle": true
+      }
+    },
+    "mcp": {
+      "repository": "marqdo-ext",
+      "path": "mcp",
+      "entry": "scripts/test.sh",
+      "platforms": [
+        "ubuntu-24.04"
+      ],
+      "commands": [
+        {
+          "name": "component-tests",
+          "run": "bash scripts/test.sh"
+        }
+      ],
+      "requires": {
+        "cli": true,
+        "bundle": true
+      }
+    },
+    "database": {
+      "repository": "marqdo-ext",
+      "path": "database",
+      "entry": "scripts/test.sh",
+      "platforms": [
+        "ubuntu-24.04"
+      ],
+      "commands": [
+        {
+          "name": "component-tests",
+          "run": "bash scripts/test.sh"
+        }
+      ],
+      "requires": {
+        "cli": true,
+        "bundle": true
+      }
+    },
+    "engineering": {
+      "repository": "marqdo-ext",
+      "path": "engineering",
+      "entry": "scripts/test.sh",
+      "platforms": [
+        "ubuntu-24.04"
+      ],
+      "commands": [
+        {
+          "name": "component-tests",
+          "run": "bash scripts/test.sh"
+        }
+      ],
+      "requires": {
+        "cli": true,
+        "bundle": true
+      }
+    },
+    "browser": {
+      "repository": "marqdo-ext",
+      "path": "browser",
+      "entry": "scripts/test.sh",
+      "platforms": [
+        "ubuntu-24.04"
+      ],
+      "commands": [
+        {
+          "name": "component-tests",
+          "run": "bash scripts/test.sh"
+        }
+      ],
+      "requires": {
+        "cli": true,
+        "bundle": true
+      }
+    },
+    "ai": {
+      "repository": "marqdo-ext",
+      "path": "ai",
+      "entry": "scripts/ci.sh",
+      "platforms": [
+        "ubuntu-24.04"
+      ],
+      "commands": [
+        {
+          "name": "component-tests",
+          "run": "bash scripts/ci.sh"
+        }
+      ],
+      "requires": {
+        "cli": true,
+        "bundle": true
+      }
     }
   }
 }
