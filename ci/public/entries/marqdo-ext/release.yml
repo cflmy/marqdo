@@ -197,6 +197,36 @@ jobs:
             tar -xzf "$archive" -C "$smoke"
             (cd "$smoke/marqdo-$COMPONENT-$VERSION" && sh scripts/ci.sh)
           fi
+          if [ "$COMPONENT" != web-preview ] && [ "$COMPONENT" != web-design ] && [ "$COMPONENT" != foreign ] && [ -f "$COMPONENT/marqdo.yaml" ]; then
+            stage="$RUNNER_TEMP/$COMPONENT-package"
+            rm -rf "$stage"
+            mkdir -p "$stage"
+            for path in index.mq.md lib vendor docs examples tests scripts README.md AGENTS.md LICENSE marqdo.yaml marqdo.lock; do
+              if [ -e "$COMPONENT/$path" ]; then
+                cp -R "$COMPONENT/$path" "$stage/"
+              fi
+            done
+            if [ ! -e "$stage/LICENSE" ] && [ -f LICENSE ]; then
+              cp LICENSE "$stage/LICENSE"
+            fi
+            find "$stage" \( -name __pycache__ -o -name '*.pyc' -o -name '.marqdo' \) -prune -exec rm -rf {} +
+            python3 .contract/scripts/component-release/release.py archive-dir \
+              --input "$stage" --name "marqdo-$COMPONENT-$VERSION" --output-dir "$MARQDO_CI_OUT"
+            archive="$MARQDO_CI_OUT/marqdo-$COMPONENT-$VERSION.tar.gz"
+            if tar -tzf "$archive" | grep -Eq '(^|/)(\.git|__pycache__|node_modules|target|dist|\.secrets)(/|$)|\.pyc$|(^|/)\.env'; then
+              echo "$COMPONENT source archive contains a forbidden member" >&2
+              exit 1
+            fi
+            smoke="$RUNNER_TEMP/$COMPONENT-archive-smoke"
+            rm -rf "$smoke"
+            mkdir -p "$smoke"
+            tar -xzf "$archive" -C "$smoke"
+            if [ -f "$smoke/marqdo-$COMPONENT-$VERSION/scripts/ci.sh" ]; then
+              (cd "$smoke/marqdo-$COMPONENT-$VERSION" && bash scripts/ci.sh)
+            else
+              (cd "$smoke/marqdo-$COMPONENT-$VERSION" && bash scripts/test.sh)
+            fi
+          fi
           find . -maxdepth 3 -name 'release-evidence*.json' -exec cp {} "$MARQDO_CI_OUT/" \; 2>/dev/null || true
           {
             echo "component=$COMPONENT"
