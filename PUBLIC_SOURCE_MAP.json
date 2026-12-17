@@ -1,7 +1,7 @@
 {
   "schema": "marqdo.public-source-index",
   "schema_version": 1,
-  "source_root_sha": "3b82211ccd4ef944677042879b48f656da1bdbef",
+  "source_root_sha": "05eacf9e50cc357b466ad6a1659a6299ab700fb0",
   "projection_policy_digest": "sha256:ecc8cb290ba975e07a5864f341dafdc6a352f6bf2e120a63b6e1d2c1b16360ca",
   "repositories": [
     {
@@ -25,7 +25,7 @@
         {
           "id": "std-core",
           "repository": "marqdo-std-core",
-          "source_sha": "f4e6ccdf22589ee4a5e522c165f41acc156cf4aa",
+          "source_sha": "63174a47ebd06f90a4fd5d2d624b2b2f0b41c2a7",
           "public_path": "core"
         },
         {
@@ -43,7 +43,7 @@
         {
           "id": "std-encoding",
           "repository": "marqdo-std-encoding",
-          "source_sha": "d05510dc0db084fa5c0b1fb4d187428f5f9b71fe",
+          "source_sha": "45abb7806f54231d5a0ea2ec70924ab399fb7322",
           "public_path": "encoding"
         },
         {
@@ -73,7 +73,7 @@
         {
           "id": "std-net",
           "repository": "marqdo-std-net",
-          "source_sha": "efd8439e25e5c396919f9101f2e6d14b5017b0d7",
+          "source_sha": "13aa701c41d9cebfc5072d62dc6f93ec79941341",
           "public_path": "net"
         }
       ]

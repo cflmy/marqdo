@@ -313,6 +313,117 @@
         "cli": true,
         "bundle": true
       }
+    },
+    "std-core": {
+      "repository": "marqdo-std",
+      "path": "core",
+      "entry": "scripts/test.sh",
+      "platforms": [
+        "ubuntu-24.04"
+      ],
+      "commands": [
+        {
+          "name": "component-tests",
+          "run": "bash scripts/test.sh"
+        }
+      ],
+      "requires": {
+        "cli": true,
+        "bundle": false
+      },
+      "build_bundle": true
+    },
+    "std-encoding": {
+      "repository": "marqdo-std",
+      "path": "encoding",
+      "entry": "scripts/test.sh",
+      "platforms": [
+        "ubuntu-24.04"
+      ],
+      "commands": [
+        {
+          "name": "component-tests",
+          "run": "bash scripts/test.sh"
+        }
+      ],
+      "requires": {
+        "cli": true,
+        "bundle": false
+      },
+      "build_bundle": true
+    },
+    "std-net": {
+      "repository": "marqdo-std",
+      "path": "net",
+      "entry": "scripts/test.sh",
+      "platforms": [
+        "ubuntu-24.04"
+      ],
+      "commands": [
+        {
+          "name": "component-tests",
+          "run": "bash scripts/test.sh"
+        }
+      ],
+      "requires": {
+        "cli": true,
+        "bundle": false
+      },
+      "build_bundle": true
+    },
+    "http": {
+      "repository": "marqdo-ext",
+      "path": "http",
+      "entry": "scripts/test.sh",
+      "platforms": [
+        "ubuntu-24.04"
+      ],
+      "commands": [
+        {
+          "name": "component-tests",
+          "run": "bash scripts/test.sh"
+        }
+      ],
+      "requires": {
+        "cli": true,
+        "bundle": true
+      }
+    },
+    "regex": {
+      "repository": "marqdo-ext",
+      "path": "regex",
+      "entry": "scripts/test.sh",
+      "platforms": [
+        "ubuntu-24.04"
+      ],
+      "commands": [
+        {
+          "name": "component-tests",
+          "run": "bash scripts/test.sh"
+        }
+      ],
+      "requires": {
+        "cli": true,
+        "bundle": true
+      }
+    },
+    "archive": {
+      "repository": "marqdo-ext",
+      "path": "archive",
+      "entry": "scripts/test.sh",
+      "platforms": [
+        "ubuntu-24.04"
+      ],
+      "commands": [
+        {
+          "name": "component-tests",
+          "run": "bash scripts/test.sh"
+        }
+      ],
+      "requires": {
+        "cli": true,
+        "bundle": true
+      }
     }
   }
 }
