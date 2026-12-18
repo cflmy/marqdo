@@ -10,9 +10,9 @@
     "arch": "x86_64",
     "minimum_runtime": "Ubuntu 24.04 x86_64 (glibc 2.39)"
   },
-  "root_base_sha": "217d01e6274d0ee8947b4e57de348101ce51bce3",
+  "root_base_sha": "2cb704e4bbcbb5c8f5dbe44abf3887a3555eb84a",
   "acceptance_url": "https://github.com/cflmy/marqdo/blob/main/docs/release-acceptance/marqdo-linux-x86_64-3.1.1-beta.4.json",
-  "root_release_url": "https://github.com/cflmy/marqdo/releases/tag/data-20261215105200",
+  "root_release_url": "https://github.com/cflmy/marqdo/releases/tag/data-20261218011200",
   "install_guide_url": "https://github.com/cflmy/marqdo/blob/main/docs/DEVELOPMENT.md#install-the-recommended-runtime",
   "components": [
     {
@@ -81,50 +81,64 @@
       "id": "std",
       "release": {
         "repository": "cflmy/marqdo-std",
-        "tag": "stdlib-v3.1.1-beta.1",
-        "source_sha": "a3e1330e9bf36bf6c7dd637aadc80bfd4de7cf6f",
-        "index_sha256": "e2127f57392049bd8e4e3b0aa1f84d24394bc995860ebcd1c53d5e84edc5ca10",
-        "projection_source_sha": "170e199179c6b960f7832c3924fbf504c1f9590c",
-        "version": "3.1.1-beta.1"
+        "tag": "stdlib-v3.1.1-beta.2",
+        "source_sha": "ff6d89ea1ba57c5bb72f083bf7c6c44693f72ff4",
+        "index_sha256": "5e56085d0fd3204753a29d15278e37cfb5dd77534cf7df828c0163b140fb5d78",
+        "projection_source_sha": "4b247f9fbb0e4a7b377ff3a3087829650f05e65b",
+        "version": "3.1.1-beta.2"
       },
       "assets": [
         {
           "name": "bundle-evidence.json",
-          "sha256": "e2127f57392049bd8e4e3b0aa1f84d24394bc995860ebcd1c53d5e84edc5ca10",
-          "size": 1882,
+          "sha256": "5e56085d0fd3204753a29d15278e37cfb5dd77534cf7df828c0163b140fb5d78",
+          "size": 2269,
           "target": "source"
         },
         {
-          "name": "marqdo-stdlib-3.1.1-beta.1.json",
-          "sha256": "29739fe82eae612d65a24e19257e0fb10008f699ea8b569f5d646a62a19ff83e",
-          "size": 849,
+          "name": "marqdo-stdlib-3.1.1-beta.2.json",
+          "sha256": "643e142fee50aea909f7f8c3a21ad5347f819769b5e3083df45bbecd371be6c2",
+          "size": 1002,
           "target": "source"
         },
         {
-          "name": "marqdo-stdlib-3.1.1-beta.1.tar.gz",
-          "sha256": "e0d9de4135aea5a4777381d39409bd512cdc46ab1e8119fb3f9de0be1fb71206",
-          "size": 12586,
+          "name": "marqdo-stdlib-3.1.1-beta.2.tar.gz",
+          "sha256": "cc5eafff9298f38290482044d25b443b0c3b9ab908b44fbb383ef48b33c344c1",
+          "size": 33668,
           "target": "source"
         },
         {
-          "name": "marqdo-stdlib-3.1.1-beta.1.tar.gz.sha256",
-          "sha256": "a30ce5bee800be5c826fd81de0f68f8768ce56f2e8c24758730a54734f47f200",
+          "name": "marqdo-stdlib-3.1.1-beta.2.tar.gz.sha256",
+          "sha256": "2dded7ba066325e49bb3678ba33149eda9796dd8175b7c2618edf0f56ef6752b",
           "size": 100,
+          "target": "source"
+        },
+        {
+          "name": "release-identity.txt",
+          "sha256": "a94992f5866ae64e0bccb1ca63507675aaec459a3ccae5e751e8ddbeb09f5166",
+          "size": 73,
           "target": "source"
         }
       ],
       "dependencies": [
         {
+          "id": "std-core",
+          "source_sha": "63174a47ebd06f90a4fd5d2d624b2b2f0b41c2a7"
+        },
+        {
           "id": "std-collections",
-          "source_sha": "3c93856bf5c5c2a051edc6ab786f484fd0291237"
+          "source_sha": "a13b27a833481831c9a77ab6429d128108f025fc"
         },
         {
           "id": "std-text",
-          "source_sha": "cf359b9aa0e8a07e13224cf0858d0bc32fbc45ce"
+          "source_sha": "0fc6ee2a9c3695a74fe2821df36b6b400a9e5b5c"
+        },
+        {
+          "id": "std-encoding",
+          "source_sha": "45abb7806f54231d5a0ea2ec70924ab399fb7322"
         },
         {
           "id": "std-data",
-          "source_sha": "bcaa3b38a2ea9c17409a20d54fd1ea3832444c04"
+          "source_sha": "e8dca281a7047bce83575b3698ba32211562d387"
         },
         {
           "id": "std-io",
@@ -132,11 +146,15 @@
         },
         {
           "id": "std-fs",
-          "source_sha": "91a4f8ea3a8e6b34c62383fc82a7dffc0b2fd691"
+          "source_sha": "0faef9b1e931dcc96b0e2a84f17fe83fcb094317"
         },
         {
           "id": "std-system",
-          "source_sha": "a202a89ef4a4505254d54a9275dd3eb3289a209b"
+          "source_sha": "3512c8c77e03b3ae234ba53e1b7d9ec55f500160"
+        },
+        {
+          "id": "std-net",
+          "source_sha": "13aa701c41d9cebfc5072d62dc6f93ec79941341"
         }
       ]
     },
@@ -187,7 +205,7 @@
   ],
   "enabled_capabilities": [
     "cli-provider-worker",
-    "stdlib-bundle-3.1.1-beta.1",
+    "stdlib-bundle-3.1.1-beta.2",
     "knowledge-tool-install",
     "knowledge-compile-check-query",
     "unicode-analysis",
@@ -209,9 +227,9 @@
     "C2_cli": "PASS https://github.com/cflmy/marqdo-cli/actions/runs/49232303712",
     "C2_knowledge": "PASS https://github.com/cflmy/marqdo-tool/actions/runs/49233346826",
     "B2_tool_domain": "PASS https://github.com/cflmy/marqdo-tool/actions/runs/49232489007",
-    "B2_std_bundle": "PASS https://github.com/cflmy/marqdo-std/actions/runs/48248775958",
+    "B2_std_bundle": "PASS https://github.com/cflmy/marqdo-std/actions/runs/50055782224 (ci https://github.com/cflmy/marqdo-std/actions/runs/50048947134)",
     "A2_root_layout": "PASS 递归检出与仓库规范检查，44 个目录条目",
-    "A2_public_runtime": "PASS https://github.com/cflmy/marqdo/actions/runs/49274966209/job/151602637160",
+    "A2_public_runtime": "PASS https://github.com/cflmy/marqdo/actions/runs/50197065203/job/154808744872",
     "B0_provenance_and_bytes": "PASS GitHub 正式标签、源投影和既有资产摘要一致",
     "B0_security_and_data": "PASS 复用同 SHA 组件防护测试，原生组合验证缺 Bundle 及过期数据库失败路径",
     "B0_manual_install": "PASS 手工归档下载、SHA-256 校验和 Knowledge 冷安装",
@@ -241,6 +259,6 @@
   ],
   "decision": "accepted",
   "reviewer": "维护者按本次请求授权，按实测三平台门禁接受",
-  "accepted_at": "2026-12-15T10:52:00Z",
-  "notes": "用户授权在适用门禁通过后更新根推荐。Foreign 0.1.0-beta.1 作为可选源码扩展纳入 marqdo 3.1.1-beta.4 接受范围；其 C2 使用已批准运行时 runtime-3.1.1-beta.3 与 Bundle 3.1.1-beta.1，三平台测试覆盖 python/node/bash/pwsh 四个 Provider。"
+  "accepted_at": "2026-12-18T01:12:00Z",
+  "notes": "用户授权在适用门禁通过后更新根推荐。本轮将三平台根组合标准库 Bundle 升级至 stdlib-v3.1.1-beta.2（9/9 active 标准库、25 模块，三平台原生冷安装与运行通过），保留 CLI v3.1.1-beta.4、Knowledge v3.1.1-beta.4 与 Foreign 0.1.0-beta.1。"
 }

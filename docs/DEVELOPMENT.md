@@ -184,9 +184,15 @@ bash scripts/integration.sh                # 生态候选：真实 CLI 制品 + 
 | 现象 | 复核与恢复 |
 | --- | --- |
 | 发布作业匿名回读出现 HTTP 403 限流，上传步骤已成功 | 先核对公开标签、已上传资产和 SHA-256。确认是限流后，在同一冻结运行上重跑失败作业，保留首次失败和重试通过的记录。 |
-| Gitee 镜像遇到连接重置或 TLS 握手超时 | 等待失败作业结束，查询 Gitee 已有标签和附件。用 `scripts/public/mirror-gitee.py` 补齐缺失附件，匿名逐件核对。公开 Git 历史和资产可经 `ghproxy.cflmy.top` 回读，认证写入使用目标服务。 |
+| Gitee 镜像或内网服务（Gitea/Woodpecker/S3/官网）遇到连接重置或 TLS 握手超时 | 本机代理仅用于访问 GitHub；访问 `gitee.com`、`git.cflmy.cn`、`github.com/cflmy/marqdo/actions`、`s3.cflmy.cn`、`marqdo.com` 必须绕过代理（设置 `no_proxy`/`NO_PROXY` 包含上述域名，或对 Gitee `git` 命令使用 `env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY`）。若镜像中断，先查询 Gitee 已有标签和附件，用 `scripts/public/mirror-gitee.py` 补齐缺失附件并匿名逐件核对。 |
+| `project-source.py --github-transport api` 投影后推送 Gitee 报 `fetch first` | API 投影不会在本地构建目录留下完整 Git 历史。应从 GitHub（可经 `ghproxy.cflmy.top`）裸克隆 `main`，再撤销代理直连快进推送到 Gitee，并校验 GitHub 与 Gitee `refs/heads/main` 提交 SHA 完全一致。 |
+| 派发 `marqdo-std` 叶组件 `release.yml` 失败（缺 Bundle 参数） | 必须先派发 `stdlib-release.yml` 发布 `stdlib-v<ver>` Bundle 并取得其归档 URL 与 SHA-256，再以此作为 `bundle_url`/`bundle_sha256` 派发全部 `std-*` 叶组件的 `release.yml`。 |
+| 扩展包（如 `ai`）依赖同领域另一扩展（如 `http`）在公共仓无法解析 | `marqdo.yaml` 禁止 `../` 越界路径，公共仓亦不得依赖内网 Gitea 地址。由 `scripts/project-source.py` 在公共快照内按领域 gitlink 校验并投影包内 `./vendor/<dep>`（改写快照内 `marqdo.yaml` 与 `marqdo.lock`），本地预检须在 `GIT_ASKPASS=/bin/false` 无凭据环境下全通。 |
 | 官网的 `release-evidence.json` 返回 404，快照已有证据摘要 | 核对原始 Release 的标签、资产列表与实际成功的生产发布作业。用 `scripts/public/release-facts.py evidence` 生成紧凑索引并与官网的 `evidence_sha256` 逐字节核对。维护者批准后，在 CLI 或 Tool 默认分支派发 `release-evidence.yml`，提供 `tag`、`source_sha`、`run_id` 和 `evidence_sha256`。该作业只追加缺失的证据文件，拒绝覆盖；若已有同字节文件则只核验。 |
+| 新增扩展发布后官网构建报 `Invalid release identity` 阻断部署 | 检查 `marqdo-site/src/lib/releases.mts`：所有 `component.kind === 'extension'` 叶组件须统一解析到 `https://github.com/cflmy/marqdo-ext`（不要逐个硬编码少数扩展名）；改动前须用最新快照实包运行 `parseSnapshot` 验证，再推 `marqdo-site` 并派发 `site-data.yml`（`deploy_site=true`）。 |
+| 官网 `/download/` 列表中已接受组件版本回退（如 `knowledge` 从 `beta.4` 退回 `beta.3`）或消失（如 `foreign`） | 检查 `marqdo-site/src/components/pages/DownloadPage.astro` 与 `src/lib/download-channels.mts`：`selectLatestLibraryReleases` 必须同时纳入 `integration_state` 为 `accepted` 与 `pending` 的可用发行（仅排除 `rejected`/`unknown`），并优先按 SemVer（其次 `published_at` 与 `accepted`）选取最新版本；禁止仅过滤 `pending`。 |
 | 对象存储已有冻结镜像清单 | 继续使用该清单核验原始资产。新增证据文件按需要单独同步，保留原清单、标签和原始制品字节。 |
+| 内部 Gitea 发行与公开 GitHub 资产同步 | 公开 GitHub 原始发布与 Gitee/S3 镜像完成后，按精确内部源提交同步创建内部 Gitea Release（`marqdo-std` 对应领域提交，各 `marqdo-std-*`/`marqdo-ext-*` 对应精确叶提交），上传同字节资产并逐件回读校验长度与 SHA-256。 |
 
 修复官网证据链接后，从正式域名匿名读取 `/data/current.json` 和快照，校验快照 SHA-256，再读取该发行行的 `evidence_url`，比对响应 SHA-256 与 `evidence_sha256`。索引中的资产列表排除索引自身。具有 `release-identity.txt` 的发行可用 `scripts/public/verify-release-facts.py` 从实测字节重建同一索引。独立 CLI 用归档内的 `RELEASE_INFO.json`、原始发布作业和关联校验和复核。对照修复前后的标签和现有附件摘要，并回写实际运行链接。[beta.4 发行审计工单](https://github.com/cflmy/marqdo/issues)
 

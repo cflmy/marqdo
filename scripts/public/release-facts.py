@@ -173,16 +173,19 @@ def asset_rows(release: dict, component: str) -> list[dict]:
     return sorted(rows, key=lambda row: row["name"])
 
 
-def published_evidence(release: dict) -> dict | None:
-    matches = [asset for asset in release.get("assets") or [] if asset.get("name") == EVIDENCE_NAME]
-    if not matches:
-        return None
-    asset = matches[0]
-    digest = asset.get("digest")
-    if (len(matches) != 1 or not isinstance(digest, str) or not DIGEST.fullmatch(digest)
-            or asset.get("state") != "uploaded"):
-        fail(f"{release.get('tag_name')}: {EVIDENCE_NAME} does not have a unique uploaded SHA-256")
-    return asset
+def published_evidence(release: dict, component: str | None = None) -> dict | None:
+    names = (EVIDENCE_NAME, "bundle-evidence.json") if component == "std" else (EVIDENCE_NAME,)
+    for evidence_name in names:
+        matches = [asset for asset in release.get("assets") or [] if asset.get("name") == evidence_name]
+        if not matches:
+            continue
+        asset = matches[0]
+        digest = asset.get("digest")
+        if (len(matches) != 1 or not isinstance(digest, str) or not DIGEST.fullmatch(digest)
+                or asset.get("state") != "uploaded"):
+            fail(f"{release.get('tag_name')}: {evidence_name} does not have a unique uploaded SHA-256")
+        return asset
+    return None
 
 
 def prepare_evidence(argv: list[str]) -> int:
@@ -272,15 +275,17 @@ def main(argv: list[str]) -> int:
                 continue
             assets = asset_rows(release, component)
             ci_url = run.get("html_url")
-            published = published_evidence(release)
+            published = published_evidence(release, component)
             if published:
                 index = published["digest"].removeprefix("sha256:")
+                evidence_name = published["name"]
             else:
                 body = evidence_bytes(f"{owner}/{repo}", component, tag, source_sha, assets, ci_url)
                 index = hashlib.sha256(body).hexdigest()
+                evidence_name = EVIDENCE_NAME
             version = tag.split("-v", 1)[1] if "-v" in tag else tag.removeprefix("v")
             evidence_url = (f"https://github.com/{owner}/{repo}/releases/download/"
-                            f"{urllib.parse.quote(tag)}/{EVIDENCE_NAME}")
+                            f"{urllib.parse.quote(tag)}/{evidence_name}")
             results.append({
                 "component": component,
                 "repository": f"{owner}/{repo}",
