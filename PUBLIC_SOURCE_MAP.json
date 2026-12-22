@@ -1,7 +1,7 @@
 {
   "schema": "marqdo.public-source-index",
   "schema_version": 1,
-  "source_root_sha": "8e382f269115dac9fdb89cca602b7fe19553059d",
+  "source_root_sha": "dd7f3d3c208958a68ce240b4aecf0797f7e56c7a",
   "projection_policy_digest": "sha256:a378bd014fca5048b039bbf6f36f852c6d30c5174aa76eda91fb0eee7ab7fdc9",
   "repositories": [
     {
@@ -12,7 +12,7 @@
         {
           "id": "cli",
           "repository": "marqdo-cli",
-          "source_sha": "d8f2dee5d45663a18b7455ce69059f6b63ea7266",
+          "source_sha": "d4e8c2524dbbb1b4b1afb80bbe5c0df1d1c1eff3",
           "public_path": ""
         }
       ]
@@ -31,7 +31,7 @@
         {
           "id": "std-collections",
           "repository": "marqdo-std-collections",
-          "source_sha": "a13b27a833481831c9a77ab6429d128108f025fc",
+          "source_sha": "f74bad09203df4652a902ab17e70c2e2b559ea34",
           "public_path": "collections"
         },
         {
@@ -49,7 +49,7 @@
         {
           "id": "std-data",
           "repository": "marqdo-std-data",
-          "source_sha": "e8dca281a7047bce83575b3698ba32211562d387",
+          "source_sha": "b5fa6df406ee010347f5052edbecd468558e589c",
           "public_path": "data"
         },
         {
@@ -200,13 +200,13 @@
         {
           "id": "web-design",
           "repository": "marqdo-ext-web-design",
-          "source_sha": "4b16a7693ec159d832c4bf95dfebe01fbc9081a5",
+          "source_sha": "68c6cdcd36748592c3b609ef43f2b56b0f6ecc57",
           "public_path": "web-design"
         },
         {
           "id": "web-preview",
           "repository": "marqdo-ext-web-preview",
-          "source_sha": "0c8659c9f149131db0ddf1744474d6ad21c97b68",
+          "source_sha": "cb037fe5045f75935e5aeb480c95b41431c774aa",
           "public_path": "web-preview"
         }
       ]
