@@ -169,7 +169,7 @@ bash scripts/integration.sh                # 生态候选：真实 CLI 制品 + 
 
 在根公共仓的默认分支运行 `integration.yml` 的 `published_runtime` 入口。输入为 CLI、Knowledge 和 Std Bundle 的公开标签、构建 SHA 及证据 SHA-256。每个原生 job 读取已发布归档，验证包内身份，用同一套 CLI、Bundle 和工具做冷安装、运行、Unicode 编译与查询及过期数据库拒绝。接受记录只覆盖实际通过的目标平台。
 
-用根主线的冻结 gitlink 和逐项回读报告生成接受快照。Std Bundle 的来源以 `bundle-evidence.json` 和该公开提交的 `SOURCE_MAP.json` 核对到根及各叶组件的固定提交。把接受候选指针与快照按内容摘要暂存，再在主线派发 `site-data.yml` 的 `acceptance_sha256`。数据工作流验证根投影与接受记录，合并既有公开发行，更新相同产品、渠道和平台的推荐。以线上快照以及下载页实际展示完成验收。
+用根主线的冻结 gitlink 和逐项回读报告生成接受快照。Std Bundle 的来源以 `bundle-evidence.json` 和该公开提交的 `SOURCE_MAP.json` 核对到根及各叶组件的固定提交。把接受候选指针与快照按内容摘要暂存，再在主线派发 `site-data.yml` 的 `acceptance_sha256`。数据工作流验证根投影与接受记录，合并既有公开发行并更新 S3 `public-data/latest/`；官网采用 B 方案由 EdgeOne Edge Function（`/data/*`）实时代理该 S3 数据并在浏览器侧校验 SHA-256 后刷新，**纯数据发布不再自动触发 EdgeOne 重建**。**严禁**为官网配置 Woodpecker `cron` 或定时空转轮询部署。以线上快照以及下载页实际展示完成验收。
 
 ### Install the recommended runtime
 

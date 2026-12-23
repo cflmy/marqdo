@@ -185,9 +185,9 @@ Bundle 记录的每个组件源 SHA = 根 gitlink；资产与 `release-evidence.
 /data/snapshots/<sha256>.json      # 不可变快照：组件、发行、资产、offer、推荐、撤回
 ```
 
-官网只读消费根生成的指针与快照，校验根提交与摘要，随站点同次发布。现有生产数据源与部署流程继续使用；已独立发布的 GitHub 资产可先从 Release 获取。迁移生产数据源须另立工单，验证部署环境匿名访问、下载时延、完整性与回滚后再切换。现网状态以实际 [下载入口](https://marqdo.com/download/) 与 [/data/current.json](https://marqdo.com/data/current.json) 为准。
+官网采用 **B 方案（外挂 `/data/*` 实时代理）**：只读消费根生成的指针与快照，EdgeOne Edge Function（`edge-functions/data/[[path]].js`）同源代理 S3 `public-data/latest/` 并校验指针与快照 SHA-256；站点 HTML 保留构建期静态兜底，下载页与发行历史页在浏览器侧按 `revision` 增量拉取并校验 SHA-256 后刷新。现网状态以实际 [下载入口](https://marqdo.com/download/) 与 [/data/current.json](https://marqdo.com/data/current.json) 为准。
 
-公共发行工作流完成匿名回读后发送 `mirror-release`，根仓的 `site-data` 随即校验发布事实并生成快照。先发布摘要寻址数据，再更新并回读指针后触发官网部署。若通知失败，后续运行发现官网落后于已暂存快照时会补发部署请求。官网源码合并由自身推送事件触发部署，定时更新和手动入口用于补跑。确认上线须在正式域名回读构建身份、快照与关键页面。
+公共发行工作流完成匿名回读后发送 `mirror-release`，根仓的 `site-data` 随即校验发布事实并生成快照，先发布摘要寻址数据，再更新并回读 S3 `public-data/latest/current.json`。**数据发布不触发 EdgeOne 重建或部署**。**严禁**为官网配置 Woodpecker `cron` 或任何定时空转轮询部署，也不得因纯发行数据更新重复触发 EdgeOne 构建与部署；EdgeOne 仅允许在官网源码变更或维护者显式触发 `deploy_site=true` / Woodpecker `manual` 时部署。确认上线须在正式域名回读构建身份（`data_mode: "edge-proxy"`）、实时指针、快照 SHA-256 与关键页面。
 
 规则：
 

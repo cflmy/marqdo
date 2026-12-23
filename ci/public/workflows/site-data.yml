@@ -181,7 +181,10 @@ jobs:
             -o uploaded-pointer.json
           cmp out/current.json uploaded-pointer.json
       - name: Request website deployment
-        if: github.ref == 'refs/heads/main' && (env.data_changed == 'true' || env.deploy_pending == 'true' || inputs.deploy_site || inputs.repair_site_hook)
+        # Plan B: /data/* is served live from S3 public-data/latest/ by the
+        # EdgeOne Edge Function proxy, so data-only updates must never trigger
+        # an EdgeOne rebuild/deploy. Only deploy on explicit maintainer dispatch.
+        if: github.ref == 'refs/heads/main' && (inputs.deploy_site || inputs.repair_site_hook)
         env:
           SITE_DEPLOY_API: ${{ vars.MARQDO_SITE_DEPLOY_API }}
           SITE_DEPLOY_TOKEN: ${{ secrets.WOODPECKER_TOKEN }}
@@ -207,8 +210,8 @@ jobs:
               repair_failed=true
             fi
           fi
-          if [ "$data_changed" = true ] || [ "${deploy_pending:-false}" = true ] || [ "$DEPLOY_SITE" = true ]; then
-            if [ "$data_changed" = true ]; then
+          if [ "$DEPLOY_SITE" = true ]; then
+            if [ "${data_changed:-false}" = true ]; then
               release_base="https://s3.cflmy.cn/marqdo/public-data/$tag"
               payload="$(jq -nc --arg base "$release_base" \
                 '{branch:"main",workflow:"deploy-edgeone",variables:{MARQDO_DATA_RELEASE:$base}}')"
