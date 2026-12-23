@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cold acceptance of the publicly released CLI, Knowledge Tool and Std Bundle."""
+"""Cold acceptance of the publicly released CLI, Knowledge, View and Std Bundle."""
 
 import argparse
 import hashlib
@@ -55,8 +55,8 @@ def extract(path, folder):
 
 
 def release_archive(component, spec, target, folder, cache):
-    repo = {"cli": "marqdo-cli", "knowledge": "marqdo-tool"}[component]
-    prefix = "v" if component == "cli" else "knowledge-v"
+    repo = {"cli": "marqdo-cli", "knowledge": "marqdo-tool", "view": "marqdo-tool"}[component]
+    prefix = {"cli": "v", "knowledge": "knowledge-v", "view": "view-v"}[component]
     tag = spec["tag"]
     require(re.fullmatch(f"{prefix}{VERSION}", tag) and SHA.fullmatch(spec["source_sha"]),
             f"invalid release identity for {component}")
@@ -66,7 +66,7 @@ def release_archive(component, spec, target, folder, cache):
                          ("tag", tag), ("source_sha", spec["source_sha"])):
         require(index[field] == value, f"{tag}: release evidence {field} differs from the pinned identity")
     version = tag.removeprefix(prefix)
-    package = "marqdo" if component == "cli" else "marqdo-knowledge"
+    package = {"cli": "marqdo", "knowledge": "marqdo-knowledge", "view": "marqdo-view"}[component]
     suffix = "zip" if target == "x86_64-pc-windows-msvc" else "tar.gz"
     archive_name = f"{package}-{version}-{target}.{suffix}"
     asset, = [item for item in index["assets"] if item["name"] == archive_name and item["target"] == target]
@@ -76,17 +76,41 @@ def release_archive(component, spec, target, folder, cache):
     extract(archive, package_root)
     path, = package_root.glob("*/RELEASE_INFO.json")
     info = json.loads(path.read_bytes())
-    target_field = "target_triple" if component == "cli" else "target"
-    require(info[target_field] == target and info["source_sha"] == spec["source_sha"]
-            and info["product_version"] == version,
-            f"{archive_name}: embedded release identity mismatch")
-    names = ["marqdo", "marqdo-provider-worker"] if component == "cli" else ["marqdo-knowledge"]
-    binaries = path.parent if component == "cli" else path.parent / "bin"
-    for stem in names:
-        name = stem + (".exe" if suffix == "zip" else "")
-        binary = binaries / name
-        require(hashlib.sha256(binary.read_bytes()).hexdigest() == info["binaries"][name]["sha256"],
-                f"embedded hash mismatch for {name}")
+    if component == "view":
+        require(info["target"] == target and info["source_sha"] == spec["source_sha"]
+                and info["tool_version"] == version,
+                f"{archive_name}: embedded release identity mismatch")
+        files = info.get("files")
+        require(isinstance(files, list) and files, f"{archive_name}: missing files manifest in RELEASE_INFO.json")
+        expected_bin = f"bin/marqdo-view{'.exe' if suffix == 'zip' else ''}"
+        verified_paths = set()
+        for entry in files:
+            rel = entry["path"]
+            rel_path = PurePosixPath(rel)
+            require(not rel_path.is_absolute() and ".." not in rel_path.parts
+                    and ":" not in rel and chr(92) not in rel,
+                    f"{archive_name}: unsafe file path {rel!r} in RELEASE_INFO.json")
+            file_path = path.parent / rel
+            require(file_path.is_file(), f"{archive_name}: missing listed file {rel}")
+            data = file_path.read_bytes()
+            require(len(data) == entry["size"], f"{archive_name}: embedded size mismatch for {rel}")
+            require(hashlib.sha256(data).hexdigest() == entry["sha256"],
+                    f"embedded hash mismatch for {rel}")
+            verified_paths.add(rel)
+        require(expected_bin in verified_paths,
+                f"{archive_name}: RELEASE_INFO.json does not cover {expected_bin}")
+    else:
+        target_field = "target_triple" if component == "cli" else "target"
+        require(info[target_field] == target and info["source_sha"] == spec["source_sha"]
+                and info["product_version"] == version,
+                f"{archive_name}: embedded release identity mismatch")
+        names = ["marqdo", "marqdo-provider-worker"] if component == "cli" else ["marqdo-knowledge"]
+        binaries = path.parent if component == "cli" else path.parent / "bin"
+        for stem in names:
+            name = stem + (".exe" if suffix == "zip" else "")
+            binary = binaries / name
+            require(hashlib.sha256(binary.read_bytes()).hexdigest() == info["binaries"][name]["sha256"],
+                    f"embedded hash mismatch for {name}")
     return path.parent, version, asset
 
 
@@ -112,7 +136,8 @@ def bundle_archive(spec, folder, cache):
     return install, {"name": name, "sha256": digest, "size": evidence["archive_size"]}
 
 
-def exercise(cli, knowledge, bundle, version, knowledge_version, workspace):
+def exercise(cli, knowledge, bundle, version, knowledge_version, workspace,
+             view=None, view_version=None, view_source_sha=None):
     env = dict(os.environ, MARQDO_TOOL_HOME=str(workspace / "tool-home"))
     env.pop("MARQDO_STDLIB_DIR", None)
     env.pop("MARQDO_BIN", None)
@@ -166,6 +191,34 @@ def exercise(cli, knowledge, bundle, version, knowledge_version, workspace):
     require(stale["error"]["code"] == "knowledge.database_stale", "query did not refuse a stale database")
     run("tool", "remove", "knowledge")
 
+    if view is not None:
+        run("tool", "install", view / "tool.json")
+        view_ver = run("view", "--version").stdout
+        require(f"marqdo-view {view_version} (source {view_source_sha})" in view_ver,
+                f"wrong installed View version: {view_ver!r}")
+        view_project = workspace / "view-multi-module"
+        view_project.mkdir()
+        (view_project / "marqdo.yaml").write_text(
+            "project:\n  name: view-multi-module\n  version: 0.1.0\n"
+            "  marqdo: \">=3.1.1-beta.2,<4.0.0\"\ndependencies: {}\n",
+            encoding="utf-8")
+        (view_project / "helper.mq.md").write_text(
+            "## @exec area\n\n`params(r: Number)`\n\n`return 3.14 * r * r`\n",
+            encoding="utf-8")
+        (view_project / "index.mq.md").write_text(
+            "---\nimport:\n  helper: \"./helper.mq.md\"\n---\n\n"
+            "## @exec main\n\n`面积 = helper.area(r=2)`\n\n> **打印(面积)**\n",
+            encoding="utf-8")
+        verify_out = run("view", "verify", view_project / "index.mq.md").stdout
+        require("result: PASS" in verify_out and "modules=" in verify_out,
+                f"View multi-module verify did not pass: {verify_out}")
+        export_dir = workspace / "view-export"
+        run("view", "export", view_project / "index.mq.md", "--out", export_dir)
+        index_html = (export_dir / "index.html").read_text(encoding="utf-8")
+        require("helper.area" in index_html and "helper → ./helper.mq.md" in index_html,
+                "View static export did not preserve multi-module call binding and import")
+        run("tool", "remove", "view")
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -183,12 +236,23 @@ def main():
             tool, tool_version, tool_asset = release_archive(
                 "knowledge", plan["knowledge"], args.target, work / "knowledge", args.asset_cache)
             bundle, bundle_asset = bundle_archive(plan["bundle"], work / "bundle", args.asset_cache)
-            exercise(cli, tool, bundle, version, tool_version, work / "project")
+            view_dir = view_version = view_asset = view_source_sha = None
+            if "view" in plan:
+                (work / "view").mkdir()
+                view_spec = plan["view"]
+                view_source_sha = view_spec["source_sha"]
+                view_dir, view_version, view_asset = release_archive(
+                    "view", view_spec, args.target, work / "view", args.asset_cache)
+            exercise(cli, tool, bundle, version, tool_version, work / "project",
+                     view=view_dir, view_version=view_version, view_source_sha=view_source_sha)
+        assets = {"cli": cli_asset, "knowledge": tool_asset, "bundle": bundle_asset}
+        if view_asset is not None:
+            assets["view"] = view_asset
         report = {"target": args.target, "root_public_sha": os.environ.get("GITHUB_SHA"),
-                  "assets": {"cli": cli_asset, "knowledge": tool_asset, "bundle": bundle_asset},
-                  "pins": plan, "result": "PASS"}
+                  "assets": assets, "pins": plan, "result": "PASS"}
         args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-        print(f"Published CLI, Knowledge and Std Bundle PASS on {args.target}")
+        label = "CLI, Knowledge, View and Std Bundle" if view_asset is not None else "CLI, Knowledge and Std Bundle"
+        print(f"Published {label} PASS on {args.target}")
     except (ValueError, KeyError, OSError, URLError, fetch_runtime.FetchError, subprocess.TimeoutExpired) as error:
         parser.exit(1, f"published runtime acceptance: {error}\n")
 
