@@ -10,9 +10,9 @@
     "arch": "x86_64",
     "minimum_runtime": "Windows Server 2022 x64 (native runner)"
   },
-  "root_base_sha": "3b19c570c151dce36e4d158b4f26c6b1ca232b02",
+  "root_base_sha": "b0893dc6dd9d6384500d43e2e592bb7a455c6619",
   "acceptance_url": "https://github.com/cflmy/marqdo/blob/main/docs/release-acceptance/marqdo-windows-x86_64-3.1.1-beta.5.json",
-  "root_release_url": "https://github.com/cflmy/marqdo/releases/tag/data-20261223095700",
+  "root_release_url": "https://github.com/cflmy/marqdo/releases/tag/data-20261223130500",
   "install_guide_url": "https://github.com/cflmy/marqdo/blob/main/docs/DEVELOPMENT.md#install-the-recommended-runtime",
   "components": [
     {
@@ -234,6 +234,38 @@
         }
       ],
       "dependencies": []
+    },
+    {
+      "id": "prove",
+      "release": {
+        "repository": "cflmy/marqdo-tool",
+        "tag": "prove-v3.1.1-beta.2",
+        "source_sha": "9bd96ca517c783c880d81a0a6d6324a4a0b31268",
+        "index_sha256": "72f49a5d127db4ed2ff4765216ecffd31f35d36c243d5cbd29521c323b5c601d",
+        "projection_source_sha": "8d6f330c205976909f7d9e36b9125eee404965c7",
+        "version": "3.1.1-beta.2"
+      },
+      "assets": [
+        {
+          "name": "marqdo-prove-3.1.1-beta.2-x86_64-pc-windows-msvc.zip",
+          "sha256": "717a39b98147b9f7ce1418114fe82c17a68707b3a5e444c22eb60078a12d9606",
+          "size": 1176921,
+          "target": "x86_64-pc-windows-msvc"
+        },
+        {
+          "name": "marqdo-prove-3.1.1-beta.2-x86_64-pc-windows-msvc.zip.sha256",
+          "sha256": "940419fb65136875ab82fb2c5496865ca27f9a1c876e8cb13f48889755621787",
+          "size": 120,
+          "target": "x86_64-pc-windows-msvc"
+        },
+        {
+          "name": "release-identity.txt",
+          "sha256": "b43e906f212835826ef184b75789e23b0542c702da6c83a5b7f4343984954d44",
+          "size": 193,
+          "target": "any"
+        }
+      ],
+      "dependencies": []
     }
   ],
   "enabled_capabilities": [
@@ -252,7 +284,10 @@
     "stdlib-table-read-and-record-access",
     "view-tool-install",
     "view-multi-module-call-binding",
-    "view-static-verify-and-export"
+    "view-static-verify-and-export",
+    "prove-tool-install",
+    "prove-bundled-zero-mathlib-library",
+    "prove-skill-offline-check"
   ],
   "excluded_capabilities": [
     "未单独验证的操作系统版本和架构",
@@ -266,10 +301,10 @@
   "required_gates": {
     "C2_cli": "PASS linux https://github.com/cflmy/marqdo-cli/actions/runs/50957599377; macos https://github.com/cflmy/marqdo-cli/actions/runs/50957949219; windows https://github.com/cflmy/marqdo-cli/actions/runs/50957945384 (steps 1-8 success, step 9 read-back verified locally); ci https://github.com/cflmy/marqdo-cli/actions/runs/50957488322; evidence https://github.com/cflmy/marqdo-cli/actions/runs/51262889446",
     "C2_knowledge": "PASS https://github.com/cflmy/marqdo-tool/actions/runs/49233346826",
-    "B2_tool_domain": "PASS https://github.com/cflmy/marqdo-tool/actions/runs/49232489007; view domain https://github.com/cflmy/marqdo-tool/actions/runs/51291439550",
+    "B2_tool_domain": "PASS https://github.com/cflmy/marqdo-tool/actions/runs/49232489007; view domain https://github.com/cflmy/marqdo-tool/actions/runs/51291439550; prove domain https://github.com/cflmy/marqdo-tool/actions/runs/51334992192",
     "B2_std_bundle": "PASS bundle https://github.com/cflmy/marqdo-std/actions/runs/50957603967 (steps 1-8 success, step 9 read-back verified locally); std-collections https://github.com/cflmy/marqdo-std/actions/runs/50957953129; std-data https://github.com/cflmy/marqdo-std/actions/runs/50957956825; local domain-acceptance 9/9, std-collections 3/3, std-data 7/7 + strict 1/1 PASS against CLI 3.1.1-beta.5 (prior-CLI CI https://github.com/cflmy/marqdo-std/actions/runs/50957532287 ran with CLI 3.1.1-beta.4: 8/9 passed, std-data required document.caller/document.table)",
     "A2_root_layout": "PASS 递归检出与仓库规范检查，44 个目录条目",
-    "A2_public_runtime": "PASS https://github.com/cflmy/marqdo/actions/runs/51302241765/job/158479970942",
+    "A2_public_runtime": "PASS https://github.com/cflmy/marqdo/actions/runs/51339059891/job/158605359381",
     "B0_provenance_and_bytes": "PASS GitHub 正式标签、源投影和既有资产摘要一致",
     "B0_security_and_data": "PASS 复用同 SHA 组件防护测试，原生组合验证缺 Bundle 及过期数据库失败路径",
     "B0_manual_install": "PASS 手工归档下载、SHA-256 校验和 Knowledge 冷安装",
@@ -278,7 +313,10 @@
     "B0_foreign_assets": "PASS 三平台 CI 覆盖同一 foreign 源码；5 个发布资产匿名回读与 SHA-256 一致；release-evidence.json 已发布",
     "C2_view": "PASS release https://github.com/cflmy/marqdo-tool/actions/runs/51294152408; evidence https://github.com/cflmy/marqdo-tool/actions/runs/51295364189",
     "B0_view_provenance": "PASS GitHub 标签 view-v3.1.1-beta.3→公开 Tool 285e32dc；根 tools e750a6da→view 09440ed7；release-evidence 40dc88b9 一致",
-    "B0_view_assets": "PASS 三平台原生发布与冷安装烟测通过；8 个发布资产 GitHub/Gitee/S3 字节一致且匿名回读通过"
+    "B0_view_assets": "PASS 三平台原生发布与冷安装烟测通过；8 个发布资产 GitHub/Gitee/S3 字节一致且匿名回读通过",
+    "C2_prove": "PASS release https://github.com/cflmy/marqdo-tool/actions/runs/51335358755 (attempt 2); evidence https://github.com/cflmy/marqdo-tool/actions/runs/51338826069",
+    "B0_prove_provenance": "PASS GitHub 标签 prove-v3.1.1-beta.2→公开 Tool 9bd96ca5；根 tools fdfbea0f→prove 8d6f330c；release-evidence 72f49a5d 一致",
+    "B0_prove_assets": "PASS 三平台原生发布与冷安装烟测通过；8 个发布资产 GitHub/Gitee/S3/Gitea 字节一致且回读通过"
   },
   "deferred": [
     {
@@ -316,10 +354,19 @@
       "reason": "Playwright/Chromium 浏览器验收套件仅在 Linux 完整执行；Windows 与 macOS 本轮已完成原生冷安装、多模块 verify/export 与发布烟测。",
       "risk": "不声明 Windows/macOS 原生浏览器 UI 回归已独立执行。",
       "revisit": "后续扩大浏览器回归覆盖至 Windows/macOS 时单独复验。"
+    },
+    {
+      "item": "prove-mathlib-e2e-and-external-lean",
+      "state": "UNVERIFIED",
+      "scope": "prove-3.1.1-beta.2",
+      "tracker": "https://github.com/cflmy/marqdo-tool/releases/tag/prove-v3.1.1-beta.2",
+      "reason": "Windows runner 未预置独立 Lean 4.36.0 与 Mathlib 7 GiB 缓存，本轮完成原生冷安装、--build-info、library --json 摘要核对与离线 skill 校验；Lean 4.36.0 40 语料与 compose/compose-replay 仅在 Linux 执行。",
+      "risk": "不声明 Windows 原生 Lean 4 / Mathlib 后端回归已独立执行。",
+      "revisit": "后续在预置 Lean 4.36.0（及 Mathlib 缓存）的 Windows 环境单独复验。"
     }
   ],
   "decision": "accepted",
   "reviewer": "维护者按本次请求授权，按实测三平台门禁接受",
-  "accepted_at": "2026-12-23T09:57:00Z",
-  "notes": "用户授权在适用门禁通过后更新根推荐。本轮在 CLI v3.1.1-beta.5、Stdlib Bundle stdlib-v3.1.1-beta.3、Knowledge v3.1.1-beta.4 与 Foreign 0.1.0-beta.1 基础上纳入 View view-v3.1.1-beta.3（修复多模块 caller 调用绑定限制）；三平台原生冷安装与多模块 verify/export 集成运行（run 51302241765）通过，release-evidence.json、Gitee 与 S3 镜像均已核验。Windows PowerShell 5.1 Provider 与 Windows view-browser-suite 保持 UNVERIFIED。官网 EdgeOne 部署因月额度耗尽保持 deploy_site=false 未触发。"
+  "accepted_at": "2026-12-23T13:05:00Z",
+  "notes": "用户授权在适用门禁通过后更新根推荐。本轮在 CLI v3.1.1-beta.5、Stdlib Bundle stdlib-v3.1.1-beta.3、Knowledge v3.1.1-beta.4、Foreign 0.1.0-beta.1 与 View view-v3.1.1-beta.3 基础上纳入 Prove prove-v3.1.1-beta.2（迁移 2.9+ SKILL 证明流水线与内嵌零 Mathlib 证明库）；三平台原生冷安装与离线 skill 集成运行（run 51339059891）通过，release-evidence.json、Gitee、S3 与内部 Gitea 镜像均已核验。Windows PowerShell 5.1 Provider、Windows view-browser-suite 与 prove-mathlib-e2e-and-external-lean 保持 UNVERIFIED。官网 EdgeOne 部署因月额度耗尽保持 deploy_site=false 未触发。"
 }
