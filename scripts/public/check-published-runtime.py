@@ -55,8 +55,8 @@ def extract(path, folder):
 
 
 def release_archive(component, spec, target, folder, cache):
-    repo = {"cli": "marqdo-cli", "knowledge": "marqdo-tool", "view": "marqdo-tool"}[component]
-    prefix = {"cli": "v", "knowledge": "knowledge-v", "view": "view-v"}[component]
+    repo = {"cli": "marqdo-cli", "knowledge": "marqdo-tool", "view": "marqdo-tool", "prove": "marqdo-tool"}[component]
+    prefix = {"cli": "v", "knowledge": "knowledge-v", "view": "view-v", "prove": "prove-v"}[component]
     tag = spec["tag"]
     require(re.fullmatch(f"{prefix}{VERSION}", tag) and SHA.fullmatch(spec["source_sha"]),
             f"invalid release identity for {component}")
@@ -66,7 +66,7 @@ def release_archive(component, spec, target, folder, cache):
                          ("tag", tag), ("source_sha", spec["source_sha"])):
         require(index[field] == value, f"{tag}: release evidence {field} differs from the pinned identity")
     version = tag.removeprefix(prefix)
-    package = {"cli": "marqdo", "knowledge": "marqdo-knowledge", "view": "marqdo-view"}[component]
+    package = {"cli": "marqdo", "knowledge": "marqdo-knowledge", "view": "marqdo-view", "prove": "marqdo-prove"}[component]
     suffix = "zip" if target == "x86_64-pc-windows-msvc" else "tar.gz"
     archive_name = f"{package}-{version}-{target}.{suffix}"
     asset, = [item for item in index["assets"] if item["name"] == archive_name and item["target"] == target]
@@ -74,6 +74,22 @@ def release_archive(component, spec, target, folder, cache):
     require(archive.stat().st_size == asset["size"], f"{archive_name}: size mismatch")
     package_root = folder / "install"
     extract(archive, package_root)
+    if component == "prove":
+        tool_json, = package_root.glob("*/tool.json")
+        manifest = json.loads(tool_json.read_bytes())
+        expected_entry = f"bin/marqdo-prove{'.exe' if suffix == 'zip' else ''}"
+        require(manifest.get("schema") == "marqdo.cli-tool"
+                and manifest.get("name") == "marqdo.prove"
+                and manifest.get("version") == version
+                and manifest.get("command") == "prove"
+                and manifest.get("entrypoint") == expected_entry,
+                f"{archive_name}: tool.json identity mismatch")
+        require((tool_json.parent / expected_entry).is_file(),
+                f"{archive_name}: missing entrypoint {expected_entry}")
+        for lib_file in ("MarqdoProof.lean", "MarqdoModularProof.lean", "MarqdoEffects.lean"):
+            require((tool_json.parent / "lean" / "skill-proof" / lib_file).is_file(),
+                    f"{archive_name}: missing bundled proof library file lean/skill-proof/{lib_file}")
+        return tool_json.parent, version, asset
     path, = package_root.glob("*/RELEASE_INFO.json")
     info = json.loads(path.read_bytes())
     if component == "view":
@@ -137,7 +153,8 @@ def bundle_archive(spec, folder, cache):
 
 
 def exercise(cli, knowledge, bundle, version, knowledge_version, workspace,
-             view=None, view_version=None, view_source_sha=None):
+             view=None, view_version=None, view_source_sha=None,
+             prove=None, prove_version=None, prove_source_sha=None):
     env = dict(os.environ, MARQDO_TOOL_HOME=str(workspace / "tool-home"))
     env.pop("MARQDO_STDLIB_DIR", None)
     env.pop("MARQDO_BIN", None)
@@ -219,6 +236,47 @@ def exercise(cli, knowledge, bundle, version, knowledge_version, workspace,
                 "View static export did not preserve multi-module call binding and import")
         run("tool", "remove", "view")
 
+    if prove is not None:
+        run("tool", "install", prove / "tool.json")
+        prove_ver = run("prove", "--version").stdout
+        require(f"marqdo-prove {prove_version}" in prove_ver,
+                f"wrong installed Prove version: {prove_ver!r}")
+        build_info = json.loads(run("prove", "--build-info").stdout)
+        require(build_info["product"] == "marqdo-prove"
+                and build_info["version"] == prove_version
+                and build_info["source_sha"] == prove_source_sha,
+                f"Prove build-info identity mismatch: {build_info}")
+        spl = build_info["skill_proof_library"]
+        require(spl["bundled"] is True
+                and spl["mathlib_required"] is False
+                and len(spl["modules"]) == 3,
+                f"Prove build-info skill_proof_library mismatch: {spl}")
+        lib_info = json.loads(run("prove", "library", "--json").stdout)
+        require(lib_info["bundled"] is True
+                and lib_info["mathlib_required"] is False
+                and len(lib_info["modules"]) == 3,
+                f"Prove library --json unexpected payload: {lib_info}")
+        for mod in lib_info["modules"]:
+            mod_path = prove / "lean" / "skill-proof" / mod["name"]
+            require(hashlib.sha256(mod_path.read_bytes()).hexdigest() == mod["sha256"],
+                    f"Prove bundled library digest mismatch for {mod['name']}")
+        prove_project = workspace / "prove-skill"
+        prove_project.mkdir()
+        check_file = prove_project / "check.mq.md"
+        check_file.write_text(
+            "# 校验\n\n## @exec 核对\n\n`params(金额: Int)`\n\n"
+            "| 定理 | 结论 | 前提 | 策略 |\n|---|---|---|---|\n"
+            "| 无外呼 | 长度(轨迹) = 0 | | auto |\n\n"
+            "`if 金额 > 0`\n\n`return 金额`\n\n`else`\n\n`return 0`\n\n`end`\n",
+            encoding="utf-8",
+        )
+        skill_out = json.loads(run("prove", "skill", check_file, "--no-cache", "--json").stdout)
+        require(skill_out["status"] == "checked"
+                and skill_out["tier"] == "offline"
+                and skill_out["functions"][0]["claims"][0]["status"] == "checked",
+                f"Prove offline skill check unexpected output: {skill_out}")
+        run("tool", "remove", "prove")
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -243,15 +301,29 @@ def main():
                 view_source_sha = view_spec["source_sha"]
                 view_dir, view_version, view_asset = release_archive(
                     "view", view_spec, args.target, work / "view", args.asset_cache)
+            prove_dir = prove_version = prove_asset = prove_source_sha = None
+            if "prove" in plan:
+                (work / "prove").mkdir()
+                prove_spec = plan["prove"]
+                prove_source_sha = prove_spec["source_sha"]
+                prove_dir, prove_version, prove_asset = release_archive(
+                    "prove", prove_spec, args.target, work / "prove", args.asset_cache)
             exercise(cli, tool, bundle, version, tool_version, work / "project",
-                     view=view_dir, view_version=view_version, view_source_sha=view_source_sha)
+                     view=view_dir, view_version=view_version, view_source_sha=view_source_sha,
+                     prove=prove_dir, prove_version=prove_version, prove_source_sha=prove_source_sha)
         assets = {"cli": cli_asset, "knowledge": tool_asset, "bundle": bundle_asset}
+        extras = []
         if view_asset is not None:
             assets["view"] = view_asset
+            extras.append("View")
+        if prove_asset is not None:
+            assets["prove"] = prove_asset
+            extras.append("Prove")
         report = {"target": args.target, "root_public_sha": os.environ.get("GITHUB_SHA"),
                   "assets": assets, "pins": plan, "result": "PASS"}
         args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-        label = "CLI, Knowledge, View and Std Bundle" if view_asset is not None else "CLI, Knowledge and Std Bundle"
+        parts = ["CLI", "Knowledge", *extras]
+        label = f"{', '.join(parts)} and Std Bundle"
         print(f"Published {label} PASS on {args.target}")
     except (ValueError, KeyError, OSError, URLError, fetch_runtime.FetchError, subprocess.TimeoutExpired) as error:
         parser.exit(1, f"published runtime acceptance: {error}\n")

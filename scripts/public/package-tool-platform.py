@@ -168,8 +168,11 @@ def run_component_tests_and_build(
     target: str,
     exe_suffix: str,
     cli_bin: Path,
+    source_sha: str,
 ) -> Path:
     env = os.environ.copy()
+    if component == "prove":
+        env["MARQDO_BUILD_SOURCE_SHA"] = source_sha
     if component == "lint":
         # plan.json marks lint requires.cli=false; keep MARQDO_BIN unset during
         # cargo test and verify live CLI execution in cold_install_smoke below.
@@ -380,6 +383,9 @@ def assemble_bundle(
         shutil.copytree(
             component_dir / "lean" / "MarqdoProof", lean_dst / "MarqdoProof"
         )
+        skill_proof_src = component_dir / "lean" / "skill-proof"
+        if skill_proof_src.is_dir():
+            shutil.copytree(skill_proof_src, lean_dst / "skill-proof")
         for fname in (
             "MarqdoProof.lean",
             "lakefile.toml",
@@ -629,6 +635,21 @@ def cold_install_smoke(
                 f"marqdo {command} --version did not contain {version!r}: {cli_out.stdout!r}"
             )
         print(f"CLI dispatch smoke PASS: {cli_out.stdout.strip()}")
+        if component == "prove":
+            lib_out = run(
+                [str(cli_bin), "prove", "library", "--json"],
+                cwd=smoke_dir,
+                env=env,
+                capture=True,
+            )
+            lib_info = json.loads(lib_out.stdout)
+            if (
+                lib_info.get("bundled") is not True
+                or lib_info.get("mathlib_required") is not False
+                or len(lib_info.get("modules") or []) != 3
+            ):
+                fail(f"prove library --json unexpected payload: {lib_out.stdout!r}")
+            print("prove library smoke PASS")
 
     run([str(cli_bin), "tool", "remove", command], cwd=smoke_dir, env=env)
     print(f"cold-install smoke PASS: {component} ({version})")
@@ -680,7 +701,7 @@ def main(argv: list[str]) -> int:
         )
 
         binary = run_component_tests_and_build(
-            args.component, component_dir, args.target, exe_suffix, cli_bin
+            args.component, component_dir, args.target, exe_suffix, cli_bin, source_sha
         )
 
         bundle_name, stage, manifest = assemble_bundle(
