@@ -1,0 +1,267 @@
+{
+  "schema": "marqdo.release-acceptance",
+  "schema_version": 1,
+  "product": "marqdo",
+  "channel": "beta",
+  "version": "3.1.1-beta.5",
+  "platform": {
+    "target": "x86_64-unknown-linux-gnu",
+    "os": "linux",
+    "arch": "x86_64",
+    "minimum_runtime": "Ubuntu 24.04 x86_64 (glibc 2.39)"
+  },
+  "root_base_sha": "dd7f3d3c208958a68ce240b4aecf0797f7e56c7a",
+  "acceptance_url": "https://github.com/cflmy/marqdo/blob/main/docs/release-acceptance/marqdo-linux-x86_64-3.1.1-beta.5.json",
+  "root_release_url": "https://github.com/cflmy/marqdo/releases/tag/data-20261223062100",
+  "install_guide_url": "https://github.com/cflmy/marqdo/blob/main/docs/DEVELOPMENT.md#install-the-recommended-runtime",
+  "components": [
+    {
+      "id": "cli",
+      "release": {
+        "repository": "cflmy/marqdo-cli",
+        "tag": "v3.1.1-beta.5",
+        "source_sha": "816bde3db8980af67d2dde6766cb6e023cc257e1",
+        "index_sha256": "b9c1584312b1f6cfdd2dac88ee112b6321e37b290a5bfb2deac7fd20eefa8aff",
+        "projection_source_sha": "d4e8c2524dbbb1b4b1afb80bbe5c0df1d1c1eff3"
+      },
+      "assets": [
+        {
+          "name": "marqdo-3.1.1-beta.5-x86_64-unknown-linux-gnu.tar.gz",
+          "sha256": "7f00a10cf8b0be0bf7d7b16ac563bb3cb1ae1b5ad1cef8f48bef30ebb9b9cab9",
+          "size": 5126304,
+          "target": "x86_64-unknown-linux-gnu"
+        },
+        {
+          "name": "marqdo-3.1.1-beta.5-x86_64-unknown-linux-gnu.tar.gz.sha256",
+          "sha256": "5288eff180ff771f0a816805dc47b0c3aae9cb2fc24c34ae22df6a7f009c6f6b",
+          "size": 118,
+          "target": "x86_64-unknown-linux-gnu"
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "id": "knowledge",
+      "release": {
+        "repository": "cflmy/marqdo-tool",
+        "tag": "knowledge-v3.1.1-beta.4",
+        "source_sha": "6e46f95145887d3e4af2ac692ba5d1256bc9d251",
+        "index_sha256": "88ca35a6c431e9e2353e4f7e3fbde76c9859135ab2584a80c77495196811939a",
+        "projection_source_sha": "398703116db1720abdbb5259aa945c956855e9c8"
+      },
+      "assets": [
+        {
+          "name": "FILES.sha256",
+          "sha256": "ba457179887bffb4c1862caab8b7e335135b2bf1736ab3d612b546d05e21c1e1",
+          "size": 2524,
+          "target": "any"
+        },
+        {
+          "name": "marqdo-knowledge-3.1.1-beta.4-x86_64-unknown-linux-gnu.tar.gz",
+          "sha256": "269a24abcaf912aa6f095fae7eace512d40d638ac277ed07aa5d8be3ee50286b",
+          "size": 3881686,
+          "target": "x86_64-unknown-linux-gnu"
+        },
+        {
+          "name": "marqdo-knowledge-3.1.1-beta.4-x86_64-unknown-linux-gnu.tar.gz.sha256",
+          "sha256": "6abcc5c5f54fa63c19246b04b4c4f4d8cf86d27559a603c2193b74af04cdec65",
+          "size": 128,
+          "target": "x86_64-unknown-linux-gnu"
+        },
+        {
+          "name": "release-identity.txt",
+          "sha256": "db6dfbe1eb1ed8b18da7a756ac063bdd2da0807da40d84724dea0dd1062c9a25",
+          "size": 197,
+          "target": "any"
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "id": "std",
+      "release": {
+        "repository": "cflmy/marqdo-std",
+        "tag": "stdlib-v3.1.1-beta.3",
+        "source_sha": "4c0d77af96df64d94f20bbd5fd6a0dcd3c3e40e1",
+        "index_sha256": "fa8ba76c42be0bb6ed3e3657f1fc599604629c872aa72fae096f6389ccf2e1f7",
+        "projection_source_sha": "6090b4e491df32ed9bd5e14118fbff4874aa09e5",
+        "version": "3.1.1-beta.3"
+      },
+      "assets": [
+        {
+          "name": "bundle-evidence.json",
+          "sha256": "fa8ba76c42be0bb6ed3e3657f1fc599604629c872aa72fae096f6389ccf2e1f7",
+          "size": 2269,
+          "target": "source"
+        },
+        {
+          "name": "marqdo-stdlib-3.1.1-beta.3.json",
+          "sha256": "d5a180f3022b0795b99757fdc4f3c9543cbbb323b3016a37762f30339d1570a4",
+          "size": 1002,
+          "target": "source"
+        },
+        {
+          "name": "marqdo-stdlib-3.1.1-beta.3.tar.gz",
+          "sha256": "163d9be8886a5aa87094ffedf84c85def4d91784cdcbc9cb9a5d3936251cac99",
+          "size": 37155,
+          "target": "source"
+        },
+        {
+          "name": "marqdo-stdlib-3.1.1-beta.3.tar.gz.sha256",
+          "sha256": "22106f122c845dee65b2cce630a9ef49c67f60511edfa48ad7e02b5dcd19c4b0",
+          "size": 100,
+          "target": "source"
+        },
+        {
+          "name": "release-identity.txt",
+          "sha256": "3302327906b1212915040f30b7e2281357e48312713d86415fde51172642ec04",
+          "size": 73,
+          "target": "source"
+        }
+      ],
+      "dependencies": [
+        {
+          "id": "std-core",
+          "source_sha": "63174a47ebd06f90a4fd5d2d624b2b2f0b41c2a7"
+        },
+        {
+          "id": "std-collections",
+          "source_sha": "f74bad09203df4652a902ab17e70c2e2b559ea34"
+        },
+        {
+          "id": "std-text",
+          "source_sha": "0fc6ee2a9c3695a74fe2821df36b6b400a9e5b5c"
+        },
+        {
+          "id": "std-encoding",
+          "source_sha": "45abb7806f54231d5a0ea2ec70924ab399fb7322"
+        },
+        {
+          "id": "std-data",
+          "source_sha": "b5fa6df406ee010347f5052edbecd468558e589c"
+        },
+        {
+          "id": "std-io",
+          "source_sha": "eb6432f563bf8cb71f885021bdd926b763b45bd9"
+        },
+        {
+          "id": "std-fs",
+          "source_sha": "0faef9b1e931dcc96b0e2a84f17fe83fcb094317"
+        },
+        {
+          "id": "std-system",
+          "source_sha": "3512c8c77e03b3ae234ba53e1b7d9ec55f500160"
+        },
+        {
+          "id": "std-net",
+          "source_sha": "13aa701c41d9cebfc5072d62dc6f93ec79941341"
+        }
+      ]
+    },
+    {
+      "id": "foreign",
+      "release": {
+        "repository": "cflmy/marqdo-ext",
+        "tag": "foreign-v0.1.0-beta.1",
+        "source_sha": "149e6dfe30734d05095801882c447f6f91e417b8",
+        "index_sha256": "5df6afe6100e160de8fa1716bf4084dd4cf043d78cd0e77805943d57128b1366",
+        "projection_source_sha": "375e7c5ec406a13c30a6fa2f5a7ebd4dfac296a7",
+        "version": "0.1.0-beta.1"
+      },
+      "assets": [
+        {
+          "name": "marqdo-foreign-0.1.0-beta.1.tar.gz",
+          "sha256": "ce4600775ee52e62bdc7f97dbd9a69aefba0ea6b7ab70f1bf167b5a9e8b6f004",
+          "size": 44858,
+          "target": "any"
+        },
+        {
+          "name": "marqdo-foreign-0.1.0-beta.1.tar.gz.sha256",
+          "sha256": "1de53ac3b596c9837bf17267863574cf00a0fc21144c69129a4f0a996f80007f",
+          "size": 101,
+          "target": "any"
+        },
+        {
+          "name": "marqdo-foreign-0.1.0-beta.1.zip",
+          "sha256": "1745eb5023b93c5389d4459bba754c69ffea5894c903f0a53a266ed263005fa6",
+          "size": 73722,
+          "target": "any"
+        },
+        {
+          "name": "marqdo-foreign-0.1.0-beta.1.zip.sha256",
+          "sha256": "51e6f1b37cfb7123e7cd096bbd02ba270740023ce60ba4ddd162a738ca791950",
+          "size": 98,
+          "target": "any"
+        },
+        {
+          "name": "release-identity.txt",
+          "sha256": "de73e63fa21e7324ef2f94662623729137f48ce9afb925c0deb591f64a0955cd",
+          "size": 176,
+          "target": "any"
+        }
+      ],
+      "dependencies": []
+    }
+  ],
+  "enabled_capabilities": [
+    "cli-provider-worker",
+    "stdlib-bundle-3.1.1-beta.3",
+    "knowledge-tool-install",
+    "knowledge-compile-check-query",
+    "unicode-analysis",
+    "knowledge-stale-database-rejection",
+    "foreign-source-package-0.1.0-beta.1",
+    "foreign-providers-python-node-bash-pwsh",
+    "foreign-serial-batch-typed-call-compare-text-process-tasks",
+    "foreign-permission-boundaries",
+    "document-table-and-caller-access",
+    "table-structural-equality",
+    "stdlib-table-read-and-record-access"
+  ],
+  "excluded_capabilities": [
+    "未单独验证的操作系统版本和架构",
+    "strict L1 独立 VM 验收",
+    "签名、公证和自动更新",
+    "固定性能节点基准",
+    "MQDH 推荐",
+    "Foreign 并发、全收集与常驻内核（ADR-0080 Proposed，未实现）"
+  ],
+  "required_gates": {
+    "C2_cli": "PASS linux https://github.com/cflmy/marqdo-cli/actions/runs/50957599377; macos https://github.com/cflmy/marqdo-cli/actions/runs/50957949219; windows https://github.com/cflmy/marqdo-cli/actions/runs/50957945384 (steps 1-8 success, step 9 read-back verified locally); ci https://github.com/cflmy/marqdo-cli/actions/runs/50957488322; evidence https://github.com/cflmy/marqdo-cli/actions/runs/51262889446",
+    "C2_knowledge": "PASS https://github.com/cflmy/marqdo-tool/actions/runs/49233346826",
+    "B2_tool_domain": "PASS https://github.com/cflmy/marqdo-tool/actions/runs/49232489007",
+    "B2_std_bundle": "PASS bundle https://github.com/cflmy/marqdo-std/actions/runs/50957603967 (steps 1-8 success, step 9 read-back verified locally); std-collections https://github.com/cflmy/marqdo-std/actions/runs/50957953129; std-data https://github.com/cflmy/marqdo-std/actions/runs/50957956825; local domain-acceptance 9/9, std-collections 3/3, std-data 7/7 + strict 1/1 PASS against CLI 3.1.1-beta.5 (prior-CLI CI https://github.com/cflmy/marqdo-std/actions/runs/50957532287 ran with CLI 3.1.1-beta.4: 8/9 passed, std-data required document.caller/document.table)",
+    "A2_root_layout": "PASS 递归检出与仓库规范检查，44 个目录条目",
+    "A2_public_runtime": "PASS https://github.com/cflmy/marqdo/actions/runs/51263085599/job/158349605208",
+    "B0_provenance_and_bytes": "PASS GitHub 正式标签、源投影和既有资产摘要一致",
+    "B0_security_and_data": "PASS 复用同 SHA 组件防护测试，原生组合验证缺 Bundle 及过期数据库失败路径",
+    "B0_manual_install": "PASS 手工归档下载、SHA-256 校验和 Knowledge 冷安装",
+    "C2_foreign": "PASS https://github.com/cflmy/marqdo-ext/actions/runs/49521613368/job/152462420524",
+    "B0_foreign_provenance": "PASS GitHub 标签 foreign-v0.1.0-beta.1→公开 Ext 149e6dfe；根 extensions 7eb7f32→foreign 375e7c5e；release-evidence 5df6afe6 一致",
+    "B0_foreign_assets": "PASS 三平台 CI 覆盖同一 foreign 源码；5 个发布资产匿名回读与 SHA-256 一致；release-evidence.json 已发布"
+  },
+  "deferred": [
+    {
+      "item": "strict-vm-performance-signing",
+      "state": "UNVERIFIED",
+      "scope": "linux-x86_64",
+      "tracker": "https://github.com/cflmy/marqdo/blob/main/docs/RELEASE-POLICY.md",
+      "reason": "本次 Beta 支持范围限定在可复验的 CLI、Knowledge 与 Bundle 运行组合。",
+      "risk": "不声明独立 VM、基准、签名、公证或自动更新通过。",
+      "revisit": "对应能力申请纳入公开支持或 Stable 时单独复验。"
+    },
+    {
+      "item": "foreign-concurrent-all-settled-resident-kernel",
+      "state": "UNVERIFIED",
+      "scope": "foreign-0.1.0-beta.1",
+      "tracker": "https://github.com/cflmy/marqdo/issues/167",
+      "reason": "ADR-0080 仍为 Proposed；本轮只接受现有串行批量、类型化逐项调用、比较/文本处理与权限边界。",
+      "risk": "不声明并发、全收集或常驻内核能力。",
+      "revisit": "ADR-0080 获得接受并实现后另行验收。"
+    }
+  ],
+  "decision": "accepted",
+  "reviewer": "维护者按本次请求授权，按实测三平台门禁接受",
+  "accepted_at": "2026-12-23T06:21:00Z",
+  "notes": "用户授权在适用门禁通过后更新根推荐。本轮将三平台根组合升级至 CLI v3.1.1-beta.5 （ADR-0081 document.table / document.caller 与 Table 结构相等）与标准库 Bundle stdlib-v3.1.1-beta.3 （9/9 active 标准库、25 模块，含 std-collections / std-data 3.1.1-beta.3 表格读取与记录访问），保留 Knowledge v3.1.1-beta.4 与 Foreign 0.1.0-beta.1；三平台原生冷安装与运行通过，release-evidence.json、Gitee 与 S3 镜像均已核验。"
+}

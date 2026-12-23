@@ -1,7 +1,7 @@
 {
   "schema": "marqdo.public-source-index",
   "schema_version": 1,
-  "source_root_sha": "dd7f3d3c208958a68ce240b4aecf0797f7e56c7a",
+  "source_root_sha": "37f9bf983745efc0f2d0b346339485fbd2b36a81",
   "projection_policy_digest": "sha256:a378bd014fca5048b039bbf6f36f852c6d30c5174aa76eda91fb0eee7ab7fdc9",
   "repositories": [
     {
@@ -206,7 +206,7 @@
         {
           "id": "web-preview",
           "repository": "marqdo-ext-web-preview",
-          "source_sha": "cb037fe5045f75935e5aeb480c95b41431c774aa",
+          "source_sha": "c2b8895e629a49bb21a3f778f7f9dc72671f8663",
           "public_path": "web-preview"
         }
       ]
