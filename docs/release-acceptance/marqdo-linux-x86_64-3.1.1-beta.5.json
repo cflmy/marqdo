@@ -47,7 +47,8 @@
         "tag": "knowledge-v3.1.1-beta.4",
         "source_sha": "6e46f95145887d3e4af2ac692ba5d1256bc9d251",
         "index_sha256": "88ca35a6c431e9e2353e4f7e3fbde76c9859135ab2584a80c77495196811939a",
-        "projection_source_sha": "398703116db1720abdbb5259aa945c956855e9c8"
+        "projection_source_sha": "398703116db1720abdbb5259aa945c956855e9c8",
+        "version": "3.1.1-beta.4"
       },
       "assets": [
         {
