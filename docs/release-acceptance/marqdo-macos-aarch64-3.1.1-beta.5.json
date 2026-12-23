@@ -10,9 +10,9 @@
     "arch": "aarch64",
     "minimum_runtime": "macOS 15 Apple Silicon (native runner)"
   },
-  "root_base_sha": "dd7f3d3c208958a68ce240b4aecf0797f7e56c7a",
+  "root_base_sha": "3b19c570c151dce36e4d158b4f26c6b1ca232b02",
   "acceptance_url": "https://github.com/cflmy/marqdo/blob/main/docs/release-acceptance/marqdo-macos-aarch64-3.1.1-beta.5.json",
-  "root_release_url": "https://github.com/cflmy/marqdo/releases/tag/data-20261223062100",
+  "root_release_url": "https://github.com/cflmy/marqdo/releases/tag/data-20261223095700",
   "install_guide_url": "https://github.com/cflmy/marqdo/blob/main/docs/DEVELOPMENT.md#install-the-recommended-runtime",
   "components": [
     {
@@ -202,6 +202,38 @@
         }
       ],
       "dependencies": []
+    },
+    {
+      "id": "view",
+      "release": {
+        "repository": "cflmy/marqdo-tool",
+        "tag": "view-v3.1.1-beta.3",
+        "source_sha": "285e32dc99511f9f1f9c0ea298976b23c3567c5d",
+        "index_sha256": "40dc88b9dc4e91b5457ec6f70583ebf1c4f1db1c4693ef6537db14e77d4f80d0",
+        "projection_source_sha": "09440ed78e914e11d924854c89b6526f7b922925",
+        "version": "3.1.1-beta.3"
+      },
+      "assets": [
+        {
+          "name": "marqdo-view-3.1.1-beta.3-aarch64-apple-darwin.tar.gz",
+          "sha256": "264144270d8df77abdeaac18f4e75d96cad72b5ce668700bbce487e6d69fa153",
+          "size": 2000097,
+          "target": "aarch64-apple-darwin"
+        },
+        {
+          "name": "marqdo-view-3.1.1-beta.3-aarch64-apple-darwin.tar.gz.sha256",
+          "sha256": "ddeedf8ad5cc67bab51005d575c304f47d7be5426b1fd0ff954553947e4d1fe0",
+          "size": 119,
+          "target": "aarch64-apple-darwin"
+        },
+        {
+          "name": "release-identity.txt",
+          "sha256": "c2c1594b476c5cfa617df56f3b5a3303baa0028f742a74be12b5df10c65a84cb",
+          "size": 192,
+          "target": "any"
+        }
+      ],
+      "dependencies": []
     }
   ],
   "enabled_capabilities": [
@@ -217,7 +249,10 @@
     "foreign-permission-boundaries",
     "document-table-and-caller-access",
     "table-structural-equality",
-    "stdlib-table-read-and-record-access"
+    "stdlib-table-read-and-record-access",
+    "view-tool-install",
+    "view-multi-module-call-binding",
+    "view-static-verify-and-export"
   ],
   "excluded_capabilities": [
     "未单独验证的操作系统版本和架构",
@@ -230,16 +265,19 @@
   "required_gates": {
     "C2_cli": "PASS linux https://github.com/cflmy/marqdo-cli/actions/runs/50957599377; macos https://github.com/cflmy/marqdo-cli/actions/runs/50957949219; windows https://github.com/cflmy/marqdo-cli/actions/runs/50957945384 (steps 1-8 success, step 9 read-back verified locally); ci https://github.com/cflmy/marqdo-cli/actions/runs/50957488322; evidence https://github.com/cflmy/marqdo-cli/actions/runs/51262889446",
     "C2_knowledge": "PASS https://github.com/cflmy/marqdo-tool/actions/runs/49233346826",
-    "B2_tool_domain": "PASS https://github.com/cflmy/marqdo-tool/actions/runs/49232489007",
+    "B2_tool_domain": "PASS https://github.com/cflmy/marqdo-tool/actions/runs/49232489007; view domain https://github.com/cflmy/marqdo-tool/actions/runs/51291439550",
     "B2_std_bundle": "PASS bundle https://github.com/cflmy/marqdo-std/actions/runs/50957603967 (steps 1-8 success, step 9 read-back verified locally); std-collections https://github.com/cflmy/marqdo-std/actions/runs/50957953129; std-data https://github.com/cflmy/marqdo-std/actions/runs/50957956825; local domain-acceptance 9/9, std-collections 3/3, std-data 7/7 + strict 1/1 PASS against CLI 3.1.1-beta.5 (prior-CLI CI https://github.com/cflmy/marqdo-std/actions/runs/50957532287 ran with CLI 3.1.1-beta.4: 8/9 passed, std-data required document.caller/document.table)",
     "A2_root_layout": "PASS 递归检出与仓库规范检查，44 个目录条目",
-    "A2_public_runtime": "PASS https://github.com/cflmy/marqdo/actions/runs/51263085599/job/158349604839",
+    "A2_public_runtime": "PASS https://github.com/cflmy/marqdo/actions/runs/51302241765/job/158479971178",
     "B0_provenance_and_bytes": "PASS GitHub 正式标签、源投影和既有资产摘要一致",
     "B0_security_and_data": "PASS 复用同 SHA 组件防护测试，原生组合验证缺 Bundle 及过期数据库失败路径",
     "B0_manual_install": "PASS 手工归档下载、SHA-256 校验和 Knowledge 冷安装",
     "C2_foreign": "PASS https://github.com/cflmy/marqdo-ext/actions/runs/49521613368/job/152462420563",
     "B0_foreign_provenance": "PASS GitHub 标签 foreign-v0.1.0-beta.1→公开 Ext 149e6dfe；根 extensions 7eb7f32→foreign 375e7c5e；release-evidence 5df6afe6 一致",
-    "B0_foreign_assets": "PASS 三平台 CI 覆盖同一 foreign 源码；5 个发布资产匿名回读与 SHA-256 一致；release-evidence.json 已发布"
+    "B0_foreign_assets": "PASS 三平台 CI 覆盖同一 foreign 源码；5 个发布资产匿名回读与 SHA-256 一致；release-evidence.json 已发布",
+    "C2_view": "PASS release https://github.com/cflmy/marqdo-tool/actions/runs/51294152408; evidence https://github.com/cflmy/marqdo-tool/actions/runs/51295364189",
+    "B0_view_provenance": "PASS GitHub 标签 view-v3.1.1-beta.3→公开 Tool 285e32dc；根 tools e750a6da→view 09440ed7；release-evidence 40dc88b9 一致",
+    "B0_view_assets": "PASS 三平台原生发布与冷安装烟测通过；8 个发布资产 GitHub/Gitee/S3 字节一致且匿名回读通过"
   },
   "deferred": [
     {
@@ -259,10 +297,19 @@
       "reason": "ADR-0080 仍为 Proposed；本轮只接受现有串行批量、类型化逐项调用、比较/文本处理与权限边界。",
       "risk": "不声明并发、全收集或常驻内核能力。",
       "revisit": "ADR-0080 获得接受并实现后另行验收。"
+    },
+    {
+      "item": "view-browser-suite",
+      "state": "UNVERIFIED",
+      "scope": "view-3.1.1-beta.3",
+      "tracker": "https://github.com/cflmy/marqdo-tool/releases/tag/view-v3.1.1-beta.3",
+      "reason": "Playwright/Chromium 浏览器验收套件仅在 Linux 完整执行；Windows 与 macOS 本轮已完成原生冷安装、多模块 verify/export 与发布烟测。",
+      "risk": "不声明 Windows/macOS 原生浏览器 UI 回归已独立执行。",
+      "revisit": "后续扩大浏览器回归覆盖至 Windows/macOS 时单独复验。"
     }
   ],
   "decision": "accepted",
   "reviewer": "维护者按本次请求授权，按实测三平台门禁接受",
-  "accepted_at": "2026-12-23T06:21:00Z",
-  "notes": "用户授权在适用门禁通过后更新根推荐。本轮将三平台根组合升级至 CLI v3.1.1-beta.5 （ADR-0081 document.table / document.caller 与 Table 结构相等）与标准库 Bundle stdlib-v3.1.1-beta.3 （9/9 active 标准库、25 模块，含 std-collections / std-data 3.1.1-beta.3 表格读取与记录访问），保留 Knowledge v3.1.1-beta.4 与 Foreign 0.1.0-beta.1；三平台原生冷安装与运行通过，release-evidence.json、Gitee 与 S3 镜像均已核验。"
+  "accepted_at": "2026-12-23T09:57:00Z",
+  "notes": "用户授权在适用门禁通过后更新根推荐。本轮在 CLI v3.1.1-beta.5、Stdlib Bundle stdlib-v3.1.1-beta.3、Knowledge v3.1.1-beta.4 与 Foreign 0.1.0-beta.1 基础上纳入 View view-v3.1.1-beta.3（修复多模块 caller 调用绑定限制）；三平台原生冷安装与多模块 verify/export 集成运行（run 51302241765）通过，release-evidence.json、Gitee 与 S3 镜像均已核验。macOS view-browser-suite 保持 UNVERIFIED。官网 EdgeOne 部署因月额度耗尽保持 deploy_site=false 未触发。"
 }

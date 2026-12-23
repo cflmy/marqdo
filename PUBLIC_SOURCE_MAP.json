@@ -1,7 +1,7 @@
 {
   "schema": "marqdo.public-source-index",
   "schema_version": 1,
-  "source_root_sha": "3b19c570c151dce36e4d158b4f26c6b1ca232b02",
+  "source_root_sha": "d4e86134f9f9cae7717b868507784a02c117fca9",
   "projection_policy_digest": "sha256:a378bd014fca5048b039bbf6f36f852c6d30c5174aa76eda91fb0eee7ab7fdc9",
   "repositories": [
     {
